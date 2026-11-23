@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   /* absolute: the title already carries the site + operator names */
   title: { absolute: "Privacy Policy — FreeSeak by Bluefrog" },
   description:
-    "FreeSeak privacy policy: every tool runs in your browser. No uploads, no accounts, no tracking cookies. Read exactly what is and is not collected.",
+    "FreeSeak privacy policy: every tool runs in your browser. No uploads, no accounts, and your files never leave your device. Read exactly what is and is not collected.",
   alternates: { canonical: "/privacy-policy" },
 };
 
@@ -14,8 +14,8 @@ export default function PrivacyPolicyPage() {
   return (
     <StaticPage
       title="Privacy Policy"
-      updated="14 November 2026"
-      intro="The short version: FreeSeak tools run entirely in your browser. Your files and text are never uploaded, and we do not track you across the web."
+      updated="23 November 2026"
+      intro="The short version: FreeSeak tools run entirely in your browser. Your files and text are never uploaded and are never part of any statistics. We count anonymous pageviews to see which tools are popular — section 3 has the details."
     >
       <PageSection heading="1. What FreeSeak does not collect">
         <p>
@@ -62,11 +62,30 @@ export default function PrivacyPolicyPage() {
 
       <PageSection heading="3. Website analytics">
         <p>
-          We may use Cloudflare Web Analytics to understand, in aggregate, how
-          the site is used (for example, which pages are visited). Cloudflare
-          Web Analytics does not use cookies and does not track, identify or
-          profile individual visitors. If we ever change or add a measurement
-          system, this policy will be updated first.
+          To understand which tools are popular (so we can build more of what
+          people actually use), the site counts pageviews with Google
+          Analytics (GA4). It records which pages are opened, roughly where
+          visitors are located (country/city level) and technical details
+          such as browser type. GA4 sets a small cookie (<code>_ga</code>)
+          that gives your browser a random ID so repeat visits can be counted
+          — it never contains your name or anything you typed.
+        </p>
+        <p>
+          What analytics never sees: the files you open in a tool, the text
+          you type, the estimates you calculate or anything you produce —
+          those exist only on your device (section 1). You can block these
+          counts at any time: any browser setting or extension that blocks
+          third-party cookies, or scripts from{" "}
+          <code>googletagmanager.com</code>, stops them — or use Google&apos;s
+          official opt-out:{" "}
+          <a
+            href="https://tools.google.com/dlpage/gaoptout"
+            className="font-semibold text-primary hover:underline"
+          >
+            Google Analytics Opt-out Browser Add-on
+          </a>
+          . If we ever change this measurement system, this policy will be
+          updated first.
         </p>
       </PageSection>
 

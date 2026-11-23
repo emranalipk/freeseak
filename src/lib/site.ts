@@ -57,6 +57,16 @@ export const CONTACT_EMAIL = "hello@freeseak.com";
 export const CF_ANALYTICS_TOKEN = "";
 
 /**
+ * Launch day (Nov 2026): Google Analytics (GA4) — the "Google tag" (gtag.js)
+ * ID from analytics.google.com (Admin → Data streams → the web stream's
+ * tag ID, here GTM-…). Empty string = no GA script is rendered at all.
+ * Scope: counts pageviews only — which pages are opened and roughly from
+ * where. The tools themselves still send nothing anywhere (privacy policy
+ * §1 and §3, updated together with this change).
+ */
+export const GOOGLE_TAG_ID = "GTM-KD9K3KNB";
+
+/**
  * Show the reserved homepage ad slot? Keep false until an ad network
  * (e.g. AdSense) has actually approved the site — visitors should never
  * see an empty placeholder.
