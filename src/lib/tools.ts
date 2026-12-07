@@ -39,6 +39,14 @@ export interface ToolDef {
   id: string;
   name: string;
   short: string;
+  /**
+   * v1.1.0 — search-intent title tag (used by tools/[id] generateMetadata,
+   * the "| FreeSeak" template suffix is appended). Leads with the phrase
+   * people actually type ("Edit PDF online free"), not just the tool name;
+   * keep ≤49 characters so title + " | FreeSeak" stays under Google's
+   * ~60-character display limit. Falls back to "Name — Free, No Sign-Up".
+   */
+  seoTitle?: string;
   /** v0.9.1: one-line pitch for the homepage index rows (falls back to short) */
   tagline?: string;
   /** v0.10.1: suppress the one-liner under the tool-page header (meta
@@ -70,10 +78,24 @@ export const CATEGORY_LABEL: Record<CategoryId, string> = {
   prod: "Productivity & Business",
 };
 
+/**
+ * v1.1.0 — the four category landing pages (/pdf-tools etc.). The footer
+ * column headings, the sitemap and the pages themselves all derive from
+ * this map, so the URL of a category lives in exactly one place (same
+ * idea as Rule 3, one level down).
+ */
+export const CATEGORY_SLUG: Record<CategoryId, string> = {
+  pdf: "pdf-tools",
+  image: "image-tools",
+  calc: "calculators",
+  prod: "productivity-tools",
+};
+
 export const TOOLS: ToolDef[] = [
   {
     id: "edit-pdf",
     name: "Edit PDF",
+    seoTitle: "Edit PDF Online Free — Add Text, Sign, OCR",
     short:
       "Edit PDF files free online — add real text (Urdu in Jameel Noori Nastaleeq too), sign, white-out, highlight, draw, stamp images, fill forms, OCR scans. No sign-up, nothing uploaded.",
     tagline: "Rewrite text, sign, redact — even OCR a scanned page.",
@@ -118,6 +140,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "merge-pdf",
     name: "Merge PDF",
+    seoTitle: "Merge PDF Files Online Free — No Upload",
     short:
       "Merge PDF files free online — combine any number of PDFs into one document, set the order visually, download instantly. No sign-up, nothing uploaded.",
     tagline: "Stitch any number of files into one, in your order.",
@@ -159,8 +182,9 @@ export const TOOLS: ToolDef[] = [
   {
     id: "split-pdf",
     name: "Split PDF",
+    seoTitle: "Split PDF Pages Online — Extract Some or All",
     short:
-      "Split PDF free online — extract chosen pages into a new PDF, or break a document into separate files per page or range. No sign-up, nothing uploaded.",
+      "Split PDF pages online free — extract chosen pages into a new PDF, or break a document into separate files per page or range. No sign-up, nothing uploaded.",
     tagline: "Pull the pages you need or cut one file into many.",
     category: "pdf",
     icon: "split",
@@ -195,6 +219,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "images-to-pdf",
     name: "Images to PDF",
+    seoTitle: "JPG to PDF Converter — Images to PDF, Free",
     short:
       "Convert JPG, PNG, WebP and iPhone HEIC photos to one PDF free — drag, drop, reorder, and pick fit-to-image, A4 or Letter pages. No sign-up, nothing uploaded.",
     tagline: "Photos in, one tidy document out.",
@@ -231,6 +256,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "pdf-to-images",
     name: "PDF to Images",
+    seoTitle: "PDF to Images (PNG & JPG) — Up to 300 DPI",
     short:
       "Convert PDF pages to PNG or JPG images free — pick the resolution up to print quality, download one page or all. No sign-up, nothing uploaded.",
     tagline: "Every page as a clean PNG or JPG.",
@@ -267,6 +293,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "organize-pdf-pages",
     name: "Organize PDF Pages",
+    seoTitle: "Organize PDF Pages Online — Reorder & Rotate",
     short:
       "Reorder, rotate and delete PDF pages visually — drag live page thumbnails into place and save. Free PDF organizer, no sign-up, nothing uploaded.",
     tagline: "Drag, rotate, delete — reorder in seconds.",
@@ -303,6 +330,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "add-page-numbers",
     name: "Add Page Numbers",
+    seoTitle: "Add Page Numbers to a PDF Online — Free",
     short:
       "Add page numbers to a PDF free — any corner, “Page 3 of 12” styles, custom start number, cover-page skip. No sign-up, nothing uploaded.",
     tagline: "4 formats, 6 positions, start anywhere.",
@@ -339,6 +367,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "watermark-pdf",
     name: "Watermark PDF",
+    seoTitle: "Add a Watermark to a PDF Online — Text",
     short:
       "Add a text watermark to a PDF free — DRAFT or CONFIDENTIAL at any angle, colour and opacity, with a live preview. No sign-up, nothing uploaded.",
     tagline: "Stamp text across every page — tiled, live preview.",
@@ -375,6 +404,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "extract-pdf-text",
     name: "Extract PDF Text",
+    seoTitle: "Extract Text from PDF Online — Free .txt",
     short:
       "Extract text from a PDF free — pull the words out of any text-based PDF into a clean .txt file, in your browser. Nothing is uploaded.",
     tagline: "Copy the words out — scanned ones too, with OCR.",
@@ -411,6 +441,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "edit-pdf-metadata",
     name: "Edit PDF Metadata",
+    seoTitle: "Edit PDF Metadata Online — or Scrub It",
     short:
       "View and edit PDF metadata free — change the title, author, subject and keywords, or scrub them all before sharing. No sign-up, nothing uploaded.",
     tagline: "Title, author, keywords — or scrub them clean.",
@@ -447,8 +478,9 @@ export const TOOLS: ToolDef[] = [
   {
     id: "compress-pdf",
     name: "Compress PDF",
+    seoTitle: "Compress PDF — Smaller Files, Target 100 KB",
     short:
-      "Compress PDF files free — safe lossless mode, or strong mode with honest before/after sizes and no quality surprises. No sign-up, nothing uploaded.",
+      "Compress PDF files to a smaller size free — safe lossless mode, strong mode, or an exact target like 100 KB with honest before/after sizes. Nothing uploaded.",
     tagline: "Safe and strong modes — never worse than the original.",
     category: "pdf",
     icon: "archive",
@@ -483,8 +515,9 @@ export const TOOLS: ToolDef[] = [
   {
     id: "compress-image",
     name: "Compress Image",
+    seoTitle: "Compress Image to 100 KB or 200 KB — Free",
     short:
-      "Compress JPG, PNG and WebP images free — pick a quality or an exact target size like 100 KB. No sign-up, no limits, nothing uploaded.",
+      "Compress JPG, PNG and WebP images free — pick a quality or an exact target size like 100 KB or 200 KB. No sign-up, no limits, nothing uploaded.",
     tagline: "Hit an exact KB target, no visible loss.",
     category: "image",
     icon: "image-down",
@@ -520,8 +553,9 @@ export const TOOLS: ToolDef[] = [
   {
     id: "resize-image",
     name: "Resize Image",
+    seoTitle: "Resize Image to Exact Pixels — Free & Online",
     short:
-      "Resize images to exact dimensions, a percentage, or social media sizes like Instagram — and convert JPG, PNG, WebP. Free, private.",
+      "Resize images to exact pixel dimensions, a percentage, or social media sizes like Instagram — and convert JPG, PNG, WebP. Free, private.",
     tagline: "Exact pixels, ratios or social presets.",
     category: "image",
     icon: "scaling",
@@ -557,8 +591,9 @@ export const TOOLS: ToolDef[] = [
   {
     id: "enhance-image",
     name: "Enhance Image",
+    seoTitle: "Enhance Blurry Photos Online — Upscale 2×/4×",
     short:
-      "Enhance and upscale photos free in your browser — denoise, sharpen, fix colors and exposure, upscale 2× / 4×. No sign-up, nothing uploaded.",
+      "Enhance blurry photos free in your browser — denoise, sharpen, fix colors and exposure, upscale 2× / 4×. No sign-up, nothing uploaded.",
     tagline: "Denoise, sharpen, fix colours — upscale 2× or 4×.",
     category: "image",
     icon: "sparkles",
@@ -603,6 +638,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "convert-image",
     name: "Image Converter",
+    seoTitle: "Image Converter — JPG, PNG, WebP, AVIF, Free",
     short:
       "Convert images free online — JPG to PNG, PNG to JPG, WebP and AVIF, one file or a whole batch. No sign-up, nothing uploaded.",
     tagline: "JPG, PNG, WebP, AVIF — one file or a batch.",
@@ -640,6 +676,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "crop-image",
     name: "Crop & Rotate Image",
+    seoTitle: "Crop & Rotate Images Online — Straighten Too",
     short:
       "Crop images free online — drag a box, lock an aspect ratio like 1:1 or 16:9, rotate, flip, or straighten crooked scans, download at full resolution. Nothing uploaded.",
     tagline: "Drag a box, lock a ratio, straighten, rotate and flip.",
@@ -681,6 +718,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "favicon-generator",
     name: "Favicon Generator",
+    seoTitle: "Free Favicon Generator — Full Icon Pack & ICO",
     short:
       "Generate a complete favicon pack free — favicon.ico, SVG, maskable Android icons, Windows tiles, apple-touch-icon, manifest + the HTML snippet. No uploads.",
     tagline: "One image in — a complete modern icon pack out.",
@@ -722,6 +760,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "percentage-calculator",
     name: "Percentage Calculator",
+    seoTitle: "Percentage Calculator — Of, Change, Discount",
     short:
       "Free percentage calculator: X% of Y, what percent one number is of another, and percentage increase or decrease. Instant, no sign-up.",
     tagline: "Percent of a number, what % it is, and how it changed.",
@@ -754,6 +793,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "age-calculator",
     name: "Age Calculator",
+    seoTitle: "Age Calculator — Exact Years, Months & Days",
     short:
       "Free online age calculator — your exact age in years, months and days, plus a countdown to your next birthday. No sign-up, private.",
     tagline: "Exact years, months and days.",
@@ -786,6 +826,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "punjab-registry-estimator",
     name: "Punjab Registry Estimator",
+    seoTitle: "Punjab Registry Estimator — Challan & 236K Tax",
     short:
       "Punjab property registry fee calculator — estimate stamp duty, PLRA, mutation and FBR taxes (236K/236C) before you register. Free, private, English & اردو.",
     tagline: "Registry costs before you reach the sub-registrar.",
@@ -824,6 +865,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "qr-generator",
     name: "QR Code Generator",
+    seoTitle: "QR Code Generator — Wi-Fi, vCard, Logo, Free",
     short:
       "Free online QR code generator for links, text, Wi-Fi, contact cards and e-mail. Add your logo, download as PNG or SVG in print quality — no sign-up, no watermark, no expiry.",
     tagline: "Turn links, Wi-Fi, contacts or e-mail into a scannable code.",
@@ -868,6 +910,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "word-counter",
     name: "Word Counter",
+    seoTitle: "Word Counter — Words, Characters, Read Time",
     short:
       "Free online word counter — words, characters, sentences and reading time update live as you type. No sign-up, no limits, nothing uploaded.",
     tagline: "Words, characters, sentences, reading time.",

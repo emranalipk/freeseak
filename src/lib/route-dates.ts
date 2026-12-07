@@ -10,8 +10,13 @@
  * date here in the same commit. Adding a route = adding a line.
  */
 export const ROUTE_DATES: Record<string, string> = {
-  "": "2026-11-18", // homepage
+  "": "2026-11-24", // homepage — v1.1.0 trust copy + metadata rewrite
   tools: "2026-11-18",
+  // v1.1.0: the four category landing pages
+  "pdf-tools": "2026-11-24",
+  "image-tools": "2026-11-24",
+  calculators: "2026-11-24",
+  "productivity-tools": "2026-11-24",
   "punjab-registry-costs": "2026-11-18", // v1.0.3 new landing page
   "guides/compress-images-without-uploading": "2026-11-18",
   about: "2026-11-18",

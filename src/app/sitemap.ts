@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { TOOLS } from "@/lib/tools";
+import { CATEGORY_SLUG, TOOLS } from "@/lib/tools";
 import { ROUTE_DATES } from "@/lib/route-dates";
 import { SITE_URL } from "@/lib/site";
 
@@ -27,6 +27,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     page("", 1, "weekly"),
     page("tools", 0.9, "weekly"),
+    /* v1.1.0: the four category landing pages (/pdf-tools etc.) */
+    ...(Object.values(CATEGORY_SLUG) as string[]).map((slug) =>
+      page(slug, 0.8, "monthly" as const),
+    ),
     page("punjab-registry-costs", 0.9, "monthly"),
     ...TOOLS.map((t) => page(`tools/${t.id}`, 0.8, "monthly" as const)),
     page("guides", 0.7, "monthly"),

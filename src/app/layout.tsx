@@ -31,11 +31,13 @@ export const metadata: Metadata = {
   /* v0.3: SITE_URL (freeseak.com) is the single source — see src/lib/site.ts */
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Free Private Online Tools — No Uploads, No Sign-Up | FreeSeak",
+    /* v1.1.0: matches the homepage's search-category title (the default
+       is what pages without their own title fall back to) */
+    default: "Free Online PDF & Image Tools, Calculators | FreeSeak",
     template: "%s | FreeSeak",
   },
   description:
-    "Free, privacy-first tools that run entirely in your browser. Compress images, generate QR codes, and more — no files uploaded, no account needed. Built by Bluefrog.",
+    "Use 22 free online tools to edit PDFs, compress images, create QR codes and calculate everyday tasks. No sign-up — files processed privately in your browser.",
   /* v1.0.3: preview builds (workers.dev / localhost) are noindexed from the
      layout down — launch day flips SITE_MODE=production and this disappears
      (docs/LAUNCH_CHECKLIST.md). The meta-keywords tag was removed: no search

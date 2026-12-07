@@ -4,15 +4,20 @@ import { OPERATOR_NAME, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /* v0.4: the homepage targets the head keyword directly. No SearchAction
    on purpose — the site has no /search results URL, and structured data
-   must never point at a page that does not exist. */
+   must never point at a page that does not exist.
+
+   v1.1.0: title and description rewritten around the search categories
+   (PDF / image / calculators) after an external SEO review — the old
+   "Free Private Online Tools" title named the brand promise but none of
+   the things people actually type. */
 export const metadata: Metadata = {
   /* absolute: the root page shares its segment with the layout, so the
      "%s | FreeSeak" template does not apply here — carry the suffix */
   title: {
-    absolute: "Free Private Online Tools — No Uploads, No Sign-Up | FreeSeak",
+    absolute: "Free Online PDF & Image Tools, Calculators | FreeSeak",
   },
   description:
-    "Free PDF, image and quick tools that run entirely in your browser — edit, merge, split and compress, with no uploads and no account. Built by Bluefrog.",
+    "Use 22 free online tools to edit PDFs, compress images, create QR codes and calculate everyday tasks. No sign-up — files processed privately in your browser.",
   alternates: { canonical: "/" },
 };
 

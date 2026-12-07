@@ -20,9 +20,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!tool) return {};
   /* v0.3 SEO: title leads with the tool name (the primary keyword),
      description comes from the catalogue, every tool shares its own
-     social preview image. */
+     social preview image.
+     v1.1.0: tools can carry a search-intent title tag (`seoTitle` in the
+     catalogue — "Edit PDF Online Free — Add Text, Sign, OCR"), which
+     replaces the generic "Name — Free, No Sign-Up" when present. The
+     "| FreeSeak" layout template suffix still applies to both. */
   return {
-    title: `${tool.name} — Free, No Sign-Up`,
+    title: tool.seoTitle ?? `${tool.name} — Free, No Sign-Up`,
     description: tool.short,
     alternates: { canonical: `/tools/${tool.id}` },
     openGraph: {

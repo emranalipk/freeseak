@@ -86,7 +86,7 @@ export function ManifestoBand() {
             ))}
           </div>
           <p className="mt-4 font-mono text-[11.5px] tracking-[0.06em] text-[#9DBCF5]">
-            Don’t trust us — pull the plug and try it.
+            Once the page has loaded, pull the plug and try it.
           </p>
 
           <div className="mt-9 grid grid-cols-1 gap-2.5 sm:grid-cols-2">

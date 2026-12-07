@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { CATEGORY_LABEL, TOOLS, type CategoryId } from "@/lib/tools";
+import {
+  CATEGORY_LABEL,
+  CATEGORY_SLUG,
+  TOOLS,
+  type CategoryId,
+} from "@/lib/tools";
 import { OPERATOR_EXPERIENCE, OPERATOR_NAME } from "@/lib/site";
 import { SITE_VERSION } from "@/lib/version";
 import { LogoSlot, Tagline, Wordmark } from "./logo";
@@ -46,8 +51,16 @@ export function SiteFooter() {
 
         {GROUPS.map((cat) => (
           <nav key={cat} aria-label={CATEGORY_LABEL[cat]}>
+            {/* v1.1.0: the heading is now a link to the category landing
+                page (/pdf-tools etc.) — a crawlable sitewide internal link
+                to the new hub pages */}
             <h4 className="mb-3.5 font-display text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
-              {CATEGORY_LABEL[cat]}
+              <Link
+                href={`/${CATEGORY_SLUG[cat]}`}
+                className="transition-colors hover:text-white"
+              >
+                {CATEGORY_LABEL[cat]}
+              </Link>
             </h4>
             <ul className="space-y-0.5">
               {TOOLS.filter((t) => t.category === cat).map((t) => (
