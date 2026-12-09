@@ -341,6 +341,60 @@ export function buildUpiPayload({
   return `upi://pay?${params.join("&")}`;
 }
 
+/* ---- v1.4.0: Telegram, Zoom and MECARD payloads ---------------------------- */
+
+/** https://t.me/<handle> — opens the Telegram chat or profile for that
+    username; the leading @ is optional and stripped */
+export function buildTelegramPayload(username: string): string {
+  const handle = username.trim().replace(/^@/, "").replace(/\s+/g, "");
+  return handle ? `https://t.me/${encodeURIComponent(handle)}` : "";
+}
+
+export interface ZoomPayloadInput {
+  /** numeric meeting ID — digits only */
+  meetingId: string;
+  passcode?: string;
+}
+
+/** https://zoom.us/j/<id>?pwd=… — one tap into a Zoom meeting; the passcode
+    rides along when the room has one */
+export function buildZoomPayload({ meetingId, passcode }: ZoomPayloadInput): string {
+  const id = meetingId.trim().replace(/\D/g, "");
+  if (!id) return "";
+  const pwd = passcode?.trim();
+  return pwd
+    ? `https://zoom.us/j/${id}?pwd=${encodeURIComponent(pwd)}`
+    : `https://zoom.us/j/${id}`;
+}
+
+export interface MecardPayloadInput {
+  fullName: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  address?: string;
+}
+
+/** MECARD:N:…;TEL:…;EMAIL:…;URL:…;ADR:…;; — the compact contact format many
+    phone readers parse alongside vCard; the name is the one required field */
+export function buildMecardPayload({
+  fullName,
+  phone,
+  email,
+  website,
+  address,
+}: MecardPayloadInput): string {
+  const esc = (value: string) => value.replace(/([\\;,:"])/g, "\\$1");
+  const name = fullName.trim();
+  if (!name) return "";
+  const parts = [`N:${esc(name)}`];
+  if (phone?.trim()) parts.push(`TEL:${esc(phone.trim())}`);
+  if (email?.trim()) parts.push(`EMAIL:${esc(email.trim())}`);
+  if (website?.trim()) parts.push(`URL:${esc(website.trim())}`);
+  if (address?.trim()) parts.push(`ADR:${esc(address.trim())}`);
+  return `MECARD:${parts.join(";")};;`;
+}
+
 /* ---- scannability: WCAG contrast between code and background ------------- */
 
 /** relative luminance (WCAG 2.x) of a #rgb or #rrggbb colour; 0 when unparsable */
@@ -408,6 +462,8 @@ export type QrContentKind =
   | "sms"
   | "phone"
   | "whatsapp"
+  | "telegram"
+  | "zoom"
   | "location"
   | "crypto"
   | "upi"
@@ -425,6 +481,8 @@ export function classifyQrContent(raw: string): QrContentClass {
   const isLink = /^https?:\/\//i.test(v) || /^www\./i.test(v);
   if (/^WIFI:/i.test(v)) return { kind: "wifi", label: "Wi-Fi network" };
   if (/^BEGIN:VCARD/i.test(v)) return { kind: "vcard", label: "Contact card" };
+  if (/^MECARD:/i.test(v))
+    return { kind: "vcard", label: "Contact card (MECARD)" };
   if (/^BEGIN:VCALENDAR/i.test(v))
     return { kind: "calendar", label: "Calendar event" };
   if (/^mailto:/i.test(v)) return { kind: "email", label: "E-mail draft" };
@@ -437,6 +495,10 @@ export function classifyQrContent(raw: string): QrContentClass {
   if (/^geo:/i.test(v)) return { kind: "location", label: "Map location" };
   if (isLink && /^https?:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(v))
     return { kind: "whatsapp", label: "WhatsApp chat" };
+  if (isLink && /^https?:\/\/t\.me\//i.test(v))
+    return { kind: "telegram", label: "Telegram chat" };
+  if (isLink && /^https?:\/\/(www\.)?zoom\.us\//i.test(v))
+    return { kind: "zoom", label: "Zoom meeting" };
   if (
     isLink &&
     (/^https?:\/\/maps\.google\.com\//i.test(v) ||

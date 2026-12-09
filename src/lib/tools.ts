@@ -870,20 +870,21 @@ export const TOOLS: ToolDef[] = [
   {
     id: "qr-generator",
     name: "QR Code Generator",
-    seoTitle: "QR Code Generator — Wi-Fi, vCard, SMS, Free",
+    seoTitle: "QR Code Generator — Custom Shapes, Logo, Verified",
     short:
-      "Free online QR code generator for links, Wi-Fi, contact cards, e-mail, SMS, WhatsApp, phone, maps, calendar events, crypto and UPI payments. Add a logo or a “Scan me” caption, download as PNG, JPG or SVG — no sign-up, no watermark, no expiry.",
-    tagline: "Turn links, Wi-Fi, contacts, events or payments into a scannable code.",
+      "Free online QR code generator for links, Wi-Fi, contacts, e-mail, SMS, WhatsApp, Telegram, Zoom, maps, calendar, crypto and UPI. Custom shapes, gradients, word art and a logo — every code test-scanned before you download it. No sign-up, no watermark, no expiry.",
+    tagline: "Design a QR code that matches your brand — and actually scans.",
     category: "prod",
     icon: "qr",
     keywords:
-      "qr code generator free qr code generator make a qr code create qr code online qr maker wifi qr code generator qr code for wifi password vcard qr code business card qr email qr code sms qr code whatsapp qr code generator qr code with phone number google maps qr code location qr code scan me qr code with text under it qr code with logo url qr code png svg jpg download no watermark no sign up static qr code qr code for menu calendar event qr code add to calendar qr bitcoin qr code generator ethereum qr code crypto payment qr upi qr code generator upi payment qr code quiet zone qr code",
+      "qr code generator free qr code generator make a qr code create qr code online qr maker custom qr code generator qr code with custom shapes qr code art qr code with logo gradient qr code colorful qr code round qr code dots qr code design wifi qr code generator qr code for wifi password vcard qr code business card qr mecard qr code email qr code sms qr code whatsapp qr code generator telegram qr code zoom meeting qr code qr code with phone number google maps qr code location qr code scan me qr code with text under it qr code with word in middle verified scannable qr code test scan qr code batch qr code generator multiple qr codes at once qr code print size calculator url qr code png svg jpg webp download no watermark no sign up static qr code qr code for menu calendar event qr code add to calendar qr bitcoin qr code generator ethereum qr code crypto payment qr upi qr code generator upi payment qr code quiet zone qr code ascii qr code text qr code",
     intro:
-      "Create a free QR code in seconds. Encode a link, plain text, a Wi-Fi network your guests can join with one scan, a contact card, an e-mail draft, an SMS, a WhatsApp chat, a phone call, a map pin, a calendar event people can save with one tap, a Bitcoin or Ethereum payment, or a UPI payment — add your own logo in the middle and a “Scan me” caption under the code if you like — and watch the QR code build itself live. Download it in print quality as a PNG, a JPG or a scalable SVG. Everything is generated on your device — no sign-up, no watermark, and no expiry: these are static QR codes, so the data is encoded directly into the image and works forever, even offline.",
+      "Create a free QR code in seconds — and make it yours. Encode a link, plain text, a Wi-Fi network your guests join with one scan, a contact card (vCard or MECARD), an e-mail draft, an SMS, a WhatsApp or Telegram chat, a Zoom meeting, a phone call, a map pin, a calendar event, a Bitcoin or Ethereum payment, or a UPI payment. Then design it: rounded, dotted, classy or diamond modules, custom corner-eye shapes, solid colours or gradients, a transparent background, your logo in the middle, or word art — the dark modules themselves drawn as the letters of your word. Every single code is test-scanned on your device before you download it, so artistic never means broken. Download in print quality as PNG, JPG, WebP or scalable SVG, copy it straight to the clipboard, export an exact print size, or make hundreds of codes at once as a zip. Everything is generated on your device — no sign-up, no watermark, and no expiry: these are static QR codes, so the data is encoded directly into the image and works forever, even offline.",
     howTo: [
-      "Pick the QR type — link or text, Wi-Fi, contact card, e-mail, SMS, WhatsApp, phone call, map location, calendar event, crypto payment or UPI payment — and fill in the fields.",
-      "Optionally add a logo (error correction rises to High automatically so the code still scans), a caption under the code, a size, a quiet zone and your colours — the preview updates as you go.",
-      "Download your QR code as a PNG or JPG for quick use, or an SVG for perfect print quality at any size.",
+      "Pick the QR type — link or text, Wi-Fi, contact card, e-mail, SMS, WhatsApp, Telegram, Zoom, phone call, map location, calendar event, crypto payment or UPI payment — and fill in the fields.",
+      "Open the Design panel and make it yours: module shapes, corner-eye styles, colours or gradients, a transparent background, a logo, a caption, or word art built into the pattern itself.",
+      "Check the “Verified scannable” badge — every code is decoded back on your device before you download; if a design could not scan reliably, the tool tells you exactly what it did about it.",
+      "Download as PNG, JPG, WebP or SVG, copy the image or a text version, export an exact print size — or open Batch mode and make a whole numbered set as one zip.",
     ],
     faq: [
       {
@@ -907,6 +908,22 @@ export const TOOLS: ToolDef[] = [
         a: "Yes. Drop in a PNG or JPG and it is placed on a clean patch in the middle of the code. Error correction is raised to High automatically, so up to 30% of the code can be covered and it still scans — that is what the resilience rating is for. Keep the logo to roughly a quarter of the width; the preview shows exactly what scanners will see.",
       },
       {
+        q: "How do the custom shapes and word art work?",
+        a: "A QR code is a container — the art can bend it, never replace it. Module shapes (rounded, dots, classy, diamond), corner-eye styles, gradients and a transparent background re-style every cell while keeping the pattern intact. Word art draws the dark modules as the letters of your word, sets your word into the middle, or (beta) dithers the word into the middle modules like newspaper print. Error correction rises to High for art, and the on-device test scan verifies the result before you can download it — if a look could not be made to scan, the tool says so instead of handing you a dead code.",
+      },
+      {
+        q: "What does “Verified scannable” mean?",
+        a: "Before a code reaches your download button, this page decodes its own pixels with the same scanner technology phones use and checks that the result is exactly what you typed. A green badge means the picture in front of you has already been read successfully — not once by chance, but on your device, with your design, just now.",
+      },
+      {
+        q: "Can I make many QR codes at once?",
+        a: "Yes — Batch mode. Paste a list (one payload per line, optional file names) or use a serial pattern like https://shop.com/p/{n} over a numbered range, and every code is rendered in your current design, test-scanned and packed into a single zip — a few hundred at a time, entirely on your device.",
+      },
+      {
+        q: "How big should I print the code?",
+        a: "Open Print sizing and type how far people will scan from. The rule of thumb is distance ÷ 10 for the minimum width (40 cm away → at least 4 cm), and the panel gives both a minimum and a comfortable size in cm and inches. You can also export an exact physical size: a 4 cm code at 300 DPI comes out pixel-perfect for your print shop.",
+      },
+      {
         q: "Do the QR codes I create ever expire?",
         a: "Never. These are static QR codes — the content is encoded directly into the image, so there is no server that could go away. A code you print today still works in ten years.",
       },
@@ -923,25 +940,34 @@ export const TOOLS: ToolDef[] = [
   {
     id: "qr-scanner",
     name: "QR Code Scanner",
-    seoTitle: "QR Code Scanner — Read QR from Image, Free",
+    seoTitle: "QR Code Scanner — Repair & Safety Check, Free",
     short:
-      "Free online QR code scanner — read any QR code from a photo, screenshot or your camera and see exactly what it hides. No sign-up, no app, nothing uploaded.",
+      "Free online QR code scanner — read any QR code from a photo, screenshot or your camera, repair blurry or damaged codes, and see exactly what they hide. No sign-up, no app, nothing uploaded.",
     tagline: "See what a code says before you scan it with your phone.",
     category: "prod",
     icon: "qr",
     keywords:
-      "qr code scanner scan qr code online qr code reader qr reader online read qr code from image qr scanner free scan qr from photo decode qr code qr code decoder check qr code before scanning what does this qr code do qr scanner from screenshot camera qr scanner online no app qr scanner no upload",
+      "qr code scanner scan qr code online qr code reader qr reader online read qr code from image qr scanner free scan qr from photo decode qr code qr code decoder check qr code before scanning what does this qr code do is this qr code safe qr code phishing check fix blurry qr code repair damaged qr code read faint qr code qr doctor regenerate qr code clean qr code qr scanner from screenshot camera qr scanner online no app qr scanner no upload",
     intro:
-      "Point this at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
+      "Point this at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Blurry or damaged codes get the QR Doctor's repair ladder — larger scales, contrast restoration and thresholding — and any readable code can be re-encoded into a clean, fresh QR right on the spot. Every link is also checked locally for the classic tricks: unencrypted http, “@”-in-address disguises, punycode look-alike domains and raw IP hosts. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
     howTo: [
       "Upload a photo or screenshot of the QR code, or press Open camera and point the lens at it.",
-      "The decoded content appears as plain text with a label saying what kind of code it is — link, Wi-Fi, contact card, payment and more.",
+      "The decoded content appears as plain text with a label saying what kind of code it is — link, Wi-Fi, contact card, payment and more — plus any safety notes the text itself raises.",
+      "Blurry or faint code? The QR Doctor tries larger scales and contrast fixes automatically; press Clean QR to re-encode anything readable into a fresh, working code.",
       "Copy the text to check or share it — links are never opened automatically; press Open link only when you trust the address.",
     ],
     faq: [
       {
         q: "Can I scan a QR code from a photo or screenshot?",
         a: "Yes — that is often the easiest way. Photograph the code with any camera, or take a screenshot on the device that shows it, and upload the image here. The code is decoded on your device in a second or two; the photo itself never leaves your browser.",
+      },
+      {
+        q: "The photo is blurry, faint or damaged — can it still be read?",
+        a: "Often, yes. If the plain read fails, the QR Doctor re-runs the image at up to 2.4× its size and through contrast restoration and three threshold levels — the classic rescues for washed-out screenshots and worn prints. When a code is recovered you are told exactly which rescue worked, and Clean QR re-encodes the decoded text into a fresh code that rescans reliably.",
+      },
+      {
+        q: "What do the safety warnings check?",
+        a: "The text itself, on your device — no lookups. It flags browser-executing schemes (javascript:, data:), unencrypted http:// links, addresses that hide a “@” trick, punycode domains (xn--…) that imitate real names, and raw IP-address hosts. It is a first line of defence, not a verdict: treat anything suspicious with a healthy dose of doubt.",
       },
       {
         q: "Is it safe to check unknown QR codes with this?",
@@ -953,7 +979,7 @@ export const TOOLS: ToolDef[] = [
       },
       {
         q: "What kinds of QR codes can it read?",
-        a: "Every common static type: website links, plain text, Wi-Fi credentials, contact cards (vCard), calendar events, e-mail, SMS and phone drafts, WhatsApp chats, map pins, crypto payment addresses and UPI payments — each shown with a plain-language label so you always know what the code does before you scan it for real.",
+        a: "Every common static type: website links, plain text, Wi-Fi credentials, contact cards (vCard and MECARD), calendar events, e-mail, SMS and phone drafts, WhatsApp and Telegram chats, Zoom meetings, map pins, crypto payment addresses and UPI payments — each shown with a plain-language label so you always know what the code does before you scan it for real.",
       },
     ],
   },

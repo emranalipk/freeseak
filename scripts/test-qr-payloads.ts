@@ -1,15 +1,18 @@
 /* QR payload + contrast verification — run with: bun scripts/test-qr-payloads.ts */
 import {
   buildCalendarPayload,
+  buildMecardPayload,
   buildCryptoPayload,
   buildEmailPayload,
   buildLocationPayload,
   buildPhonePayload,
   buildSmsPayload,
+  buildTelegramPayload,
   buildUpiPayload,
   buildVCardPayload,
   buildWhatsAppPayload,
   buildWifiPayload,
+  buildZoomPayload,
   classifyQrContent,
   contrastRatio,
   contrastVerdict,
@@ -101,6 +104,27 @@ eq("classify upi", classifyQrContent("upi://pay?pa=x@y").kind, "upi");
 eq("classify crypto", classifyQrContent("bitcoin:1A1zP1").kind, "crypto");
 eq("classify link", classifyQrContent("https://example.com").kind, "link");
 eq("classify text", classifyQrContent("just words").kind, "text");
+
+// v1.4.0: Telegram, Zoom and MECARD payloads
+eq("telegram strips @", buildTelegramPayload("@freeseak"), "https://t.me/freeseak");
+eq("telegram plain handle", buildTelegramPayload("freeseak"), "https://t.me/freeseak");
+eq("telegram strips spaces", buildTelegramPayload("  free seak "), "https://t.me/freeseak");
+eq("telegram empty -> empty", buildTelegramPayload("   "), "");
+eq("zoom id only", buildZoomPayload({ meetingId: "912 3456 7890" }), "https://zoom.us/j/91234567890");
+eq("zoom id + passcode", buildZoomPayload({ meetingId: "91234567890", passcode: "abc 12" }),
+  "https://zoom.us/j/91234567890?pwd=abc%2012");
+eq("zoom no digits -> empty", buildZoomPayload({ meetingId: "none" }), "");
+eq("mecard full", buildMecardPayload({ fullName: "Ahmed Raza", phone: "+923001234567", email: "a@b.pk" }),
+  "MECARD:N:Ahmed Raza;TEL:+923001234567;EMAIL:a@b.pk;;");
+eq("mecard escapes ; , :", buildMecardPayload({ fullName: "A;B,C:D" }), "MECARD:N:A\\;B\\,C\\:D;;");
+eq("mecard name required", buildMecardPayload({ fullName: "  " }), "");
+eq("mecard url + address", buildMecardPayload({ fullName: "X", website: "https://x.pk", address: "Lahore" }),
+  "MECARD:N:X;URL:https\\://x.pk;ADR:Lahore;;");
+
+// v1.4.0: classification of the new families
+eq("classify telegram", classifyQrContent("https://t.me/freeseak").kind, "telegram");
+eq("classify zoom", classifyQrContent("https://zoom.us/j/91234567890?pwd=x").kind, "zoom");
+eq("classify mecard", classifyQrContent("MECARD:N:Ahmed;;").kind, "vcard");
 
 // Contrast
 eq("contrast black/white = 21", Math.round(contrastRatio("#000000", "#FFFFFF") * 100) / 100, 21);
