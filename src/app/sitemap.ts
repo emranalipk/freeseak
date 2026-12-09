@@ -35,6 +35,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...TOOLS.map((t) => page(`tools/${t.id}`, 0.8, "monthly" as const)),
     page("guides", 0.7, "monthly"),
     page("guides/compress-images-without-uploading", 0.7, "monthly"),
-    ...["about", "privacy-policy", "terms", "disclaimer"].map((p) => page(p, 0.3, "yearly" as const)),
+    /* v1.2.0: contact joins the utility pages (sitemap 35 → 36 URLs) */
+    ...["about", "contact", "privacy-policy", "terms", "disclaimer"].map((p) =>
+      page(p, 0.3, "yearly" as const),
+    ),
   ];
 }

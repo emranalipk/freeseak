@@ -17,9 +17,11 @@ const GROUPS: CategoryId[] = ["pdf", "image", "calc", "prod"];
 /* v0.3: legal pages are real pages — required for ad-network approval
    and plain good practice for a public site.
    v0.4: + Guides link; the PDF column was gone with the PDF tools (Rule 1).
-   v0.5: the PDF column is back — ten real tools. */
+   v0.5: the PDF column is back — ten real tools.
+   v1.2.0: + Contact — the AdSense-readiness contact page. */
 const PAGES = [
   { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
   { href: "/guides", label: "Guides" },
   { href: "/punjab-registry-costs", label: "Punjab Registry Costs" },
   { href: "/privacy-policy", label: "Privacy Policy" },
@@ -54,14 +56,18 @@ export function SiteFooter() {
             {/* v1.1.0: the heading is now a link to the category landing
                 page (/pdf-tools etc.) — a crawlable sitewide internal link
                 to the new hub pages */}
-            <h4 className="mb-3.5 font-display text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
+            {/* v1.2.0: h2 not h4 — the footer columns follow the page's own
+                h1/h2s, so an h4 here skipped heading levels on every page
+                (PSI accessibility). Visual size is unchanged — it's
+                class-driven, not level-driven. */}
+            <h2 className="mb-3.5 font-display text-[11px] font-bold uppercase tracking-[0.16em] text-white/55">
               <Link
                 href={`/${CATEGORY_SLUG[cat]}`}
                 className="transition-colors hover:text-white"
               >
                 {CATEGORY_LABEL[cat]}
               </Link>
-            </h4>
+            </h2>
             <ul className="space-y-0.5">
               {TOOLS.filter((t) => t.category === cat).map((t) => (
                 <li key={t.id}>

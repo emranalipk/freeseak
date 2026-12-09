@@ -2116,6 +2116,7 @@ export function PdfEditor() {
         type="file"
         accept="image/png,image/jpeg"
         className="hidden"
+        aria-label="Add an image to the document"
         onChange={(e) => {
           void onImagePicked(e.target.files);
           e.target.value = "";

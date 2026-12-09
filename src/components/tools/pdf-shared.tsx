@@ -121,6 +121,7 @@ export function PdfDropZone({
         accept="application/pdf,.pdf"
         multiple
         className="hidden"
+        aria-label="Choose PDF files"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
             onFiles(Array.from(e.target.files));

@@ -227,6 +227,7 @@ function WordTile() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Type or paste anything — it counts as you go, and goes nowhere."
+        aria-label="Word counter demo — type to see the counts update"
         className="min-h-[104px] flex-1 resize-none rounded-xl border border-border bg-muted px-3.5 py-3 text-[14px] text-foreground outline-none focus:border-primary"
       />
       <div className="grid grid-cols-4 gap-2">

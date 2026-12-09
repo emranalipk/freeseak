@@ -795,18 +795,19 @@ export const TOOLS: ToolDef[] = [
     name: "Age Calculator",
     seoTitle: "Age Calculator — Exact Years, Months & Days",
     short:
-      "Free online age calculator — your exact age in years, months and days, plus a countdown to your next birthday. No sign-up, private.",
+      "Free online age calculator — exact age in years, months and days, an age-as-on-date mode for forms, and a countdown to your next birthday. Private.",
     tagline: "Exact years, months and days.",
     category: "calc",
     icon: "cake",
     keywords:
-      "age calculator how old am i calculate age in months and days age in years months days days until my next birthday birthday countdown date of birth age difference chronological age school admission age exact age",
+      "age calculator how old am i calculate age in months and days age in years months days days until my next birthday birthday countdown date of birth age difference chronological age school admission age exact age age as on date age as of date age on specific date age calculator for form",
     intro:
-      "Enter a date of birth and get the exact age in years, months and days — plus a countdown to the next birthday, with the day of the week it falls on. Precise enough for official forms, school admissions and visa applications that ask for exact age, and it handles leap-year birthdays correctly.",
+      "Enter a date of birth and get the exact age in years, months and days — plus a countdown to the next birthday, with the day of the week it falls on. Need the age on a specific cut-off date instead of today? Fill in the as-on-date field and the age is calculated as of that day — the mode school admissions, exam forms and visa applications actually ask for. Leap-year birthdays are handled correctly.",
     howTo: [
       "Pick the date of birth.",
       "Read the exact age in years, months and days.",
-      "Check the line below for how long until the next birthday.",
+      "For a cut-off age, fill in “Age as on” with the form's date — the age is recalculated as of that day.",
+      "With the as-on field empty, check the line below for how long until the next birthday.",
     ],
     faq: [
       {
@@ -815,7 +816,11 @@ export const TOOLS: ToolDef[] = [
       },
       {
         q: "Why do forms ask for age in years, months and days?",
-        a: "School admissions, visas and some medical forms require exact age on a specific date. This calculator gives you that number for today.",
+        a: "School admissions, visas and some medical forms require exact age on a specific date. Enter that cut-off date in the “Age as on” field and the calculator gives you the age as of that day — not today's.",
+      },
+      {
+        q: "What does “age as on date” mean?",
+        a: "It is the age the person has reached on a particular date — for example “age as on 1 January 2027” on an admission form. The calculator computes the years/months/days between the date of birth and whatever date you put in the as-on field.",
       },
       {
         q: "How does it handle February 29 birthdays?",
@@ -865,20 +870,20 @@ export const TOOLS: ToolDef[] = [
   {
     id: "qr-generator",
     name: "QR Code Generator",
-    seoTitle: "QR Code Generator — Wi-Fi, vCard, Logo, Free",
+    seoTitle: "QR Code Generator — Wi-Fi, vCard, SMS, Free",
     short:
-      "Free online QR code generator for links, text, Wi-Fi, contact cards and e-mail. Add your logo, download as PNG or SVG in print quality — no sign-up, no watermark, no expiry.",
-    tagline: "Turn links, Wi-Fi, contacts or e-mail into a scannable code.",
+      "Free online QR code generator for links, Wi-Fi, contact cards, e-mail, SMS, WhatsApp, phone, maps, calendar events, crypto and UPI payments. Add a logo or a “Scan me” caption, download as PNG, JPG or SVG — no sign-up, no watermark, no expiry.",
+    tagline: "Turn links, Wi-Fi, contacts, events or payments into a scannable code.",
     category: "prod",
     icon: "qr",
     keywords:
-      "qr code generator free qr code generator make a qr code create qr code online qr maker wifi qr code generator qr code for wifi password vcard qr code business card qr email qr code qr code with logo url qr code png svg download no watermark no sign up static qr code qr code for menu",
+      "qr code generator free qr code generator make a qr code create qr code online qr maker wifi qr code generator qr code for wifi password vcard qr code business card qr email qr code sms qr code whatsapp qr code generator qr code with phone number google maps qr code location qr code scan me qr code with text under it qr code with logo url qr code png svg jpg download no watermark no sign up static qr code qr code for menu calendar event qr code add to calendar qr bitcoin qr code generator ethereum qr code crypto payment qr upi qr code generator upi payment qr code quiet zone qr code",
     intro:
-      "Create a free QR code in seconds. Encode a link, plain text, a Wi-Fi network your guests can join with one scan, a contact card or an e-mail draft — add your own logo in the middle if you like — and watch the QR code build itself live. Download it in print quality as a PNG or a scalable SVG. Everything is generated on your device — no sign-up, no watermark, and no expiry: these are static QR codes, so the data is encoded directly into the image and works forever, even offline.",
+      "Create a free QR code in seconds. Encode a link, plain text, a Wi-Fi network your guests can join with one scan, a contact card, an e-mail draft, an SMS, a WhatsApp chat, a phone call, a map pin, a calendar event people can save with one tap, a Bitcoin or Ethereum payment, or a UPI payment — add your own logo in the middle and a “Scan me” caption under the code if you like — and watch the QR code build itself live. Download it in print quality as a PNG, a JPG or a scalable SVG. Everything is generated on your device — no sign-up, no watermark, and no expiry: these are static QR codes, so the data is encoded directly into the image and works forever, even offline.",
     howTo: [
-      "Pick the QR type — link or text, Wi-Fi, contact card or e-mail — and fill in the fields.",
-      "Optionally add a logo (error correction rises to High automatically so the code still scans), pick a size and set your colours — the preview updates as you go.",
-      "Download your QR code as a PNG for quick use, or an SVG for perfect print quality at any size.",
+      "Pick the QR type — link or text, Wi-Fi, contact card, e-mail, SMS, WhatsApp, phone call, map location, calendar event, crypto payment or UPI payment — and fill in the fields.",
+      "Optionally add a logo (error correction rises to High automatically so the code still scans), a caption under the code, a size, a quiet zone and your colours — the preview updates as you go.",
+      "Download your QR code as a PNG or JPG for quick use, or an SVG for perfect print quality at any size.",
     ],
     faq: [
       {
@@ -888,6 +893,14 @@ export const TOOLS: ToolDef[] = [
       {
         q: "What does a Wi-Fi QR code do when scanned?",
         a: "The phone offers to join that network instantly — no reading the password out loud, no typing it character by character. It works with Android and iOS cameras, and guests love it on café tables, guest rooms and reception desks.",
+      },
+      {
+        q: "What do the SMS, WhatsApp, phone and map codes do when scanned?",
+        a: "Each one opens the matching action instead of raw text: an SMS code opens the messages app with your number and draft pre-filled, a WhatsApp code opens a chat to your number (with your pre-filled message ready to send), a phone code opens the dialer with the number ready, and a map-location code opens Google Maps at the pin — perfect for shop signs, delivery notes and event invitations.",
+      },
+      {
+        q: "What do the calendar, crypto and UPI codes do when scanned?",
+        a: "A calendar code offers to save the event to the phone's calendar with the title, time and place already filled in — ideal on invitations and posters. A crypto code (Bitcoin, Litecoin or Ethereum) opens a wallet with the address and requested amount pre-filled, so nobody has to retype — or mistype — a long address. A UPI code opens any Indian UPI app (GPay, PhonePe, Paytm) with the payee's UPI ID and amount ready to confirm.",
       },
       {
         q: "Can I put my logo inside the QR code?",
@@ -904,6 +917,43 @@ export const TOOLS: ToolDef[] = [
       {
         q: "Can I use the codes commercially?",
         a: "Yes. QR codes you generate are yours — use them on business cards, menus, packaging or posters with no restrictions.",
+      },
+    ],
+  },
+  {
+    id: "qr-scanner",
+    name: "QR Code Scanner",
+    seoTitle: "QR Code Scanner — Read QR from Image, Free",
+    short:
+      "Free online QR code scanner — read any QR code from a photo, screenshot or your camera and see exactly what it hides. No sign-up, no app, nothing uploaded.",
+    tagline: "See what a code says before you scan it with your phone.",
+    category: "prod",
+    icon: "qr",
+    keywords:
+      "qr code scanner scan qr code online qr code reader qr reader online read qr code from image qr scanner free scan qr from photo decode qr code qr code decoder check qr code before scanning what does this qr code do qr scanner from screenshot camera qr scanner online no app qr scanner no upload",
+    intro:
+      "Point this at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
+    howTo: [
+      "Upload a photo or screenshot of the QR code, or press Open camera and point the lens at it.",
+      "The decoded content appears as plain text with a label saying what kind of code it is — link, Wi-Fi, contact card, payment and more.",
+      "Copy the text to check or share it — links are never opened automatically; press Open link only when you trust the address.",
+    ],
+    faq: [
+      {
+        q: "Can I scan a QR code from a photo or screenshot?",
+        a: "Yes — that is often the easiest way. Photograph the code with any camera, or take a screenshot on the device that shows it, and upload the image here. The code is decoded on your device in a second or two; the photo itself never leaves your browser.",
+      },
+      {
+        q: "Is it safe to check unknown QR codes with this?",
+        a: "That is exactly what it is for. The scanner only decodes — it never opens links, joins networks or runs anything, so a malicious code cannot do anything here. You see the raw content first and decide what to do with it; treat unexpected payment or login links inside a code with particular suspicion.",
+      },
+      {
+        q: "Does the camera scanner upload my video?",
+        a: "No. The camera stream is processed frame by frame inside your browser and dropped the moment a code is found or you press Stop — no video or image ever leaves your device. If your browser refuses the camera (it needs a secure HTTPS page), the photo upload does the same job.",
+      },
+      {
+        q: "What kinds of QR codes can it read?",
+        a: "Every common static type: website links, plain text, Wi-Fi credentials, contact cards (vCard), calendar events, e-mail, SMS and phone drafts, WhatsApp chats, map pins, crypto payment addresses and UPI payments — each shown with a plain-language label so you always know what the code does before you scan it for real.",
       },
     ],
   },

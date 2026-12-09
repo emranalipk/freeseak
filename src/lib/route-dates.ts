@@ -20,6 +20,7 @@ export const ROUTE_DATES: Record<string, string> = {
   "punjab-registry-costs": "2026-11-18", // v1.0.3 new landing page
   "guides/compress-images-without-uploading": "2026-11-18",
   about: "2026-11-18",
+  contact: "2026-12-07", // v1.2.0: new contact page
   "privacy-policy": "2026-11-18",
   terms: "2026-11-18",
   disclaimer: "2026-11-18",

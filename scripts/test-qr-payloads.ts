@@ -1,8 +1,16 @@
 /* QR payload + contrast verification — run with: bun scripts/test-qr-payloads.ts */
 import {
+  buildCalendarPayload,
+  buildCryptoPayload,
   buildEmailPayload,
+  buildLocationPayload,
+  buildPhonePayload,
+  buildSmsPayload,
+  buildUpiPayload,
   buildVCardPayload,
+  buildWhatsAppPayload,
   buildWifiPayload,
+  classifyQrContent,
   contrastRatio,
   contrastVerdict,
 } from "../src/lib/qr-payloads";
@@ -36,6 +44,63 @@ eq("vcard skips empties", buildVCardPayload({ fullName: "X" }), "BEGIN:VCARD\nVE
 eq("mailto bare", buildEmailPayload({ to: "a@b.pk" }), "mailto:a@b.pk");
 eq("mailto encoded", buildEmailPayload({ to: "a@b.pk", subject: "Hi there", body: "Line1&Line 2" }),
   "mailto:a@b.pk?subject=Hi%20there&body=Line1%26Line%202");
+
+// v1.2.0: SMS / phone / WhatsApp / location
+eq("sms with message, spaces stripped", buildSmsPayload({ phone: "+92 300 1234567", message: "Salam" }),
+  "SMSTO:+923001234567:Salam");
+eq("sms without message", buildSmsPayload({ phone: "03001234567" }), "SMSTO:03001234567");
+eq("phone payload", buildPhonePayload("+92 300 1234567"), "tel:+923001234567");
+eq("whatsapp bare digits", buildWhatsAppPayload({ phone: "+92 300 1234567" }),
+  "https://wa.me/923001234567");
+eq("whatsapp with message", buildWhatsAppPayload({ phone: "923001234567", message: "Order & hello" }),
+  "https://wa.me/923001234567?text=Order%20%26%20hello");
+eq("location pin", buildLocationPayload({ lat: "31.5204", lng: "74.3587" }),
+  "https://maps.google.com/?q=31.5204,74.3587");
+eq("location pin with label", buildLocationPayload({ lat: "31.5204", lng: "74.3587", label: "Lahore office" }),
+  "https://maps.google.com/?q=31.5204,74.3587(Lahore%20office)");
+
+// v1.3.0: calendar / crypto / UPI payloads
+const cal1 = buildCalendarPayload({ title: "Team meeting", startDate: "2026-12-25" });
+eq("calendar all-day DTSTART", cal1.includes("DTSTART;VALUE=DATE:20261225"), true);
+eq("calendar all-day exclusive DTEND", cal1.includes("DTEND;VALUE=DATE:20261226"), true);
+eq("calendar wraps in VCALENDAR", cal1.startsWith("BEGIN:VCALENDAR") && cal1.endsWith("END:VCALENDAR"), true);
+eq("calendar multi-day DTEND", buildCalendarPayload({ title: "Offsite", startDate: "2026-12-25", endDate: "2026-12-27" }).includes("DTEND;VALUE=DATE:20261228"), true);
+const cal3 = buildCalendarPayload({ title: "Standup", startDate: "2026-12-25", startTime: "14:30" });
+eq("calendar timed DTSTART", cal3.includes("DTSTART:20261225T143000"), true);
+eq("calendar default 1h DTEND", cal3.includes("DTEND:20261225T153000"), true);
+eq("calendar midnight-crossing DTEND", buildCalendarPayload({ title: "New year eve", startDate: "2026-12-31", startTime: "23:30", endTime: "00:30" }).includes("DTEND:20270101T003000"), true);
+eq("calendar escapes comma in title", buildCalendarPayload({ title: "AGM, Q&A", startDate: "2026-12-25" }).includes("SUMMARY:AGM\\, Q&A"), true);
+eq("calendar blank title -> empty", buildCalendarPayload({ title: "  ", startDate: "2026-12-25" }), "");
+eq("calendar bad date -> empty", buildCalendarPayload({ title: "X", startDate: "25/12/2026" }), "");
+
+eq("crypto btc amount+label", buildCryptoPayload({ coin: "btc", address: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", amount: "0.25", label: "Coffee" }),
+  "bitcoin:1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa?amount=0.25&label=Coffee");
+eq("crypto btc drops bad amount", buildCryptoPayload({ coin: "btc", address: "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", amount: "0.123456789" }),
+  "bitcoin:1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa");
+eq("crypto eth wei conversion", buildCryptoPayload({ coin: "eth", address: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F", amount: "1.5" }),
+  "ethereum:0x71C7656EC7ab88b098defB751B7401B5f6d8976F?value=1500000000000000000");
+eq("crypto eth bad address -> empty", buildCryptoPayload({ coin: "eth", address: "0x123", amount: "1" }), "");
+eq("crypto ltc bare", buildCryptoPayload({ coin: "ltc", address: "ltc1qxyzabc123" }), "litecoin:ltc1qxyzabc123");
+
+eq("upi full", buildUpiPayload({ payeeVpa: "shop@okaxis", payeeName: "Corner Shop", amount: "250", note: "Order 12" }),
+  "upi://pay?pa=shop%40okaxis&pn=Corner%20Shop&am=250&cu=INR&tn=Order%2012");
+eq("upi missing @ -> empty", buildUpiPayload({ payeeVpa: "shop.okaxis" }), "");
+eq("upi drops 3-decimal amount", buildUpiPayload({ payeeVpa: "a@b", amount: "10.555" }),
+  "upi://pay?pa=a%40b&cu=INR");
+
+// v1.3.0: classification of scanned content (QR Scanner)
+eq("classify wifi", classifyQrContent("WIFI:T:WPA;S:x;;").kind, "wifi");
+eq("classify vcard", classifyQrContent("BEGIN:VCARD\nVERSION:3.0").kind, "vcard");
+eq("classify calendar", classifyQrContent("BEGIN:VCALENDAR\nVERSION:2.0").kind, "calendar");
+eq("classify mailto", classifyQrContent("mailto:a@b.pk").kind, "email");
+eq("classify sms", classifyQrContent("SMSTO:+923001234567:Hi").kind, "sms");
+eq("classify phone", classifyQrContent("tel:+923001234567").kind, "phone");
+eq("classify whatsapp link", classifyQrContent("https://wa.me/923001234567").kind, "whatsapp");
+eq("classify maps link", classifyQrContent("https://maps.google.com/?q=31.5,74.3").kind, "location");
+eq("classify upi", classifyQrContent("upi://pay?pa=x@y").kind, "upi");
+eq("classify crypto", classifyQrContent("bitcoin:1A1zP1").kind, "crypto");
+eq("classify link", classifyQrContent("https://example.com").kind, "link");
+eq("classify text", classifyQrContent("just words").kind, "text");
 
 // Contrast
 eq("contrast black/white = 21", Math.round(contrastRatio("#000000", "#FFFFFF") * 100) / 100, 21);

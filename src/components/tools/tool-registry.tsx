@@ -23,6 +23,9 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "qr-generator": tool(() =>
     import("./qr-generator").then((m) => ({ default: m.QrGenerator })),
   ),
+  "qr-scanner": tool(() =>
+    import("./qr-scanner").then((m) => ({ default: m.QrScanner })),
+  ),
   "word-counter": tool(() =>
     import("./word-counter").then((m) => ({ default: m.WordCounter })),
   ),
