@@ -1,17 +1,19 @@
 /* ============================================================================
  * QR style engine — module shapes, gradients, art modes, verification.
  * ----------------------------------------------------------------------------
- * v1.4.0. The `qrcode` library still does the encoding — a QR code is a
+ * v1.5.0. The `qrcode` library still does the encoding — a QR code is a
  * container, and the art can only bend it, never replace it. This module
  * turns the module grid into pixels and keeps the bending honest:
  *
  *   1. buildMatrix    — the raw black/white grid for a payload at an ECC level.
  *   2. renderQrCanvas — the grid drawn with a module style (square, rounded,
- *                       dots, classy, diamond), styled corner eyes, a solid or
- *                       gradient foreground, three art modes (the dark modules
- *                       drawn as the letters of a word; a word set into the
- *                       middle; a word dithered into the middle modules), a
- *                       logo patch and a caption band.
+ *                       dots, classy, diamond), styled corner eyes in their
+ *                       own colours if wanted, a solid or gradient foreground,
+ *                       four art modes (the dark modules drawn as the letters
+ *                       of a word; a word set into the middle; a word dithered
+ *                       into the middle modules; a photo turned into halftone
+ *                       — dark module sizes follow the picture's luminance),
+ *                       a logo patch and a caption band.
  *   3. verifyQrCanvas — jsQR reads the rendered pixels BACK; the generator
  *                       only shows "verified scannable" when the picture
  *                       decodes to the payload that went in.
@@ -34,7 +36,7 @@ export type DotStyle = "square" | "rounded" | "dots" | "classy" | "diamond";
 export type EyeFrameStyle = "square" | "rounded" | "circle" | "leaf";
 export type EyeBallStyle = "square" | "rounded" | "circle" | "diamond";
 export type FgMode = "solid" | "linear" | "radial";
-export type ArtMode = "none" | "wordDots" | "centerWord" | "dither";
+export type ArtMode = "none" | "wordDots" | "centerWord" | "dither" | "photo";
 export type EccLevel = "L" | "M" | "Q" | "H";
 
 export interface FgStyle {
@@ -51,6 +53,8 @@ export interface ArtSpec {
   mode: ArtMode;
   /** the word the art is made of (letters only — spaces never encode) */
   word: string;
+  /** the photo for halftone art (mode "photo") — its luminance drives module size */
+  photo?: QrLogo | null;
 }
 
 export interface QrLogo {
@@ -70,6 +74,9 @@ export interface QrStyle {
   art: ArtSpec;
   caption: string;
   logo: QrLogo | null;
+  /** custom corner-eye colours — null follows the code colour/gradient */
+  eyeFrameColor: string | null;
+  eyeBallColor: string | null;
 }
 
 export const DEFAULT_FG: FgStyle = {
@@ -85,9 +92,11 @@ export const DEFAULT_STYLE: QrStyle = {
   eyeBall: "square",
   fg: DEFAULT_FG,
   bg: "#FFFFFF",
-  art: { mode: "none", word: "" },
+  art: { mode: "none", word: "", photo: null },
   caption: "",
   logo: null,
+  eyeFrameColor: null,
+  eyeBallColor: null,
 };
 
 export const DOT_STYLES: { value: DotStyle; label: string }[] = [
@@ -117,6 +126,7 @@ export const ART_MODES: { value: ArtMode; label: string }[] = [
   { value: "wordDots", label: "Word module letters — the dark modules are drawn as your word" },
   { value: "centerWord", label: "Word in the middle — set into a clean patch" },
   { value: "dither", label: "Word pattern (beta) — dithered into the middle modules" },
+  { value: "photo", label: "Photo halftone — dark module sizes follow your picture" },
 ];
 
 /* ---- module grid ----------------------------------------------------------- */
@@ -211,40 +221,48 @@ export function roundRect(
 function drawModuleShape(
   ctx: CanvasRenderingContext2D,
   style: DotStyle,
+  r: number,
+  c: number,
   x: number,
   y: number,
   cell: number,
+  scale = 1,
 ) {
-  const m = x + cell / 2;
-  const mm = y + cell / 2;
+  /* the halftone inset — scale 1 fills the cell exactly as before */
+  const inset = (cell * (1 - scale)) / 2;
+  const sx = x + inset;
+  const sy = y + inset;
+  const s = cell * scale;
+  const m = sx + s / 2;
+  const mm = sy + s / 2;
   switch (style) {
     case "square":
-      ctx.fillRect(x, y, cell, cell);
+      ctx.fillRect(sx, sy, s, s);
       break;
     case "rounded":
-      roundRect(ctx, x, y, cell, cell, cell * 0.34);
+      roundRect(ctx, sx, sy, s, s, s * 0.34);
       ctx.fill();
       break;
     case "dots": {
       ctx.beginPath();
-      ctx.arc(m, mm, cell * 0.46, 0, Math.PI * 2);
+      ctx.arc(m, mm, s * 0.46, 0, Math.PI * 2);
       ctx.fill();
       break;
     }
     case "classy": {
       /* two diagonal corners rounded, orientation alternating per module */
-      const flip = ((Math.round(x / cell) + Math.round(y / cell)) % 2) === 0;
-      const r = cell * 0.5;
-      roundRect(ctx, x, y, cell, cell, flip ? [r, 0, r, 0] : [0, r, 0, r]);
+      const flip = (r + c) % 2 === 0;
+      const rr = s * 0.5;
+      roundRect(ctx, sx, sy, s, s, flip ? [rr, 0, rr, 0] : [0, rr, 0, rr]);
       ctx.fill();
       break;
     }
     case "diamond": {
       ctx.beginPath();
-      ctx.moveTo(m, y);
-      ctx.lineTo(x + cell, mm);
-      ctx.lineTo(m, y + cell);
-      ctx.lineTo(x, mm);
+      ctx.moveTo(m, sy);
+      ctx.lineTo(sx + s, mm);
+      ctx.lineTo(m, sy + s);
+      ctx.lineTo(sx, mm);
       ctx.closePath();
       ctx.fill();
       break;
@@ -254,7 +272,9 @@ function drawModuleShape(
 
 /* ---- corner eyes --------------------------------------------------------------- */
 
-/** draw one 7×7 finder eye (frame ring + centre ball) at module coords */
+/** draw one 7×7 finder eye (frame ring + centre ball) at module coords —
+    frame and ball take their own paints so the corners can carry colours
+    independent of the code fill */
 function drawEye(
   ctx: CanvasRenderingContext2D,
   r0: number,
@@ -263,12 +283,13 @@ function drawEye(
   off: number,
   frame: EyeFrameStyle,
   ball: EyeBallStyle,
-  paint: string | CanvasGradient,
+  framePaint: string | CanvasGradient,
+  ballPaint: string | CanvasGradient,
 ) {
   const x = off + c0 * cell;
   const y = off + r0 * cell;
-  ctx.fillStyle = paint;
-  ctx.strokeStyle = paint;
+  ctx.fillStyle = framePaint;
+  ctx.strokeStyle = framePaint;
 
   /* the frame: 7×7 outer with a 5×5 hole, one path filled even-odd */
   const outer7 = 7 * cell;
@@ -312,6 +333,7 @@ function drawEye(
   const bx = off + (c0 + 2) * cell;
   const by = off + (r0 + 2) * cell;
   const ball7 = 3 * cell;
+  ctx.fillStyle = ballPaint;
   ctx.beginPath();
   switch (ball) {
     case "square":
@@ -358,6 +380,27 @@ function tileLuminance(data: Uint8ClampedArray, w: number, x0: number, y0: numbe
     }
   }
   return count > 0 ? sum / count : 255;
+}
+
+/** per-module luminance (0 = black, 1 = white) of the photo, cover-fitted
+    over the whole code area — the halftone size map */
+function photoLuminanceGrid(photo: QrLogo, n: number): Float32Array | null {
+  const c = document.createElement("canvas");
+  c.width = n;
+  c.height = n;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  const cover = Math.max(n / photo.width, n / photo.height);
+  const w = photo.width * cover;
+  const h = photo.height * cover;
+  ctx.drawImage(photo.img, (n - w) / 2, (n - h) / 2, w, h);
+  const data = ctx.getImageData(0, 0, n, n).data;
+  const grid = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) {
+    const j = i * 4;
+    grid[i] = (0.2126 * data[j] + 0.7152 * data[j + 1] + 0.0722 * data[j + 2]) / 255;
+  }
+  return grid;
 }
 
 /** how many centre modules the art may take: clear of the three 7×7 eyes
@@ -495,6 +538,16 @@ export function renderQrCanvas(req: RenderRequest): QrRender {
     ctx.textBaseline = "middle";
     ctx.font = `700 ${Math.round(cell * 0.98)}px system-ui, -apple-system, sans-serif`;
   }
+  /* photo halftone: the photo's luminance at each dark module sets its size */
+  let lumGrid: Float32Array | null = null;
+  if (art.mode === "photo" && art.photo) {
+    lumGrid = photoLuminanceGrid(art.photo, n);
+    if (lumGrid) {
+      notes.push(
+        "Halftone: each dark module's size follows your photo — the test scan below still has the final say.",
+      );
+    }
+  }
   let glyphIndex = 0;
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
@@ -505,15 +558,19 @@ export function renderQrCanvas(req: RenderRequest): QrRender {
         ctx.fillText(glyphs[glyphIndex % glyphs.length], x + cell / 2, y + cell / 2);
         glyphIndex++;
       } else {
-        drawModuleShape(ctx, style.dots, x, y, cell);
+        const scale = lumGrid ? 0.34 + (1 - lumGrid[r * n + c]) * 0.56 : 1;
+        drawModuleShape(ctx, style.dots, r, c, x, y, cell, scale);
       }
     }
   }
 
-  /* the three eyes — drawn last so their shapes stay crisp */
-  drawEye(ctx, 0, 0, cell, off, style.eyeFrame, style.eyeBall, paint);
-  drawEye(ctx, 0, n - 7, cell, off, style.eyeFrame, style.eyeBall, paint);
-  drawEye(ctx, n - 7, 0, cell, off, style.eyeFrame, style.eyeBall, paint);
+  /* the three eyes — drawn last so their shapes stay crisp; each takes its
+     own colour when the design sets one */
+  const framePaint = style.eyeFrameColor ?? paint;
+  const ballPaint = style.eyeBallColor ?? paint;
+  drawEye(ctx, 0, 0, cell, off, style.eyeFrame, style.eyeBall, framePaint, ballPaint);
+  drawEye(ctx, 0, n - 7, cell, off, style.eyeFrame, style.eyeBall, framePaint, ballPaint);
+  drawEye(ctx, n - 7, 0, cell, off, style.eyeFrame, style.eyeBall, framePaint, ballPaint);
 
   /* centre word: a clean patch with the word set into it */
   if (art.mode === "centerWord" && word) {
@@ -698,7 +755,10 @@ export function renderQrSvg(req: Omit<RenderRequest, "sizePx">): string {
     }
   }
 
-  /* eyes: even-odd ring + ball, at the three corners */
+  /* eyes: even-odd ring + ball, at the three corners — custom eye colours
+     ride as per-element fills that override the group fill */
+  const eyeFrameFill = style.eyeFrameColor ? ` fill="${style.eyeFrameColor}"` : "";
+  const eyeBallFill = style.eyeBallColor ? ` fill="${style.eyeBallColor}"` : "";
   const eyes: [number, number][] = [
     [margin, margin],
     [margin + n - 7, margin],
@@ -707,14 +767,14 @@ export function renderQrSvg(req: Omit<RenderRequest, "sizePx">): string {
   for (const [ex, ey] of eyes) {
     if (style.eyeFrame === "circle") {
       body.push(
-        `<path fill-rule="evenodd" d="M${ex + 3.5},${ey} a3.5,3.5 0 1,0 0.001,0 Z ` +
+        `<path${eyeFrameFill} fill-rule="evenodd" d="M${ex + 3.5},${ey} a3.5,3.5 0 1,0 0.001,0 Z ` +
           `M${ex + 2.5},${ey + 1} a1.5,1.5 0 1,1 -0.001,0 Z"/>`,
       );
     } else {
       const ro = style.eyeFrame === "rounded" ? 2.1 : 1.7;
       const ri = style.eyeFrame === "rounded" ? 1.5 : 1.0;
       body.push(
-        `<path fill-rule="evenodd" d="${rrPath(ex, ey, 7, 7, [ro, ro, ro, ro])} ` +
+        `<path${eyeFrameFill} fill-rule="evenodd" d="${rrPath(ex, ey, 7, 7, [ro, ro, ro, ro])} ` +
           `${rrPath(ex + 1, ey + 1, 5, 5, [ri, ri, ri, ri])}"/>`,
       );
     }
@@ -722,17 +782,17 @@ export function renderQrSvg(req: Omit<RenderRequest, "sizePx">): string {
     const by = ey + 2;
     switch (style.eyeBall) {
       case "square":
-        body.push(`<rect x="${bx}" y="${by}" width="3" height="3"/>`);
+        body.push(`<rect${eyeBallFill} x="${bx}" y="${by}" width="3" height="3"/>`);
         break;
       case "rounded":
-        body.push(`<rect x="${bx}" y="${by}" width="3" height="3" rx="1.26"/>`);
+        body.push(`<rect${eyeBallFill} x="${bx}" y="${by}" width="3" height="3" rx="1.26"/>`);
         break;
       case "circle":
-        body.push(`<circle cx="${bx + 1.5}" cy="${by + 1.5}" r="1.5"/>`);
+        body.push(`<circle${eyeBallFill} cx="${bx + 1.5}" cy="${by + 1.5}" r="1.5"/>`);
         break;
       case "diamond":
         body.push(
-          `<path d="M${bx + 1.5},${by} L${bx + 3},${by + 1.5} L${bx + 1.5},${by + 3} L${bx},${by + 1.5} Z"/>`,
+          `<path${eyeBallFill} d="M${bx + 1.5},${by} L${bx + 3},${by + 1.5} L${bx + 1.5},${by + 3} L${bx},${by + 1.5} Z"/>`,
         );
         break;
     }

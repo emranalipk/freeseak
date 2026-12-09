@@ -25,6 +25,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  QrCode,
   ScanLine,
   ShieldAlert,
   Wand2,
@@ -36,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import { downloadBlob, imageErrorMessage, loadImageFile } from "./image-utils";
 import { classifyQrContent, type QrContentClass } from "@/lib/qr-payloads";
 import { DEFAULT_STYLE, renderQrCanvas } from "@/lib/qr-style";
+import { encodeDesign } from "@/lib/qr-design-link";
 
 interface ScanResult {
   raw: string;
@@ -482,6 +484,17 @@ export function QrScanner() {
               Clean QR
             </Button>
           </div>
+        )}
+        {result && (
+          /* the handoff: the decoded text rides in a design link, so the
+             generator opens with it ready to restyle and re-export */
+          <a
+            href={`/tools/qr-generator?d=${encodeDesign({ v: 1, m: "link", d: result.raw })}`}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-input bg-transparent px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-accent"
+          >
+            <QrCode className="size-4" aria-hidden="true" />
+            Open in Generator — restyle this code
+          </a>
         )}
         {cleanUrl && (
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-card/40 p-3">

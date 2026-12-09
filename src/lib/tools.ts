@@ -870,21 +870,21 @@ export const TOOLS: ToolDef[] = [
   {
     id: "qr-generator",
     name: "QR Code Generator",
-    seoTitle: "QR Code Generator — Custom Shapes, Logo, Verified",
+    seoTitle: "QR Code Generator — Photo Art, Animated, Verified",
     short:
-      "Free online QR code generator for links, Wi-Fi, contacts, e-mail, SMS, WhatsApp, Telegram, Zoom, maps, calendar, crypto and UPI. Custom shapes, gradients, word art and a logo — every code test-scanned before you download it. No sign-up, no watermark, no expiry.",
+      "Free online QR code generator for links, Wi-Fi, contacts, e-mail, SMS, WhatsApp, Telegram, Zoom, maps, calendar, crypto and UPI. Photo-halftone art, animated GIF codes, custom shapes and eye colours, print-ready label sheets — every code test-scanned on your device. No sign-up, no watermark, no expiry.",
     tagline: "Design a QR code that matches your brand — and actually scans.",
     category: "prod",
     icon: "qr",
     keywords:
-      "qr code generator free qr code generator make a qr code create qr code online qr maker custom qr code generator qr code with custom shapes qr code art qr code with logo gradient qr code colorful qr code round qr code dots qr code design wifi qr code generator qr code for wifi password vcard qr code business card qr mecard qr code email qr code sms qr code whatsapp qr code generator telegram qr code zoom meeting qr code qr code with phone number google maps qr code location qr code scan me qr code with text under it qr code with word in middle verified scannable qr code test scan qr code batch qr code generator multiple qr codes at once qr code print size calculator url qr code png svg jpg webp download no watermark no sign up static qr code qr code for menu calendar event qr code add to calendar qr bitcoin qr code generator ethereum qr code crypto payment qr upi qr code generator upi payment qr code quiet zone qr code ascii qr code text qr code",
+      "qr code generator free qr code generator make a qr code create qr code online qr maker custom qr code generator qr code with custom shapes qr code art photo qr code generator picture qr code halftone qr code qr code from image design animated qr code generator qr code gif apng qr code moving qr code qr code with logo gradient qr code colorful qr code round qr code dots qr code design colored corner eyes qr code qr code eye style wifi qr code generator qr code for wifi password vcard qr code business card qr mecard qr code email qr code sms qr code whatsapp qr code generator telegram qr code zoom meeting qr code qr code with phone number google maps qr code location qr code scan me qr code with text under it qr code with word in middle verified scannable qr code test scan qr code batch qr code generator multiple qr codes at once qr code sticker sheet qr code labels printable avery qr code sheet printable qr code labels qr code print size calculator url qr code png svg jpg webp download no watermark no sign up static qr code qr code for menu calendar event qr code add to calendar qr bitcoin qr code generator ethereum qr code crypto payment qr upi qr code generator upi payment qr code quiet zone qr code ascii qr code text qr code save qr code design qr code presets",
     intro:
-      "Create a free QR code in seconds — and make it yours. Encode a link, plain text, a Wi-Fi network your guests join with one scan, a contact card (vCard or MECARD), an e-mail draft, an SMS, a WhatsApp or Telegram chat, a Zoom meeting, a phone call, a map pin, a calendar event, a Bitcoin or Ethereum payment, or a UPI payment. Then design it: rounded, dotted, classy or diamond modules, custom corner-eye shapes, solid colours or gradients, a transparent background, your logo in the middle, or word art — the dark modules themselves drawn as the letters of your word. Every single code is test-scanned on your device before you download it, so artistic never means broken. Download in print quality as PNG, JPG, WebP or scalable SVG, copy it straight to the clipboard, export an exact print size, or make hundreds of codes at once as a zip. Everything is generated on your device — no sign-up, no watermark, and no expiry: these are static QR codes, so the data is encoded directly into the image and works forever, even offline.",
+      "Create a free QR code in seconds — and make it unmistakably yours. Encode a link, plain text, a Wi-Fi network your guests join with one scan, a contact card (vCard or MECARD), an e-mail draft, an SMS, a WhatsApp or Telegram chat, a Zoom meeting, a phone call, a map pin, a calendar event, a Bitcoin or Ethereum payment, or a UPI payment. Then design it: rounded, dotted, classy or diamond modules, corner eyes in their own colours, solid colours or gradients, a transparent background, your logo in the middle, word art built into the pattern — or turn a photo into the code itself with halftone art where every dark module's size follows the picture. Animate the colours as a looping GIF for chats, print a whole A4 sheet of labels in one click, and save your brand look as a preset for next time. Every single code is test-scanned on your device before you download it, so artistic never means broken. Download in print quality as PNG, JPG, WebP or scalable SVG, copy it straight to the clipboard, or make hundreds of codes at once as a zip. Everything is generated on your device — no sign-up, no watermark, and no expiry: these are static QR codes, so the data is encoded directly into the image and works forever, even offline.",
     howTo: [
       "Pick the QR type — link or text, Wi-Fi, contact card, e-mail, SMS, WhatsApp, Telegram, Zoom, phone call, map location, calendar event, crypto payment or UPI payment — and fill in the fields.",
-      "Open the Design panel and make it yours: module shapes, corner-eye styles, colours or gradients, a transparent background, a logo, a caption, or word art built into the pattern itself.",
+      "Open the Design panel and make it yours: module shapes, corner-eye styles and colours, colours or gradients, a transparent background, a logo, a caption, word art — or pick Photo halftone and let a picture shape the code itself.",
       "Check the “Verified scannable” badge — every code is decoded back on your device before you download; if a design could not scan reliably, the tool tells you exactly what it did about it.",
-      "Download as PNG, JPG, WebP or SVG, copy the image or a text version, export an exact print size — or open Batch mode and make a whole numbered set as one zip.",
+      "Export your way: PNG, JPG, WebP or SVG; an animated GIF or APNG; a print-size PNG; a whole A4 sheet of labels; copy the image or a text version — or open Batch mode and make a whole numbered set as one zip. Save the look as a preset for next time.",
     ],
     faq: [
       {
@@ -906,6 +906,22 @@ export const TOOLS: ToolDef[] = [
       {
         q: "Can I put my logo inside the QR code?",
         a: "Yes. Drop in a PNG or JPG and it is placed on a clean patch in the middle of the code. Error correction is raised to High automatically, so up to 30% of the code can be covered and it still scans — that is what the resilience rating is for. Keep the logo to roughly a quarter of the width; the preview shows exactly what scanners will see.",
+      },
+      {
+        q: "How does the photo halftone art work?",
+        a: "Pick Photo halftone in the art menu and drop in any picture. The photo is laid over the whole code and every dark module's size follows the brightness of the picture beneath it — bright areas shrink the dots, dark areas grow them — so the picture reads like newspaper halftone while the QR pattern stays intact. Error correction rises to High, and the on-device test scan verifies the result before you can download it; if the picture is too busy, the tool tells you instead of shipping a dead code.",
+      },
+      {
+        q: "How does the animated code work — will it still scan mid-animation?",
+        a: "Yes. Every frame of the animation encodes exactly the same payload — only the colours cycle around the wheel — so a phone reads the code at any moment, exactly like the static preview. Frame one is test-scanned before the file is made, the export comes as a looping GIF (for chat apps) or an APNG (full-colour, saved as .png), and the whole animation is encoded on your device.",
+      },
+      {
+        q: "Can I print a whole sheet of the same code?",
+        a: "Yes — open Print label sheets and pick a layout: 2 × 2 poster blocks, 3 × 3 flyers, 4 × 4 label sheets or 5 × 5 stickers, all on A4. The PDF carries the same verified design in every cell, with your caption printed under each label in the built-in Noto Sans. Print at 100% / “actual size” and the labels come out true to design.",
+      },
+      {
+        q: "Can I save my brand look and reuse it?",
+        a: "Yes — open Saved designs inside the Design panel. Name a preset to keep the whole look (shapes, eye colours, gradient, art word, caption, size) in this browser, and every downloaded code also lands in the recents list. Presets and recents never leave your device, and loading one restores the design instantly — logos and photos are re-picked since they are binary.",
       },
       {
         q: "How do the custom shapes and word art work?",
@@ -949,11 +965,11 @@ export const TOOLS: ToolDef[] = [
     keywords:
       "qr code scanner scan qr code online qr code reader qr reader online read qr code from image qr scanner free scan qr from photo decode qr code qr code decoder check qr code before scanning what does this qr code do is this qr code safe qr code phishing check fix blurry qr code repair damaged qr code read faint qr code qr doctor regenerate qr code clean qr code qr scanner from screenshot camera qr scanner online no app qr scanner no upload",
     intro:
-      "Point this at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Blurry or damaged codes get the QR Doctor's repair ladder — larger scales, contrast restoration and thresholding — and any readable code can be re-encoded into a clean, fresh QR right on the spot. Every link is also checked locally for the classic tricks: unencrypted http, “@”-in-address disguises, punycode look-alike domains and raw IP hosts. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
+      "Point this at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Blurry or damaged codes get the QR Doctor's repair ladder — larger scales, contrast restoration and thresholding — and any readable code can be re-encoded into a clean, fresh QR or opened straight in the generator to restyle, right on the spot. Every link is also checked locally for the classic tricks: unencrypted http, “@”-in-address disguises, punycode look-alike domains and raw IP hosts. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
     howTo: [
       "Upload a photo or screenshot of the QR code, or press Open camera and point the lens at it.",
       "The decoded content appears as plain text with a label saying what kind of code it is — link, Wi-Fi, contact card, payment and more — plus any safety notes the text itself raises.",
-      "Blurry or faint code? The QR Doctor tries larger scales and contrast fixes automatically; press Clean QR to re-encode anything readable into a fresh, working code.",
+      "Blurry or faint code? The QR Doctor tries larger scales and contrast fixes automatically; press Clean QR to re-encode anything readable into a fresh, working code — or Open in Generator to restyle and re-export it with the full design studio.",
       "Copy the text to check or share it — links are never opened automatically; press Open link only when you trust the address.",
     ],
     faq: [

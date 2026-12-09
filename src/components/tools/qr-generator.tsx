@@ -4,12 +4,15 @@
  * QR Generator — static QR codes for links/text, Wi-Fi, contact cards
  * (vCard and MECARD), e-mail, SMS, phone calls, WhatsApp and Telegram
  * chats, Zoom meetings, map locations, calendar events, crypto and UPI
- * payments — with the v1.4.0 design studio on top: module and corner-eye
- * shapes, solid or gradient colours, a transparent background, three word
+ * payments — with the v1.4.0 design studio and the v1.5.0 additions on
+ * top: module and corner-eye shapes in their own colours, solid or
+ * gradient fills over a solid or transparent background, four word/photo
  * art modes, a logo patch, a caption band, an on-device test scan that
  * verifies every code before it is downloaded, PNG/JPG/WebP/SVG exports,
- * a copy-to-clipboard image, an ASCII export, a print-size calculator, an
- * exact physical-size export, a shareable design link and a batch mode.
+ * animated GIF/APNG export, copy-to-clipboard, an ASCII export, a
+ * print-size calculator, an exact physical-size export, A4 label-sheet
+ * PDFs, saved presets and recents (this browser only), a shareable
+ * design link and a batch mode.
  *
  * Everything is drawn on the device: the `qrcode` library encodes the
  * payload, lib/qr-style.ts renders and verifies the pixels, and nothing
@@ -17,7 +20,18 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, ImageDown, Link2, ScanLine, X } from "lucide-react";
+import {
+  Copy,
+  Download,
+  Film,
+  ImageDown,
+  Link2,
+  Printer,
+  Save,
+  ScanLine,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +62,14 @@ import {
   buildZoomPayload,
   contrastVerdict,
 } from "@/lib/qr-payloads";
+import {
+  encodeApngFromCanvases,
+  encodeGif,
+  hueRotate,
+  type AnimFrame,
+} from "@/lib/qr-animation";
+import { buildSheetPdf, SHEET_LAYOUTS, type SheetLayout } from "@/lib/qr-sheets";
+import { decodeDesign, encodeDesign, type QrDesignFields } from "@/lib/qr-design-link";
 import {
   ART_MODES,
   asciiQr,
@@ -116,6 +138,10 @@ const FG_MODES: { value: FgMode; label: string }[] = [
   { value: "radial", label: "Radial gradient" },
 ];
 
+/* saved designs live in this browser only (rule 5: nothing uploaded) */
+const PRESETS_KEY = "freeseak.qr.presets.v1";
+const RECENTS_KEY = "freeseak.qr.recent.v1";
+
 interface Verdict {
   ok: boolean;
   message: string | null;
@@ -144,6 +170,26 @@ export function QrGenerator() {
   const [artWord, setArtWord] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
+
+  /* v1.5.0 studio additions — eye colours, photo halftone, animation,
+     label sheets and this-browser presets/recents */
+  const [artPhoto, setArtPhoto] = useState<{
+    source: CanvasImageSource;
+    width: number;
+    height: number;
+    name: string;
+  } | null>(null);
+  const [customEyeColors, setCustomEyeColors] = useState(false);
+  const [eyeFrameColor, setEyeFrameColor] = useState("#173B70");
+  const [eyeBallColor, setEyeBallColor] = useState("#173B70");
+  const [animFrames, setAnimFrames] = useState("6");
+  const [animDelay, setAnimDelay] = useState(150);
+  const [animBusy, setAnimBusy] = useState(false);
+  const [sheetLayout, setSheetLayout] = useState<SheetLayout>("3x3");
+  const [sheetBusy, setSheetBusy] = useState(false);
+  const [presets, setPresets] = useState<{ name: string; data: QrDesignFields }[]>([]);
+  const [recents, setRecents] = useState<QrDesignFields[]>([]);
+  const [presetName, setPresetName] = useState("");
 
   /* v1.4.0 print sizing */
   const [scanDistance, setScanDistance] = useState("40");
@@ -334,13 +380,21 @@ export function QrGenerator() {
       eyeBall,
       fg: { mode: fgMode, color: darkColor, to: fgTo, angle: fgAngle },
       bg: bgTransparent ? "transparent" : lightColor,
-      art: { mode: artMode, word: artWord },
+      art: {
+        mode: artMode,
+        word: artWord,
+        photo: artPhoto
+          ? { img: artPhoto.source, width: artPhoto.width, height: artPhoto.height, name: artPhoto.name }
+          : null,
+      },
       caption,
       logo: logo
         ? { img: logo.source, width: logo.width, height: logo.height, name: logo.name }
         : null,
+      eyeFrameColor: customEyeColors ? eyeFrameColor : null,
+      eyeBallColor: customEyeColors ? eyeBallColor : null,
     }),
-    [dots, eyeFrame, eyeBall, fgMode, darkColor, fgTo, fgAngle, bgTransparent, lightColor, artMode, artWord, caption, logo],
+    [dots, eyeFrame, eyeBall, fgMode, darkColor, fgTo, fgAngle, bgTransparent, lightColor, artMode, artWord, artPhoto, caption, logo, customEyeColors, eyeFrameColor, eyeBallColor],
   );
 
   const emptyHint =
@@ -453,48 +507,68 @@ export function QrGenerator() {
     };
   }, [payload, size, margin, effectiveEcc, styleSpec, artActive]);
 
-  /* restore a shared design link once on mount. The sets run in a
-     microtask rather than the effect body: the page has painted its
-     default state, and this nudges the design in before the first
-     debounced render reads the URL. */
+  /* apply a design record to the fields — shared by the ?d= link restore,
+     the scanner's "Open in Generator" handoff and the saved presets */
+  const applyDesign = (j: QrDesignFields) => {
+    const st = j.st;
+    if (typeof st === "string" && DOT_STYLES.some((s) => s.value === st)) setDots(st as DotStyle);
+    const ed = j.ed;
+    if (typeof ed === "string" && EYE_FRAME_STYLES.some((s) => s.value === ed))
+      setEyeFrame(ed as EyeFrameStyle);
+    const eb = j.eb;
+    if (typeof eb === "string" && EYE_BALL_STYLES.some((s) => s.value === eb))
+      setEyeBall(eb as EyeBallStyle);
+    const ef = j.ef;
+    const ec = j.ec;
+    if (typeof ef === "string" && typeof ec === "string") {
+      setCustomEyeColors(true);
+      setEyeFrameColor(ef);
+      setEyeBallColor(ec);
+    }
+    const fm = j.fm;
+    if (fm === "solid" || fm === "linear" || fm === "radial") setFgMode(fm);
+    if (typeof j.fc === "string") setDarkColor(j.fc);
+    if (typeof j.ft === "string") setFgTo(j.ft);
+    if (typeof j.fa === "number") setFgAngle(j.fa);
+    if (j.bt === true) setBgTransparent(true);
+    if (typeof j.bl === "string") setLightColor(j.bl);
+    const am = j.am;
+    if (typeof am === "string" && ART_MODES.some((a) => a.value === am)) setArtMode(am as ArtMode);
+    if (typeof j.aw === "string") setArtWord(j.aw);
+    if (typeof j.cp === "string") setCaption(j.cp);
+    const m = j.m;
+    if (typeof m === "string" && MODES.some((x) => x.value === m)) {
+      setMode(m as QrMode);
+      if (m === "link" && typeof j.d === "string") setText(j.d);
+    }
+    const e = j.e;
+    if (e === "L" || e === "M" || e === "Q" || e === "H") setEcc(e);
+    if (typeof j.g === "number") setMargin(String(j.g));
+    const s = j.s;
+    if (typeof s === "string" && SIZES.some((x) => x.value === s)) setSize(s);
+  };
+
+  /* restore a shared design link and load this browser's saved designs
+     once on mount. The sets run in a microtask rather than the effect
+     body: the page has painted its default state, and this nudges the
+     design in before the first debounced render reads the URL. */
   useEffect(() => {
     queueMicrotask(() => {
       try {
         const raw = new URLSearchParams(window.location.search).get("d");
-        if (!raw) return;
-        const j = JSON.parse(decodeURIComponent(escape(atob(raw)))) as Record<string, unknown>;
-        const st = j.st;
-        if (typeof st === "string" && DOT_STYLES.some((s) => s.value === st)) setDots(st as DotStyle);
-        const ed = j.ed;
-        if (typeof ed === "string" && EYE_FRAME_STYLES.some((s) => s.value === ed))
-          setEyeFrame(ed as EyeFrameStyle);
-        const eb = j.eb;
-        if (typeof eb === "string" && EYE_BALL_STYLES.some((s) => s.value === eb))
-          setEyeBall(eb as EyeBallStyle);
-        const fm = j.fm;
-        if (fm === "solid" || fm === "linear" || fm === "radial") setFgMode(fm);
-        if (typeof j.fc === "string") setDarkColor(j.fc);
-        if (typeof j.ft === "string") setFgTo(j.ft);
-        if (typeof j.fa === "number") setFgAngle(j.fa);
-        if (j.bt === true) setBgTransparent(true);
-        if (typeof j.bl === "string") setLightColor(j.bl);
-        const am = j.am;
-        if (typeof am === "string" && ART_MODES.some((a) => a.value === am)) setArtMode(am as ArtMode);
-        if (typeof j.aw === "string") setArtWord(j.aw);
-        if (typeof j.cp === "string") setCaption(j.cp);
-        const m = j.m;
-        if (typeof m === "string" && MODES.some((x) => x.value === m)) {
-          setMode(m as QrMode);
-          if (m === "link" && typeof j.d === "string") setText(j.d);
+        const design = raw ? decodeDesign(raw) : null;
+        if (design) {
+          applyDesign(design);
+          toast.success("Design restored from the shared link");
         }
-        const e = j.e;
-        if (e === "L" || e === "M" || e === "Q" || e === "H") setEcc(e);
-        if (typeof j.g === "number") setMargin(String(j.g));
-        const s = j.s;
-        if (typeof s === "string" && SIZES.some((x) => x.value === s)) setSize(s);
-        toast.success("Design restored from the shared link");
       } catch {
         /* a broken or foreign parameter is ignored — the page just opens empty */
+      }
+      try {
+        setPresets(JSON.parse(localStorage.getItem(PRESETS_KEY) ?? "[]"));
+        setRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]"));
+      } catch {
+        /* private-mode localStorage throws — the lists just stay empty */
       }
     });
   }, []);
@@ -509,9 +583,87 @@ export function QrGenerator() {
     }
   };
 
+  const pickArtPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { img, width, height } = await loadImageFile(file);
+      setArtPhoto({ source: img, width, height, name: file.name });
+    } catch (err) {
+      toast.error(imageErrorMessage(err));
+    }
+  };
+
+  /* the current design as a serialisable record — shared by the share
+     link, the presets and the recents (logos/photos are binary and stay
+     out; a restored design asks you to re-pick them) */
+  const designFromState = (): QrDesignFields => ({
+    v: 1,
+    m: mode,
+    d: mode === "link" && text.length <= 800 ? text.trim() : undefined,
+    e: ecc,
+    g: parseInt(margin, 10) || 2,
+    s: size,
+    st: dots,
+    ed: eyeFrame,
+    eb: eyeBall,
+    ef: customEyeColors ? eyeFrameColor : null,
+    ec: customEyeColors ? eyeBallColor : null,
+    fm: fgMode,
+    fc: darkColor,
+    ft: fgTo,
+    fa: fgAngle,
+    bt: bgTransparent,
+    bl: lightColor,
+    am: artMode,
+    aw: artWord,
+    cp: caption,
+  });
+
+  const persistList = (key: string, items: unknown) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(items));
+    } catch {
+      /* private mode — the list lives only for this visit */
+    }
+  };
+
+  const savePreset = () => {
+    const name = presetName.trim() || `Design ${presets.length + 1}`;
+    const next = [{ name, data: designFromState() }, ...presets].slice(0, 12);
+    setPresets(next);
+    persistList(PRESETS_KEY, next);
+    setPresetName("");
+    toast.success(`Saved “${name}”`, {
+      description: "Stored in this browser only — never uploaded.",
+    });
+  };
+
+  const deletePreset = (idx: number) => {
+    const next = presets.filter((_, i) => i !== idx);
+    setPresets(next);
+    persistList(PRESETS_KEY, next);
+  };
+
+  /* recents capture the design whenever a file is actually downloaded */
+  const pushRecent = () => {
+    const current = designFromState();
+    const seen = new Set<string>();
+    const deduped = [current, ...recents]
+      .filter((d) => {
+        const k = JSON.stringify(d);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 6);
+    setRecents(deduped);
+    persistList(RECENTS_KEY, deduped);
+  };
+
   const download = (blob: Blob, filename: string) => {
     /* shared helper — keeps the brand marker on every FreeSeak file */
     downloadBlob(blob, filename);
+    pushRecent();
     toast.success("Your QR code is ready", {
       description: "Generated on your device — it never left your browser.",
     });
@@ -620,28 +772,7 @@ export function QrGenerator() {
 
   const copyDesignLink = async () => {
     try {
-      const design = {
-        v: 1,
-        m: mode,
-        d: mode === "link" && text.length <= 800 ? text.trim() : undefined,
-        e: ecc,
-        g: parseInt(margin, 10) || 2,
-        s: size,
-        st: dots,
-        ed: eyeFrame,
-        eb: eyeBall,
-        fm: fgMode,
-        fc: darkColor,
-        ft: fgTo,
-        fa: fgAngle,
-        bt: bgTransparent,
-        bl: lightColor,
-        am: artMode,
-        aw: artWord,
-        cp: caption,
-      };
-      const enc = btoa(unescape(encodeURIComponent(JSON.stringify(design))));
-      const url = `${window.location.origin}/tools/qr-generator?d=${enc}`;
+      const url = `${window.location.origin}/tools/qr-generator?d=${encodeDesign(designFromState())}`;
       if (url.length > 1900) throw new Error("too-long");
       await navigator.clipboard.writeText(url);
       toast.success("Design link copied", {
@@ -650,6 +781,110 @@ export function QrGenerator() {
       });
     } catch {
       toast.error("Could not build the link — the payload may be too long to carry in a URL.");
+    }
+  };
+
+  /* animated exports: re-render the design with its colours stepped around
+     the wheel; the pattern is identical in every frame, and frame one is
+     test-scanned before anything is encoded */
+  const buildAnimCanvases = (): {
+    canvases: HTMLCanvasElement[];
+    frames: AnimFrame[];
+  } | null => {
+    const px = Math.min(parseInt(size, 10) || 512, 512);
+    const count = Math.max(2, Math.min(24, parseInt(animFrames, 10) || 6));
+    const m = Math.max(0, Math.min(8, parseInt(margin, 10) || 2));
+    const canvases: HTMLCanvasElement[] = [];
+    const frames: AnimFrame[] = [];
+    for (let i = 0; i < count; i++) {
+      const deg = Math.round((360 / count) * i);
+      const { canvas } = renderQrCanvas({
+        payload,
+        ecc: effectiveEcc,
+        marginModules: m,
+        sizePx: px,
+        style: {
+          ...styleSpec,
+          fg: {
+            ...styleSpec.fg,
+            color: hueRotate(darkColor, deg),
+            to: hueRotate(fgTo, deg),
+          },
+          eyeFrameColor: styleSpec.eyeFrameColor ? hueRotate(styleSpec.eyeFrameColor, deg) : null,
+          eyeBallColor: styleSpec.eyeBallColor ? hueRotate(styleSpec.eyeBallColor, deg) : null,
+        },
+      });
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return null;
+      canvases.push(canvas);
+      frames.push({
+        data: ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+        width: canvas.width,
+        height: canvas.height,
+        delayMs: animDelay,
+      });
+    }
+    return { canvases, frames };
+  };
+
+  const downloadGif = async () => {
+    if (!payload) return;
+    setAnimBusy(true);
+    try {
+      const built = buildAnimCanvases();
+      if (!built) throw new Error("render");
+      if (verifyQrCanvas(built.canvases[0]) !== payload) {
+        toast.error(
+          "The animation failed the test scan — adjust the design until the preview shows “Verified scannable” first.",
+        );
+        return;
+      }
+      download(new Blob([Uint8Array.from(encodeGif(built.frames))], { type: "image/gif" }), "freeseak-qr-animated.gif");
+    } catch {
+      toast.error("Could not encode the GIF — try fewer frames or a smaller size.");
+    } finally {
+      setAnimBusy(false);
+    }
+  };
+
+  const downloadAnimApng = async () => {
+    if (!payload) return;
+    setAnimBusy(true);
+    try {
+      const built = buildAnimCanvases();
+      if (!built) throw new Error("render");
+      if (verifyQrCanvas(built.canvases[0]) !== payload) {
+        toast.error(
+          "The animation failed the test scan — adjust the design until the preview shows “Verified scannable” first.",
+        );
+        return;
+      }
+      const blob = await encodeApngFromCanvases(built.canvases, animDelay);
+      download(blob, "freeseak-qr-animated.png");
+    } catch {
+      toast.error("Could not encode the APNG — try fewer frames or a smaller size.");
+    } finally {
+      setAnimBusy(false);
+    }
+  };
+
+  const downloadSheet = async () => {
+    if (!payload || error) return;
+    setSheetBusy(true);
+    try {
+      const bytes = await buildSheetPdf({
+        payload,
+        style: styleSpec,
+        ecc: effectiveEcc,
+        marginModules: Math.max(0, Math.min(8, parseInt(margin, 10) || 2)),
+        caption,
+        layout: sheetLayout,
+      });
+      download(new Blob([Uint8Array.from(bytes)], { type: "application/pdf" }), "freeseak-qr-sheet.pdf");
+    } catch {
+      toast.error("Could not build the sheet — try again.");
+    } finally {
+      setSheetBusy(false);
     }
   };
 
@@ -1541,6 +1776,51 @@ export function QrGenerator() {
             <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-foreground">
               <input
                 type="checkbox"
+                checked={customEyeColors}
+                onChange={(e) => setCustomEyeColors(e.target.checked)}
+                className="size-4 accent-[var(--primary)]"
+              />
+              Give the corner eyes their own colours
+            </label>
+            {customEyeColors && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="qr-eye-frame-color">Corner frame colour</Label>
+                  <div className="flex items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1.5">
+                    <input
+                      id="qr-eye-frame-color"
+                      type="color"
+                      value={eyeFrameColor}
+                      onChange={(e) => setEyeFrameColor(e.target.value)}
+                      className="size-7 cursor-pointer rounded-md border-0 bg-transparent p-0"
+                      aria-label="Corner frame colour"
+                    />
+                    <span className="font-mono text-[12.5px] uppercase text-muted-foreground">
+                      {eyeFrameColor}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="qr-eye-ball-color">Corner centre colour</Label>
+                  <div className="flex items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1.5">
+                    <input
+                      id="qr-eye-ball-color"
+                      type="color"
+                      value={eyeBallColor}
+                      onChange={(e) => setEyeBallColor(e.target.value)}
+                      className="size-7 cursor-pointer rounded-md border-0 bg-transparent p-0"
+                      aria-label="Corner centre colour"
+                    />
+                    <span className="font-mono text-[12.5px] uppercase text-muted-foreground">
+                      {eyeBallColor}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+            <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-foreground">
+              <input
+                type="checkbox"
                 checked={bgTransparent}
                 onChange={(e) => setBgTransparent(e.target.checked)}
                 className="size-4 accent-[var(--primary)]"
@@ -1584,9 +1864,39 @@ export function QrGenerator() {
                     ? "Every dark module is drawn as a letter of your word. Error correction rises to High, and the test scan below checks the result."
                     : artMode === "centerWord"
                       ? "Your word is set into a clean patch in the middle. Error correction rises to High, and the test scan checks the result."
-                      : "Beta: the word is dithered into the middle modules — the pattern itself spells it, like newspaper print. If the test scan fails, the art is dropped and you are told."}
+                      : artMode === "photo"
+                        ? "Your picture is laid over the code and every dark module's size follows the brightness beneath it — pictures read like newspaper halftone. Error correction rises to High, and the test scan checks the result."
+                        : "Beta: the word is dithered into the middle modules — the pattern itself spells it, like newspaper print. If the test scan fails, the art is dropped and you are told."}
                 </p>
               </>
+            )}
+            {artMode === "photo" && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="qr-art-photo">The photo for the halftone</Label>
+                {artPhoto ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 py-1.5">
+                    <span className="truncate text-[12.5px] text-foreground">
+                      {artPhoto.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setArtPhoto(null)}
+                      aria-label="Remove the photo"
+                      className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <Input
+                    id="qr-art-photo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
+                    onChange={(e) => void pickArtPhoto(e.target.files?.[0])}
+                    className="text-[12.5px] text-muted-foreground"
+                  />
+                )}
+              </div>
             )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="qr-caption">Caption under the code (optional)</Label>
@@ -1634,6 +1944,81 @@ export function QrGenerator() {
                 {verdict2.message}
               </p>
             )}
+            <details className="rounded-lg border border-border bg-background/40 p-3">
+              <summary className="cursor-pointer text-[12.5px] font-semibold text-foreground">
+                Saved designs — presets &amp; recents (this browser only)
+              </summary>
+              <div className="mt-3 flex flex-col gap-3">
+                <div className="flex gap-2">
+                  <Input
+                    id="qr-preset-name"
+                    value={presetName}
+                    onChange={(e) => setPresetName(e.target.value)}
+                    placeholder="Preset name — e.g. Shop brand"
+                    maxLength={30}
+                    autoComplete="off"
+                    className="flex-1"
+                  />
+                  <Button type="button" variant="outline" onClick={savePreset}>
+                    <Save className="size-4" aria-hidden="true" />
+                    Save
+                  </Button>
+                </div>
+                {presets.length > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    {presets.map((p, i) => (
+                      <div
+                        key={`${p.name}-${i}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border bg-transparent px-2.5 py-1.5"
+                      >
+                        <span className="truncate text-[12.5px] text-foreground">{p.name}</span>
+                        <span className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => applyDesign(p.data)}
+                            className="rounded-md px-2 py-1 text-[11.5px] font-semibold text-[var(--primary)] transition-colors hover:bg-accent"
+                          >
+                            Load
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deletePreset(i)}
+                            aria-label={`Delete ${p.name}`}
+                            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {recents.length > 0 && (
+                  <div className="flex flex-col gap-1">
+                    <p className="text-[11.5px] font-semibold text-muted-foreground">
+                      Recent designs
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {recents.map((d, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => applyDesign(d)}
+                          className="rounded-full border border-border px-2.5 py-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        >
+                          Design {recents.length - i}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                  Presets and recents live in this browser's storage — never
+                  uploaded, gone when you clear site data. Logos and photos are
+                  not saved; re-pick them after loading a design.
+                </p>
+              </div>
+            </details>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -1768,6 +2153,123 @@ export function QrGenerator() {
                 The export is pixel-exact for print: a 4 cm code at 300 DPI comes
                 out 472 px wide — tell your print shop the DPI and the physical
                 size.
+              </p>
+            </div>
+          </details>
+
+          {/* ---- animated export ---- */}
+          <details className="rounded-xl border border-border bg-card/40 p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-foreground">
+              Animated code — GIF / APNG
+            </summary>
+            <div className="mt-4 flex flex-col gap-3">
+              <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+                The code's colours cycle around the wheel while the pattern stays
+                identical in every frame — phones read it mid-animation exactly
+                like the static preview. GIF for chat apps and social; APNG (a
+                .png that animates) for full-colour fidelity.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="qr-anim-frames">Frames</Label>
+                  <Select value={animFrames} onValueChange={setAnimFrames}>
+                    <SelectTrigger id="qr-anim-frames" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="4">4 — snappy</SelectItem>
+                      <SelectItem value="6">6 — smooth</SelectItem>
+                      <SelectItem value="8">8 — smoother</SelectItem>
+                      <SelectItem value="12">12 — buttery</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="qr-anim-delay">Frame time — {animDelay}ms</Label>
+                  <input
+                    id="qr-anim-delay"
+                    type="range"
+                    min={60}
+                    max={600}
+                    step={10}
+                    value={animDelay}
+                    onChange={(e) => setAnimDelay(Number(e.target.value))}
+                    className="w-full cursor-pointer accent-[var(--primary)]"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void downloadGif()}
+                  disabled={!payload || !!error || animBusy}
+                  className="flex-1"
+                >
+                  <Film className="size-4" aria-hidden="true" />
+                  GIF
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void downloadAnimApng()}
+                  disabled={!payload || !!error || animBusy}
+                  className="flex-1"
+                >
+                  <Film className="size-4" aria-hidden="true" />
+                  APNG
+                </Button>
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                Rendered at your chosen size capped at 512px, encoded on this
+                device, frame one test-scanned before any file is made.
+                Animated WebP stays out on purpose: browser canvas encoders are
+                single-frame, and FreeSeak ships no new dependencies for it.
+              </p>
+            </div>
+          </details>
+
+          {/* ---- print label sheets ---- */}
+          <details className="rounded-xl border border-border bg-card/40 p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-foreground">
+              Print label sheets — one code, a whole page
+            </summary>
+            <div className="mt-4 flex flex-col gap-3">
+              <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+                A print-ready A4 PDF with this code repeated in a label grid —
+                cut it apart or peel from there. Same design, same verifier:
+                what lands on paper is what passed the test scan.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="qr-sheet-layout">Layout</Label>
+                <Select
+                  value={sheetLayout}
+                  onValueChange={(v) => setSheetLayout(v as SheetLayout)}
+                >
+                  <SelectTrigger id="qr-sheet-layout" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SHEET_LAYOUTS.map((l) => (
+                      <SelectItem key={l.value} value={l.value}>
+                        {l.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void downloadSheet()}
+                disabled={!payload || !!error || sheetBusy}
+              >
+                <Printer className="size-4" aria-hidden="true" />
+                Build the sheet PDF
+              </Button>
+              <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                The caption (if set) prints under every label in the built-in
+                Noto Sans. Print at 100% / “actual size” for true dimensions.
               </p>
             </div>
           </details>
