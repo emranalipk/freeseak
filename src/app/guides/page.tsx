@@ -20,6 +20,13 @@ const GUIDES = [
       "Why upload-based compressors are a privacy risk, how in-browser compression actually works, and the fastest way to shrink a photo to exactly the size a form or inbox demands.",
     minutes: 4,
   },
+  {
+    href: "/guides/how-animated-qr-codes-work",
+    title: "How Animated QR Codes Work",
+    description:
+      "Why a colour-cycling QR code stays scannable, and how the GIF89a LZW encoder and APNG assembler behind it were built from scratch — with the 22 round-trip tests that keep them honest.",
+    minutes: 6,
+  },
 ];
 
 export default function GuidesPage() {

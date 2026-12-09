@@ -1955,6 +1955,10 @@ export function QrGenerator() {
                     value={presetName}
                     onChange={(e) => setPresetName(e.target.value)}
                     placeholder="Preset name — e.g. Shop brand"
+                    /* v1.6.0: a placeholder is not a label (psi-smoke
+                       found this one unlabelled) — same fix as the v1.2
+                       accessibility sweep */
+                    aria-label="Preset name"
                     maxLength={30}
                     autoComplete="off"
                     className="flex-1"

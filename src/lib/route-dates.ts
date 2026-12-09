@@ -19,6 +19,16 @@ export const ROUTE_DATES: Record<string, string> = {
   "productivity-tools": "2026-11-24",
   "punjab-registry-costs": "2026-11-18", // v1.0.3 new landing page
   "guides/compress-images-without-uploading": "2026-11-18",
+  "guides/how-animated-qr-codes-work": "2026-12-09", // v1.6.0: Bet C guide
+  // v1.6.0 (Bet A): the five QR use-case landing pages
+  "wifi-qr-code-generator": "2026-12-09",
+  "qr-code-menu-generator": "2026-12-09",
+  "wedding-qr-code-generator": "2026-12-09",
+  "vcard-qr-code-generator": "2026-12-09",
+  "event-qr-code-generator": "2026-12-09",
+  // v1.6.0: the two QR tool pages gained deep-content sections
+  "tools/qr-generator": "2026-12-09",
+  "tools/qr-scanner": "2026-12-09",
   about: "2026-11-18",
   contact: "2026-12-07", // v1.2.0: new contact page
   "privacy-policy": "2026-11-18",

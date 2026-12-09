@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { CATEGORY_SLUG, TOOLS } from "@/lib/tools";
+import { WEDGES } from "@/lib/qr-wedges";
 import { ROUTE_DATES } from "@/lib/route-dates";
 import { SITE_URL } from "@/lib/site";
 
@@ -33,9 +34,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ),
     page("punjab-registry-costs", 0.9, "monthly"),
     ...TOOLS.map((t) => page(`tools/${t.id}`, 0.8, "monthly" as const)),
+    /* v1.6.0 (SEO brief Bet A): the five QR use-case landing pages —
+       shallow URLs, one entry each, derived from the wedge catalogue */
+    ...WEDGES.map((w) => page(w.slug, 0.8, "monthly" as const)),
     page("guides", 0.7, "monthly"),
     page("guides/compress-images-without-uploading", 0.7, "monthly"),
-    /* v1.2.0: contact joins the utility pages (sitemap 35 → 36 URLs) */
+    page("guides/how-animated-qr-codes-work", 0.7, "monthly"),
+    /* v1.2.0: contact joins the utility pages (sitemap 37 → 43 URLs) */
     ...["about", "contact", "privacy-policy", "terms", "disclaimer"].map((p) =>
       page(p, 0.3, "yearly" as const),
     ),

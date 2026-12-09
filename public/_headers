@@ -36,9 +36,3 @@
   Cache-Control: public, max-age=86400
 /site.webmanifest
   Cache-Control: public, max-age=86400
-
-
-# v1.0.3 SEO mode: PREVIEW — this deployment (workers.dev / preview host) is
-# not launched. Every response is noindexed at the edge. Do not crawl-map it.
-/*
-  X-Robots-Tag: noindex, nofollow

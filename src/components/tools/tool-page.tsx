@@ -172,6 +172,48 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
         </section>
       )}
 
+      {/* v1.6.0 (SEO brief): deep-content sections from the catalogue —
+          the honest explainer that gives a tool page something to rank */}
+      {tool.guide?.map((s) => (
+        <section
+          key={s.h}
+          className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"
+        >
+          <h2 className="font-display text-[15px] font-bold text-foreground">
+            {s.h}
+          </h2>
+          {s.p.map((para, i) => (
+            <p
+              key={i}
+              className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground"
+            >
+              {para}
+            </p>
+          ))}
+        </section>
+      ))}
+
+      {/* v1.6.0: keyword-bearing internal links (use-case landing pages,
+          companion tools) — rendered as chips after the guide */}
+      {tool.links && tool.links.length > 0 && (
+        <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+          <h2 className="mb-3 font-display text-[15px] font-bold text-foreground">
+            Keep exploring
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {tool.links.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-[13px] font-semibold text-foreground transition hover:-translate-y-px hover:border-primary"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* how to use */}
       {tool.howTo && tool.howTo.length > 0 && (
         <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">

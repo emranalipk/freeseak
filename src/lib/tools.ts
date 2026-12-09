@@ -61,6 +61,14 @@ export interface ToolDef {
   intro?: string;
   howTo?: string[];
   faq?: FaqItem[];
+  /**
+   * v1.6.0 (SEO brief): deep-content sections rendered below the tool,
+   * between the intro and the how-to — the catalogue stays the single
+   * source of truth for every word on a tool page.
+   */
+  guide?: { h: string; p: string[] }[];
+  /** v1.6.0: internal links rendered as chips after the guide sections */
+  links?: { href: string; label: string }[];
 }
 
 export const CATEGORIES: { id: CategoryId | "all"; label: string }[] = [
@@ -952,20 +960,70 @@ export const TOOLS: ToolDef[] = [
         a: "Yes. QR codes you generate are yours — use them on business cards, menus, packaging or posters with no restrictions.",
       },
     ],
+    /* v1.6.0 (SEO brief): deep content below the tool — the honest
+       explainer the thin tool pages lack, plus keyword-bearing links to
+       the use-case landing pages. */
+    guide: [
+      {
+        h: "Why these QR codes never expire",
+        p: [
+          "There are two kinds of QR code in the world, and the difference is worth more than any feature list. A static code — what this generator makes — carries your text or link inside the image itself, like ink on paper: print it today, and it scans identically in ten years, offline, from a stained sticker on a wall. A dynamic code points at a redirect service that owns where the code goes; it can be updated, and it usually costs a monthly fee — and the day the subscription lapses, every printed code quietly goes dead.",
+          "That expiry trap is not hypothetical: menu codes, business-card codes and “free trial” codes fail exactly this way every day. FreeSeak's answer is architectural, not a promise: there is no account to lapse and no server in the middle, because the whole generator runs in your browser and the code you download is self-contained. The only thing that can break a static code is the destination changing — which is why our use-case guides teach the one honest pattern: keep the address stable, change what lives behind it.",
+        ],
+      },
+      {
+        h: "Design a QR code that matches your brand",
+        p: [
+          "A QR code is a container, and containers can be dressed. The Design panel re-styles every module — rounded, dotted, classy or diamond — styles the three corner eyes separately (square, rounded, circle or leaf frames in their own colours), fills the code with a solid colour or a gradient at any angle, and clears the background to transparency so the code sits on your own artwork. A logo sits on a clean patch in the middle while error correction rises to High, so up to 30% of the pattern can be covered and the scan survives. A caption under the code — “Scan to order”, “Save my contact” — prints with it on the label sheets.",
+          "Once the look is right, save it as a preset: every downloaded code also lands in your recents, and a preset restores the entire design in one click next time. For teams, Batch mode renders a whole numbered list in the current design — one brand look, a hundred codes, one zip.",
+        ],
+      },
+      {
+        h: "Photo QR codes: the picture becomes the code",
+        p: [
+          "Photo halftone is the v1.5 signature trick: drop in any picture — a face, a logo, a product shot — and the code rebuilds itself around it. The photo lies over the whole pattern and every dark module's size follows the brightness beneath it: bright areas shrink the dots, dark areas grow them, and the picture reads like newspaper halftone while the QR structure stays intact. Error correction rises to High for the job, and the on-device test scan has the final word — if the picture is too busy to scan reliably, the tool tells you and suggests a calmer photo instead of shipping a dead code.",
+          "It works best on portraits and simple shapes with clear contrast, on prints of 4–5 cm and up. Searchers know it as a “photo QR code” or “picture QR code”; either way, the result is a code nobody mistakes for a utility square — which is precisely the point on invitations, merchandise and packaging.",
+        ],
+      },
+      {
+        h: "Animated QR codes: GIF and APNG",
+        p: [
+          "The animation export cycles the code's colours around a wheel while the pattern itself never changes a single module — so a phone reads frame 50 exactly as reliably as the static preview, because under the colour show it is the same code. Frame one is test-scanned before the file is encoded, and the export comes as a looping GIF (the format chat apps and e-mail actually play) or an APNG (full-colour, saved as .png) — both encoders written from scratch for v1.5, with the whole story in the guide to how animated QR codes work.",
+          "Where it earns its keep: menu boards and counter screens where a moving code pulls the eye, story posts and chat headers, digital signage that would otherwise show a frozen square. For paper, stay static — motion is for screens.",
+        ],
+      },
+      {
+        h: "Print it right: label sheets, sizing and DPI",
+        p: [
+          "The export menu is print-shop fluent: PNG at 1024 or 2048 px for crisp raster, SVG for infinite scaling in layout tools, and a dedicated print-size export that renders your code at an exact physical size — a 4 cm code at 300 DPI is pixel-perfect, no guesswork for the print shop. Print label sheets turn one verified design into a full A4: 2 × 2 poster blocks, 3 × 3 flyers, 4 × 4 label sheets or 5 × 5 stickers, captions printed under every cell in the built-in Noto Sans. Print at 100% / “actual size” so the quiet zone survives the printer's margins.",
+          "Sizing has one rule of thumb: minimum width ≈ scanning distance ÷ 10 — a code read from 40 cm wants at least 4 cm, a street poster read from 3 metres wants 30 cm. The Print sizing panel does the arithmetic and hands you minimum and comfortable sizes in centimetres and inches.",
+        ],
+      },
+    ],
+    links: [
+      { href: "/wifi-qr-code-generator", label: "Wi-Fi QR codes" },
+      { href: "/qr-code-menu-generator", label: "Restaurant menu QR codes" },
+      { href: "/wedding-qr-code-generator", label: "Wedding QR codes" },
+      { href: "/vcard-qr-code-generator", label: "vCard contact QR codes" },
+      { href: "/event-qr-code-generator", label: "Event QR codes" },
+      { href: "/guides/how-animated-qr-codes-work", label: "How animated QR codes work" },
+    ],
   },
   {
     id: "qr-scanner",
     name: "QR Code Scanner",
-    seoTitle: "QR Code Scanner — Repair & Safety Check, Free",
+    /* v1.6.0 retarget (SEO brief): lead with the "qr code scanner online"
+       cluster — the phrase people actually type — keep ≤49 chars. */
+    seoTitle: "QR Code Scanner Online — Read Any Code, Free",
     short:
-      "Free online QR code scanner — read any QR code from a photo, screenshot or your camera, repair blurry or damaged codes, and see exactly what they hide. No sign-up, no app, nothing uploaded.",
+      "Scan a QR code online free — decode any code from a photo, screenshot or camera, repair blurry or damaged codes, and see what it hides. Nothing uploaded.",
     tagline: "See what a code says before you scan it with your phone.",
     category: "prod",
     icon: "qr",
     keywords:
-      "qr code scanner scan qr code online qr code reader qr reader online read qr code from image qr scanner free scan qr from photo decode qr code qr code decoder check qr code before scanning what does this qr code do is this qr code safe qr code phishing check fix blurry qr code repair damaged qr code read faint qr code qr doctor regenerate qr code clean qr code qr scanner from screenshot camera qr scanner online no app qr scanner no upload",
+      "qr code scanner scan qr code online online qr scanner qr scanner online free qr code scanner online free qr code reader qr reader online read qr code from image qr scanner free scan qr from photo scan qr code from photo online decode qr code qr code decoder check qr code before scanning check qr code online what does this qr code do is this qr code safe qr code phishing check fix blurry qr code repair damaged qr code read faint qr code qr doctor regenerate qr code clean qr code qr scanner from screenshot camera qr scanner online no app qr scanner no upload scan qr with camera online free",
     intro:
-      "Point this at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Blurry or damaged codes get the QR Doctor's repair ladder — larger scales, contrast restoration and thresholding — and any readable code can be re-encoded into a clean, fresh QR or opened straight in the generator to restyle, right on the spot. Every link is also checked locally for the classic tricks: unencrypted http, “@”-in-address disguises, punycode look-alike domains and raw IP hosts. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
+      "Point this online scanner at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Blurry or damaged codes get the QR Doctor's repair ladder — larger scales, contrast restoration and thresholding — and any readable code can be re-encoded into a clean, fresh QR or opened straight in the generator to restyle, right on the spot. Every link is also checked locally for the classic tricks: unencrypted http, “@”-in-address disguises, punycode look-alike domains and raw IP hosts. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
     howTo: [
       "Upload a photo or screenshot of the QR code, or press Open camera and point the lens at it.",
       "The decoded content appears as plain text with a label saying what kind of code it is — link, Wi-Fi, contact card, payment and more — plus any safety notes the text itself raises.",
@@ -996,6 +1054,23 @@ export const TOOLS: ToolDef[] = [
       {
         q: "What kinds of QR codes can it read?",
         a: "Every common static type: website links, plain text, Wi-Fi credentials, contact cards (vCard and MECARD), calendar events, e-mail, SMS and phone drafts, WhatsApp and Telegram chats, Zoom meetings, map pins, crypto payment addresses and UPI payments — each shown with a plain-language label so you always know what the code does before you scan it for real.",
+      },
+    ],
+    /* v1.6.0 (SEO brief): depth sections for the scanner-online cluster */
+    guide: [
+      {
+        h: "How to read a QR code from a photo or screenshot",
+        p: [
+          "Most “scan this” moments happen with a camera, not in front of a screen — a code on a poster, a menu, a sticker on a parcel — and photographing it is the safest way to see what it says without committing your phone to it. Take the photo (or screenshot the code on the device showing it), drop the image here, and the decoded content appears in a second or two: the raw text plus a plain-language label saying what kind of code it is. Nothing opens automatically, nothing joins anything, and the image itself never leaves your browser.",
+          "The same flow doubles as a print-proof checker: photograph a proof sheet of codes you generated here, and each one is read back exactly the way a guest's phone will read it — the last honest test before a print run.",
+        ],
+      },
+      {
+        h: "The QR Doctor: repairing codes that refuse to read",
+        p: [
+          "Real-world codes are worn, washed, crumpled, photographed at an angle or screenshotted too many times. When the plain read fails, the QR Doctor escalates instead of giving up: the image is retried at up to 2.4× its size (small codes have few pixels per module — enlarging gives the decoder more to work with), then through contrast restoration for faint prints, then through three threshold levels that strip away shadows and grey wash. When a rescue works, the tool tells you which one did.",
+          "Anything readable can then be re-encoded: Clean QR builds a fresh, working code from the decoded text, and Open in Generator hands it to the design studio to restyle and re-export. A code rescued from a damaged sticker comes out better than new.",
+        ],
       },
     ],
   },
