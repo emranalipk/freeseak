@@ -48,7 +48,7 @@ export function ToolIndex({ query }: { query: string }) {
               <span className="mr-2.5 inline-block size-[9px] rounded-[3px] bg-mint align-middle" aria-hidden="true" />
               The catalogue
             </span>
-            <h2 className="mt-3.5 font-display text-[clamp(30px,4.2vw,48px)] font-extrabold tracking-[-0.035em] text-navy dark:text-[#CFE0FB]">
+            <h2 className="mt-3.5 font-display text-[clamp(30px,4.2vw,48px)] font-extrabold tracking-[-0.035em] text-navy dark:text-secondary-foreground">
               All {total} tools.
             </h2>
           </div>
@@ -71,8 +71,8 @@ export function ToolIndex({ query }: { query: string }) {
             if (groupRows.length === 0) return null;
             return (
               <div key={g.id} className="mt-10 first:mt-9">
-                <div className="flex items-baseline justify-between gap-4 border-t-2 border-navy pt-3.5 dark:border-[#22477F]">
-                  <h3 className="font-display text-[19px] font-extrabold tracking-[-0.02em] text-navy dark:text-[#CFE0FB] sm:text-[23px]">
+                <div className="flex items-baseline justify-between gap-4 border-t-2 border-navy pt-3.5 dark:border-navy-deep">
+                  <h3 className="font-display text-[19px] font-extrabold tracking-[-0.02em] text-navy dark:text-secondary-foreground sm:text-[23px]">
                     {g.label}
                     <span className="ml-3 font-mono text-[11.5px] font-bold tracking-[0.08em] text-muted-foreground">
                       {groupRows[0].num}–{groupRows[groupRows.length - 1].num}
@@ -87,20 +87,20 @@ export function ToolIndex({ query }: { query: string }) {
                     <Link
                       key={t.id}
                       href={`/tools/${t.id}`}
-                      className="group -mx-3.5 grid grid-cols-[40px_minmax(0,1fr)_26px] items-center gap-3 rounded-xl border-b border-border px-3.5 py-4 transition-colors hover:bg-navy dark:hover:bg-[#1B2A47] sm:grid-cols-[58px_minmax(0,1fr)_auto_36px] sm:gap-4 sm:py-[17px]"
+                      className="group -mx-3.5 grid grid-cols-[40px_minmax(0,1fr)_26px] items-center gap-3 rounded-xl border-b border-border px-3.5 py-4 transition-colors hover:bg-navy dark:hover:bg-secondary sm:grid-cols-[58px_minmax(0,1fr)_auto_36px] sm:gap-4 sm:py-[17px]"
                     >
-                      <span className="font-mono text-[12px] font-bold tabular-nums text-muted-foreground group-hover:text-white/80 dark:group-hover:text-[#B9CBE8]">
+                      <span className="font-mono text-[12px] font-bold tabular-nums text-muted-foreground group-hover:text-white/80 dark:group-hover:text-band-muted">
                         {num}
                       </span>
                       <span className="min-w-0">
-                        <span className="block font-display text-[17.5px] font-bold tracking-[-0.02em] text-navy group-hover:text-white dark:text-[#CFE0FB] dark:group-hover:text-white sm:text-[21px]">
+                        <span className="block font-display text-[17.5px] font-bold tracking-[-0.02em] text-navy group-hover:text-white dark:text-secondary-foreground dark:group-hover:text-white sm:text-[21px]">
                           {t.name}
                         </span>
-                        <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground group-hover:text-white/75 dark:group-hover:text-[#B9CBE8]">
+                        <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground group-hover:text-white/75 dark:group-hover:text-band-muted">
                           {t.tagline ?? t.short}
                         </span>
                       </span>
-                      <span className="hidden rounded-full border border-border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground group-hover:border-white/40 group-hover:text-white/80 dark:group-hover:border-[#B9CBE8]/45 sm:inline-block">
+                      <span className="hidden rounded-full border border-border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground group-hover:border-white/40 group-hover:text-white/80 dark:group-hover:border-band-muted/45 sm:inline-block">
                         {CATEGORY_LABEL[t.category]}
                       </span>
                       <ArrowRight

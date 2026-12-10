@@ -17,6 +17,15 @@ import {
   contrastRatio,
   contrastVerdict,
 } from "../src/lib/qr-payloads";
+import {
+  buildDesignHref,
+  decodeDesign,
+  encodeDesign,
+  LEGACY_DESIGN_STRIP_SNIPPET,
+  moveLegacyDesignQuery,
+  parseDesignAddress,
+  type QrDesignFields,
+} from "../src/lib/qr-design-link";
 
 let failures = 0;
 function eq(label: string, got: unknown, want: unknown) {
@@ -125,6 +134,43 @@ eq("mecard url + address", buildMecardPayload({ fullName: "X", website: "https:/
 eq("classify telegram", classifyQrContent("https://t.me/freeseak").kind, "telegram");
 eq("classify zoom", classifyQrContent("https://zoom.us/j/91234567890?pwd=x").kind, "zoom");
 eq("classify mecard", classifyQrContent("MECARD:N:Ahmed;;").kind, "vcard");
+
+// v1.6.1: the design-link codec, the fragment share form and the legacy clean-up
+const sampleDesign: QrDesignFields = {
+  v: 1, m: "wifi", d: buildWifiPayload({ ssid: "Cafe Free", password: "s3crét&2", encryption: "WPA" }),
+  st: "dots", fc: "#173B70", cp: "Scan me",
+};
+eq("design round-trip", JSON.stringify(decodeDesign(encodeDesign(sampleDesign))), JSON.stringify(sampleDesign));
+eq("broken design -> null", decodeDesign("not base64!"), null);
+eq("foreign version -> null", decodeDesign(encodeDesign({ v: 9 } as QrDesignFields)), null);
+const designHref = buildDesignHref("/tools/qr-generator", sampleDesign);
+eq("design link uses the fragment only", designHref.startsWith("/tools/qr-generator#d=") && !designHref.includes("?"), true);
+eq("design link restores the design", JSON.stringify(decodeDesign(designHref.slice(designHref.indexOf("#d=") + 3))), JSON.stringify(sampleDesign));
+const fromFragment = parseDesignAddress("", "#d=" + encodeDesign(sampleDesign));
+eq("fragment read", JSON.stringify(fromFragment.design), JSON.stringify(sampleDesign));
+eq("fragment is not the legacy form", fromFragment.legacy, false);
+const fromLegacy = parseDesignAddress("?d=" + encodeDesign(sampleDesign), "");
+eq("legacy query still restores the design", JSON.stringify(fromLegacy.design), JSON.stringify(sampleDesign));
+eq("legacy query is flagged", fromLegacy.legacy, true);
+eq("no design in the address", parseDesignAddress("?utm_source=x", "").design, null);
+const moved = moveLegacyDesignQuery("?d=abc&keep=1", "");
+eq("legacy move keeps other parameters", moved && moved.query, "?keep=1");
+eq("legacy move parks the value in the fragment", moved && moved.hash, "#d=abc");
+eq("legacy move leaves a non-design hash alone", JSON.stringify(moveLegacyDesignQuery("?d=abc", "#tools")),
+  JSON.stringify({ query: "", hash: "#tools" }));
+eq("nothing to move", moveLegacyDesignQuery("?keep=1", ""), null);
+// the layout's before-anything snippet behaves exactly like moveLegacyDesignQuery
+function runSnippet(search: string, hash: string): string | null {
+  const fake = { search, hash, pathname: "/tools/qr-generator" };
+  let replaced: string | null = null;
+  new Function("location", "history", LEGACY_DESIGN_STRIP_SNIPPET)(fake, {
+    replaceState: (_a: unknown, _b: unknown, url: string) => { replaced = url; },
+  });
+  return replaced;
+}
+eq("strip snippet rewrites an old link", runSnippet("?d=abc&keep=1", ""), "/tools/qr-generator?keep=1#d=abc");
+eq("strip snippet is a no-op without a d value", runSnippet("?utm_source=x", ""), null);
+eq("strip snippet keeps a design hash that is already there", runSnippet("?d=old", "#d=new"), "/tools/qr-generator#d=new");
 
 // Contrast
 eq("contrast black/white = 21", Math.round(contrastRatio("#000000", "#FFFFFF") * 100) / 100, 21);

@@ -14,6 +14,7 @@ import {
   SITE_NAME,
   SITE_URL,
 } from "@/lib/site";
+import { LEGACY_DESIGN_STRIP_SNIPPET } from "@/lib/qr-design-link";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -95,6 +96,16 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${jakarta.variable} font-sans antialiased bg-background text-foreground min-h-screen flex flex-col`}
       >
+        {/* v1.6.1: a design link in the old `?d=` form (v1.4.0–v1.6.0 share
+            links, landing-page presets) is rewritten after the # sign before
+            ANY script runs, so no server log, the Google tag or the Cloudflare
+            beacon can observe the design in the address. New share links are
+            built in the fragment form by lib/qr-design-link.ts; the snippet
+            mirrors moveLegacyDesignQuery there and the payload test verifies
+            it. Runs on every page but acts only when a `d` value is present. */}
+        <Script id="qr-design-strip" strategy="beforeInteractive">
+          {LEGACY_DESIGN_STRIP_SNIPPET}
+        </Script>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

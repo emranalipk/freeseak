@@ -37,7 +37,7 @@ import { Label } from "@/components/ui/label";
 import { downloadBlob, imageErrorMessage, loadImageFile } from "./image-utils";
 import { classifyQrContent, type QrContentClass } from "@/lib/qr-payloads";
 import { DEFAULT_STYLE, renderQrCanvas } from "@/lib/qr-style";
-import { encodeDesign } from "@/lib/qr-design-link";
+import { buildDesignHref } from "@/lib/qr-design-link";
 
 interface ScanResult {
   raw: string;
@@ -487,9 +487,11 @@ export function QrScanner() {
         )}
         {result && (
           /* the handoff: the decoded text rides in a design link, so the
-             generator opens with it ready to restyle and re-export */
+             generator opens with it ready to restyle and re-export. v1.6.1:
+             the design travels after the # sign — the decoded content of a
+             scanned code is never sent to any server in the address. */
           <a
-            href={`/tools/qr-generator?d=${encodeDesign({ v: 1, m: "link", d: result.raw })}`}
+            href={buildDesignHref("/tools/qr-generator", { v: 1, m: "link", d: result.raw })}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-input bg-transparent px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-accent"
           >
             <QrCode className="size-4" aria-hidden="true" />

@@ -22,6 +22,10 @@ const GROUPS: CategoryId[] = ["pdf", "image", "calc", "prod"];
 const PAGES = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
+  /* v1.7.0 (M0 decision 5-A): the anchors the main navigation retired stay
+     reachable from the footer */
+  { href: "/#why", label: "Why FreeSeak" },
+  { href: "/#faq", label: "FAQ" },
   { href: "/guides", label: "Guides" },
   { href: "/punjab-registry-costs", label: "Punjab Registry Costs" },
   { href: "/privacy-policy", label: "Privacy Policy" },
@@ -31,22 +35,26 @@ const PAGES = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto bg-[#173B70] text-white dark:bg-[#0A1220]">
+    <footer className="mt-auto bg-band text-white">
       <div className="mx-auto grid w-full max-w-[1120px] grid-cols-1 gap-9 px-4 py-11 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr]">
         <div>
           <div className="mb-3.5">
             <LogoSlot size={40} />
           </div>
-          <Wordmark className="text-white" />
+          {/* the wordmark sits on the navy band in both themes, so its accent
+              uses the band palette (v1.7.0: primary blue on navy was 2.24) */}
+          <Wordmark className="text-white" accent="text-band-soft" />
           <div className="mt-1.5">
             <Tagline className="text-white/60" />
           </div>
-          <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-mint/45 px-3 py-1.5 text-[11.5px] font-semibold text-mint">
+          {/* v1.7.0: mint-bright — plain mint on the band measured 4.46, a
+              hair under AA; the same hue lifted by one step passes (4.66) */}
+          <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-mint/45 px-3 py-1.5 text-[11.5px] font-semibold text-mint-bright">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
             Processed on your device
           </span>
           {/* deployed version — matches package.json (Rule 6) */}
-          <p className="mt-2.5 text-[11px] font-semibold tracking-wide text-white/40">
+          <p className="mt-2.5 text-[11px] font-semibold tracking-wide text-white/60">
             v{SITE_VERSION}
           </p>
         </div>

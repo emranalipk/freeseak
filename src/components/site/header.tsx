@@ -1,23 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useTheme } from "next-themes";
-import { Moon, Search, Sun } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoSlot, Tagline, Wordmark } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
 import { useToolStore } from "@/lib/tool-store";
 
-/* v0.3: "Tools" is a real index page (/tools) — crawlable and useful
-   from every page. On phones the nav collapses to logo + Tools + theme. */
+/* v1.7.0 (M0 decisions 5-A and 6-A): the main navigation reads Tools,
+   Guides, About, Contact — every label names a real page; "Why FreeSeak"
+   and "FAQ" stay reachable as footer links (#why / #faq), which is where
+   a visitor looks for them after reading the page. The header gains one
+   primary action, "Browse all tools" → /tools; on phones the nav stays
+   logo + Tools + theme, as before. */
 const NAV = [
   { href: "/tools", label: "Tools" },
-  { href: "/#why", label: "Why FreeSeak" },
-  { href: "/#faq", label: "FAQ" },
+  { href: "/guides", label: "Guides" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
 ];
 
 export function SiteHeader() {
-  const { resolvedTheme, setTheme } = useTheme();
-
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md">
       <div className="mx-auto flex h-[62px] w-full max-w-[1120px] items-center gap-3 px-4 sm:px-6">
@@ -42,33 +45,25 @@ export function SiteHeader() {
           >
             <Search className="size-[18px]" aria-hidden="true" />
           </Button>
-          {/* always-visible Tools link — the only nav a phone needs */}
-          <Link
-            href="/tools"
-            className="rounded-lg px-3 py-2 text-[13.5px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:hidden"
-          >
-            Tools
-          </Link>
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
-              className="hidden rounded-lg px-3 py-2 text-[13.5px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:inline-flex"
+              className={`rounded-lg px-3 py-2 text-[13.5px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                n.href === "/tools" ? "sm:hidden" : "hidden sm:inline-flex"
+              }`}
             >
               {n.label}
             </Link>
           ))}
           <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Toggle dark mode"
-            onClick={() =>
-              setTheme(resolvedTheme === "dark" ? "light" : "dark")
-            }
+            asChild
+            className="ml-1 hidden sm:inline-flex"
+            aria-label="Browse all tools"
           >
-            <Sun className="hidden size-[18px] dark:block" aria-hidden="true" />
-            <Moon className="size-[18px] dark:hidden" aria-hidden="true" />
+            <Link href="/tools">Browse all tools</Link>
           </Button>
+          <ThemeToggle />
         </nav>
       </div>
     </header>

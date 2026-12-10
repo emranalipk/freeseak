@@ -11,7 +11,7 @@ import { ToolIcon } from "./tool-icon";
    v0.4: the catalogue holds only live tools, so the coming-soon button
    branch is gone (Rule 1). */
 const CARD_CLASS =
-  "group flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-navy hover:shadow-md dark:hover:border-[#3E5C96] sm:p-4.5";
+  "group flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-navy hover:shadow-md dark:hover:border-navy-hover sm:p-4.5";
 
 export function ToolGrid({ hideHeading = false }: { hideHeading?: boolean }) {
   const [cat, setCat] = useState<CategoryId | "all">("all");
@@ -26,7 +26,7 @@ export function ToolGrid({ hideHeading = false }: { hideHeading?: boolean }) {
       <div className="mx-auto w-full max-w-[1120px]">
         {!hideHeading && (
           <div className="mb-4 flex flex-wrap items-end gap-3.5">
-            <h2 className="font-display text-[21px] font-extrabold tracking-tight text-navy dark:text-[#CFE0FB]">
+            <h2 className="font-display text-[21px] font-extrabold tracking-tight text-navy dark:text-secondary-foreground">
               All free tools
             </h2>
             <span className="pb-0.5 text-[12.5px] font-semibold text-muted-foreground">
@@ -44,12 +44,14 @@ export function ToolGrid({ hideHeading = false }: { hideHeading?: boolean }) {
               aria-pressed={cat === c.id}
               className={`rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition ${
                 cat === c.id
-                  ? "border-navy bg-navy text-white dark:border-[#22477F] dark:bg-[#22477F]"
+                  ? "border-navy bg-navy text-white dark:border-navy-deep dark:bg-navy-deep"
                   : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary"
               }`}
             >
               {c.label}
-              <span className="ml-1 opacity-60">{countFor(c.id)}</span>
+              {/* v1.7.0: the count keeps full muted-foreground — the 60%
+                  opacity measured 2.37 on the card (M1 accessibility pass) */}
+              <span className="ml-1">{countFor(c.id)}</span>
             </button>
           ))}
         </div>

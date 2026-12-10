@@ -19,8 +19,12 @@ export function LogoSlot({
 }) {
   return (
     <span
+      /* v1.7.0: role="img" + label — the M0 accessibility engine flagged the
+         bare aria-label on a generic span on every page. The inner svg stays
+         aria-hidden; the mark is announced once, by the span. */
+      role="img"
       aria-label="FreeSeak logo"
-      className={`flex shrink-0 items-center justify-center rounded-[10px] bg-secondary text-navy dark:bg-[#16223A] dark:text-[#8FB5F5] ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-[10px] bg-secondary text-navy dark:bg-secondary dark:text-primary-soft ${className}`}
       style={{ width: size, height: size }}
     >
       <svg
@@ -35,12 +39,12 @@ export function LogoSlot({
   );
 }
 
-export function Wordmark({ className = "" }: { className?: string }) {
+export function Wordmark({ className = "", accent = "text-primary" }: { className?: string; accent?: string }) {
   return (
     <span
       className={`font-display text-[21px] font-extrabold leading-none tracking-tight text-foreground ${className}`}
     >
-      free<span className="text-primary">seak</span>
+      free<span className={accent}>seak</span>
     </span>
   );
 }

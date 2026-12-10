@@ -53,11 +53,11 @@ export function ManifestoBand() {
   return (
     <section
       id="why"
-      className="scroll-mt-20 bg-[#173B70] text-white dark:bg-[#0A1220]"
+      className="scroll-mt-20 bg-band text-white"
     >
       <div className="mx-auto grid w-full max-w-[1120px] items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.05fr_390px] lg:py-20">
         <div>
-          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#9DBCF5]">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-band-soft">
             <span
               className="mr-2.5 inline-block size-[9px] rounded-[3px] bg-mint align-middle"
               aria-hidden="true"
@@ -76,16 +76,16 @@ export function ManifestoBand() {
             {STEPS.map((s, i) => (
               <span
                 key={s}
-                className="inline-flex items-center gap-2.5 rounded-full border border-white/25 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.09em] text-[#DCE7FA]"
+                className="inline-flex items-center gap-2.5 rounded-full border border-white/25 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.09em] text-band-bright"
               >
-                <span className="grid size-5 place-items-center rounded-full bg-mint text-[10.5px] font-extrabold text-[#0B2B23]">
+                <span className="grid size-5 place-items-center rounded-full bg-mint text-[10.5px] font-extrabold text-band-ink">
                   {i + 1}
                 </span>
                 {s}
               </span>
             ))}
           </div>
-          <p className="mt-4 font-mono text-[11.5px] tracking-[0.06em] text-[#9DBCF5]">
+          <p className="mt-4 font-mono text-[11.5px] tracking-[0.06em] text-band-soft">
             Once the page has loaded, pull the plug and try it.
           </p>
 
@@ -101,7 +101,7 @@ export function ManifestoBand() {
                 />
                 <div>
                   <b className="block text-[13.5px] font-bold">{b.title}</b>
-                  <span className="text-[12px] leading-snug text-[#B9CBE8]">
+                  <span className="text-[12px] leading-snug text-band-muted">
                     {b.text}
                   </span>
                 </div>
@@ -112,30 +112,30 @@ export function ManifestoBand() {
 
         {/* the honest bill — always paper white, in both themes */}
         <div
-          className="receipt-tear mx-auto w-full max-w-[390px] rotate-[1.6deg] rounded-t-[3px] bg-white px-6 pb-9 pt-6 font-mono text-[13px] text-[#173B70] shadow-[0_22px_48px_-14px_rgba(3,15,35,0.55)] lg:rotate-[1.6deg]"
+          className="receipt-tear mx-auto w-full max-w-[390px] rotate-[1.6deg] rounded-t-[3px] bg-white px-6 pb-9 pt-6 font-mono text-[13px] text-navy shadow-[0_22px_48px_-14px_rgba(3,15,35,0.55)] lg:rotate-[1.6deg]"
           role="img"
           aria-label="A receipt showing the true cost of using FreeSeak: zero dollars, zero uploads, zero accounts."
         >
           <h4 className="text-center text-[13px] font-extrabold tracking-[0.2em]">
             FREESEAK
           </h4>
-          <p className="mb-4 mt-1 text-center text-[10.5px] tracking-[0.08em] text-[#5B7396]">
+          <p className="mb-4 mt-1 text-center text-[10.5px] tracking-[0.08em] text-band-note">
             ORDER #0000 · PAID IN FULL
           </p>
           {RECEIPT_ROWS.map(([k, v]) => (
             <p
               key={k}
-              className="flex justify-between gap-3 border-b border-dashed border-[#C9D6EA] py-[7px]"
+              className="flex justify-between gap-3 border-b border-dashed border-band-line py-[7px]"
             >
               <span>{k}</span>
               <b className="font-bold">{v}</b>
             </p>
           ))}
-          <p className="mt-3.5 flex justify-between border-t-2 border-[#173B70] pt-3 text-[15px] font-extrabold">
+          <p className="mt-3.5 flex justify-between border-t-2 border-navy pt-3 text-[15px] font-extrabold">
             <span>TOTAL</span>
-            <span className="text-[#0E8A73]">$0.00</span>
+            <span className="text-mint-deep">$0.00</span>
           </p>
-          <p className="mt-4 text-center text-[10px] tracking-[0.1em] text-[#5B7396]">
+          <p className="mt-4 text-center text-[10px] tracking-[0.1em] text-band-note">
             THANK YOU · COME BACK ANYTIME
           </p>
         </div>

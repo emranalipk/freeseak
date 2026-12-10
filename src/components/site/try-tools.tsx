@@ -144,7 +144,7 @@ function FileRouter() {
             className="mx-auto mb-3 size-9 text-primary"
             aria-hidden="true"
           />
-          <span className="block text-[18px] font-bold tracking-tight text-navy dark:text-[#CFE0FB]">
+          <span className="block text-[18px] font-bold tracking-tight text-navy dark:text-secondary-foreground">
             Drop any PDF or image here
           </span>
           <span className="mt-1.5 block text-[13px] text-muted-foreground">
@@ -165,7 +165,7 @@ function FileRouter() {
           </p>
           {picks.length > 0 ? (
             <>
-              <p className="text-[19px] font-bold tracking-tight text-navy dark:text-[#CFE0FB]">
+              <p className="text-[19px] font-bold tracking-tight text-navy dark:text-secondary-foreground">
                 Here’s what you can do with this{" "}
                 {file.kind === "pdf" ? "PDF" : "image"}:
               </p>
@@ -190,7 +190,7 @@ function FileRouter() {
               </p>
             </>
           ) : (
-            <p className="text-[19px] font-bold tracking-tight text-navy dark:text-[#CFE0FB]">
+            <p className="text-[19px] font-bold tracking-tight text-navy dark:text-secondary-foreground">
               We don’t handle that file type yet — try a PDF or an image.
             </p>
           )}
@@ -238,7 +238,7 @@ function WordTile() {
           { v: sec < 60 ? `${sec}s` : `${Math.round(sec / 60)}m`, l: "to read" },
         ].map((s) => (
           <div key={s.l} className="rounded-lg bg-muted px-1.5 py-2.5 text-center">
-            <b className="block text-[18px] font-extrabold tracking-tight text-navy dark:text-[#CFE0FB]">
+            <b className="block text-[18px] font-extrabold tracking-tight text-navy dark:text-secondary-foreground">
               {s.v}
             </b>
             <small className="text-[10.5px] text-muted-foreground">{s.l}</small>
@@ -284,7 +284,7 @@ function PercentTile() {
           className={inputCls}
         />
       </div>
-      <p className="font-display text-[clamp(28px,3vw,36px)] font-extrabold leading-none tracking-[-0.03em] text-navy dark:text-[#CFE0FB]">
+      <p className="font-display text-[clamp(28px,3vw,36px)] font-extrabold leading-none tracking-[-0.03em] text-navy dark:text-secondary-foreground">
         {big}
       </p>
       <div className="flex flex-wrap items-center gap-2 text-[14px]">
@@ -346,7 +346,7 @@ function AgeTile() {
       />
       {valid ? (
         <>
-          <p className="font-display text-[clamp(28px,3vw,36px)] font-extrabold leading-none tracking-[-0.03em] text-navy dark:text-[#CFE0FB]">
+          <p className="font-display text-[clamp(28px,3vw,36px)] font-extrabold leading-none tracking-[-0.03em] text-navy dark:text-secondary-foreground">
             {y}
             <small className="ml-2 font-sans text-[13px] font-semibold tracking-normal text-muted-foreground">
               years, {m} months, {d} days
@@ -376,7 +376,7 @@ export function TryTools() {
           <span className="mr-2.5 inline-block size-[9px] rounded-[3px] bg-mint align-middle" aria-hidden="true" />
           Show, don’t tell
         </span>
-        <h2 className="mt-3.5 font-display text-[clamp(30px,4.2vw,48px)] font-extrabold tracking-[-0.035em] text-navy dark:text-[#CFE0FB]">
+        <h2 className="mt-3.5 font-display text-[clamp(30px,4.2vw,48px)] font-extrabold tracking-[-0.035em] text-navy dark:text-secondary-foreground">
           Try one right here.
         </h2>
         <p className="mt-3.5 max-w-[62ch] text-[15.5px] text-muted-foreground">

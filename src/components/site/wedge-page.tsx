@@ -7,7 +7,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { encodeDesign, type QrDesignFields } from "@/lib/qr-design-link";
+import { buildDesignHref, type QrDesignFields } from "@/lib/qr-design-link";
 import { WEDGES, type WedgeDef } from "@/lib/qr-wedges";
 import { SITE_URL } from "@/lib/site";
 
@@ -54,9 +54,10 @@ export function wedgeMetadata(wedge: WedgeDef): Metadata {
   };
 }
 
-/** encode a design record into the generator deep-link */
+/** encode a design record into the generator deep-link (v1.6.1: the design
+    travels after the # sign, so it is never sent to the server) */
 export function wedgeDesignLink(design: QrDesignFields): string {
-  return `/tools/qr-generator?d=${encodeDesign(design)}`;
+  return buildDesignHref("/tools/qr-generator", design);
 }
 
 export function WedgePage({ wedge }: { wedge: WedgeDef }) {
@@ -145,7 +146,7 @@ export function WedgePage({ wedge }: { wedge: WedgeDef }) {
             <Link
               key={cta.label}
               href={wedgeDesignLink(cta.design)}
-              className="group flex items-start gap-3.5 rounded-2xl border border-border bg-background p-4 transition hover:-translate-y-0.5 hover:border-navy hover:shadow-md dark:hover:border-[#3E5C96]"
+              className="group flex items-start gap-3.5 rounded-2xl border border-border bg-background p-4 transition hover:-translate-y-0.5 hover:border-navy hover:shadow-md dark:hover:border-navy-hover"
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
                 <QrCode className="size-5 text-primary" aria-hidden="true" />
@@ -191,7 +192,7 @@ export function WedgePage({ wedge }: { wedge: WedgeDef }) {
         <ol className="mt-3 space-y-2">
           {wedge.howTo.map((step, i) => (
             <li key={i} className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-navy text-[11px] font-bold text-white dark:bg-[#22477F]">
+              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-navy text-[11px] font-bold text-white dark:bg-navy-deep">
                 {i + 1}
               </span>
               <span className="text-[13.5px] leading-relaxed text-muted-foreground">

@@ -29,7 +29,7 @@ export function Faq() {
   return (
     <section id="faq" className="scroll-mt-20 px-4 py-8 sm:px-6">
       <div className="mx-auto w-full max-w-[760px]">
-        <h2 className="mb-4 font-display text-[21px] font-extrabold tracking-tight text-navy dark:text-[#CFE0FB]">
+        <h2 className="mb-4 font-display text-[21px] font-extrabold tracking-tight text-navy dark:text-secondary-foreground">
           Frequently asked questions
         </h2>
         <Accordion type="single" collapsible className="gap-2.5">

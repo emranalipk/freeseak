@@ -64,7 +64,7 @@ function StatsStrip() {
               className={`font-display text-[clamp(34px,4.5vw,58px)] font-extrabold leading-none tracking-[-0.04em] ${
                 s.zero
                   ? "text-mint-deep dark:text-mint"
-                  : "text-navy dark:text-[#CFE0FB]"
+                  : "text-navy dark:text-secondary-foreground"
               }`}
             >
               {s.v}
@@ -84,7 +84,7 @@ function HomeWordmark() {
   return (
     <section aria-hidden="true" className="overflow-hidden px-4 sm:px-6">
       <div className="mx-auto w-full max-w-[1120px]">
-        <p className="translate-y-[22%] select-none whitespace-nowrap text-center font-display text-[clamp(64px,14vw,210px)] font-extrabold leading-[0.8] tracking-[-0.05em] text-navy opacity-90 dark:text-[#2A3B5C]">
+        <p className="translate-y-[22%] select-none whitespace-nowrap text-center font-display text-[clamp(64px,14vw,210px)] font-extrabold leading-[0.8] tracking-[-0.05em] text-navy opacity-90 dark:text-navy-ghost">
           FreeSeak<span className="text-mint">.</span>
         </p>
       </div>

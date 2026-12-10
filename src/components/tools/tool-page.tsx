@@ -289,8 +289,10 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
           <ArrowLeft className="size-4" aria-hidden="true" />
           Back to all tools
         </Link>
-        {/* v0.4: operator credit near the tool area */}
-        <p className="mt-2.5 text-[11.5px] font-semibold text-muted-foreground/70">
+        {/* v0.4: operator credit near the tool area. v1.7.0: full
+            muted-foreground — the 70% tint measured 2.72–4.09 against the
+            backgrounds across themes (M1 accessibility pass). */}
+        <p className="mt-2.5 text-[11.5px] font-semibold text-muted-foreground">
           Built by {OPERATOR_NAME} — {OPERATOR_EXPERIENCE}
         </p>
       </div>

@@ -757,7 +757,9 @@ export function EnhanceTool() {
       )}
 
       {!loaded ? (
-        <p className="mt-3 text-center text-[11.5px] font-semibold text-muted-foreground/70">
+        /* v1.7.0: the 70% tint of muted text measured 3.84 in dark mode —
+           full muted-foreground passes (M1 accessibility pass) */
+        <p className="mt-3 text-center text-[11.5px] font-semibold text-muted-foreground">
           Everything runs on your device — your image never leaves the browser.
         </p>
       ) : null}

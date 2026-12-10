@@ -12,9 +12,41 @@
   --color-navy: #173B70;
   --color-blue: #3979E8;
   --color-mint: #20B99A;
-  --color-mint-deep: #0E8A73;
+  /* v1.7.0: mint one step lighter for text sitting directly on the navy
+     band — plain mint measured 4.46 there, this passes (4.66); same hue */
+  --color-mint-bright: #21BD9E;
+  /* v1.7.0 (M0 decision 8-A): darkened just past WCAG AA (4.73 on the light
+     background, 5.13 under white text) — same hue, receipt badge included */
+  --color-mint-deep: #0D7C67;
   --color-mist: #F3F6FA;
   --color-ink: #202938;
+  /* v1.7.0 — named tokens for the recurring shades that previously existed
+     only as hex literals in site components. Values are unchanged except
+     where M0 decision 8-A darkened them; see the :root/.dark blocks. */
+  --color-band: var(--band);
+  --color-band-soft: #9DBCF5;
+  --color-band-bright: #DCE7FA;
+  --color-band-muted: #B9CBE8;
+  --color-band-line: #C9D6EA;
+  --color-band-note: #5B7396;
+  --color-band-ink: #0B2B23;
+  --color-navy-deep: var(--navy-deep);
+  --color-navy-ghost: var(--navy-ghost);
+  --color-navy-hover: var(--navy-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-slot-line: var(--slot-line);
+  --color-slot-bg: var(--slot-bg);
+  --color-slot-bg-alt: var(--slot-bg-alt);
+  /* v1.7.0 — semantic status colours (M0 finding: tools used the default
+     amber shade as an informal warning). Built from the existing palette;
+     each pair passes AA as a badge (colour + its foreground) and as text
+     on the card/background of its theme. */
+  --color-status-success: var(--status-success);
+  --color-status-success-foreground: var(--status-success-foreground);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-foreground: var(--status-warning-foreground);
+  --color-status-info: var(--status-info);
+  --color-status-info-foreground: var(--status-info-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -103,7 +135,13 @@
   line-height: 2;
 }
 
-/* FreeSeak — Discovery Blue (light) */
+/* FreeSeak — Discovery Blue (light).
+   v1.7.0 (M0 decision 8-A, approved with the implementation plan): three
+   values darkened just past WCAG AA, same hues — muted text #64748B →
+   #606F85 (4.39 → 4.71 on the background), action blue #3979E8 → #226AE5
+   (3.82 → 4.55 as text, 4.14 → 4.93 under white), deep mint #0E8A73 →
+   #0D7C67 via --color-mint-deep above. The palette, its names and every
+   other value are unchanged. */
 :root {
   --radius: 0.75rem;
   --background: #F3F6FA;
@@ -112,34 +150,51 @@
   --card-foreground: #202938;
   --popover: #FFFFFF;
   --popover-foreground: #202938;
-  --primary: #3979E8;
+  --primary: #226AE5;
   --primary-foreground: #FFFFFF;
   --secondary: #EEF4FE;
   --secondary-foreground: #173B70;
   --muted: #EEF2F8;
-  --muted-foreground: #64748B;
+  --muted-foreground: #606F85;
   --accent: #EEF4FE;
   --accent-foreground: #173B70;
   --destructive: oklch(0.577 0.245 27.325);
   --border: #E3E9F1;
   --input: #E3E9F1;
-  --ring: #3979E8;
+  --ring: #226AE5;
   --chart-1: #173B70;
-  --chart-2: #3979E8;
+  --chart-2: #226AE5;
   --chart-3: #20B99A;
-  --chart-4: #0E8A73;
+  --chart-4: #0D7C67;
   --chart-5: #64748B;
   --sidebar: #FFFFFF;
   --sidebar-foreground: #202938;
-  --sidebar-primary: #3979E8;
+  --sidebar-primary: #226AE5;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #EEF4FE;
   --sidebar-accent-foreground: #173B70;
   --sidebar-border: #E3E9F1;
-  --sidebar-ring: #3979E8;
+  --sidebar-ring: #226AE5;
+  /* v1.7.0 named surfaces (see @theme inline) */
+  --band: #173B70;
+  --navy-deep: #173B70;
+  --navy-ghost: #173B70;
+  --navy-hover: #173B70;
+  --primary-soft: #226AE5;
+  --slot-line: #C6D0DE;
+  --slot-bg: #FAFBFE;
+  --slot-bg-alt: #F5F8FC;
+  /* v1.7.0 semantic status colours */
+  --status-success: #0D7C67;
+  --status-success-foreground: #FFFFFF;
+  --status-warning: #97650C;
+  --status-warning-foreground: #FFFFFF;
+  --status-info: #226AE5;
+  --status-info-foreground: #FFFFFF;
 }
 
-/* FreeSeak — calm navy dark (mint stays the same) */
+/* FreeSeak — calm navy dark (mint stays the same). v1.7.0: chart-4 follows
+   the deepened mint so charts match the token. */
 .dark {
   --background: #0E1626;
   --foreground: #E7EDF7;
@@ -162,7 +217,7 @@
   --chart-1: #5B9AF5;
   --chart-2: #20B99A;
   --chart-3: #8FB5F5;
-  --chart-4: #0E8A73;
+  --chart-4: #0D7C67;
   --chart-5: #93A3BC;
   --sidebar: #142036;
   --sidebar-foreground: #E7EDF7;
@@ -172,6 +227,25 @@
   --sidebar-accent-foreground: #CFE0FB;
   --sidebar-border: #24344F;
   --sidebar-ring: #5B9AF5;
+  /* v1.7.0 named surfaces — dark values (navy-family surfaces lighten to
+     stay readable on the calm-navy background) */
+  --band: #0A1220;
+  --navy-deep: #22477F;
+  --navy-ghost: #2A3B5C;
+  --navy-hover: #3E5C96;
+  --primary-soft: #8FB5F5;
+  /* the ad placeholder's dashed surface, dark values */
+  --slot-line: #2A3B5C;
+  --slot-bg: #131E33;
+  --slot-bg-alt: #16223A;
+  /* v1.7.0 semantic status colours — bright tints of the same hues; each
+     passes AA as text on the dark card and as a badge with its foreground */
+  --status-success: #5CEED3;
+  --status-success-foreground: #0E1626;
+  --status-warning: #FAE4BD;
+  --status-warning-foreground: #0E1626;
+  --status-info: #BFD4F8;
+  --status-info-foreground: #0E1626;
 }
 
 @layer base {
@@ -215,4 +289,35 @@
     linear-gradient(135deg, #ffffff 55%, transparent 55%) 0 0 / 14px 10px,
     linear-gradient(45deg, transparent 45%, #ffffff 45%) 0 0 / 14px 10px;
   background-repeat: repeat-x;
+}
+
+/* v1.7.0: the ad placeholder's dashed surface, colours from tokens. */
+.ad-slot-stripes {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--slot-bg),
+    var(--slot-bg) 12px,
+    var(--slot-bg-alt) 12px,
+    var(--slot-bg-alt) 24px
+  );
+}
+
+/* v1.7.0 (moved up from the hardening milestone — M0 finding: the site had
+   one reduced-motion rule against 36 transition rules, and all five
+   infinite animations kept running when the visitor asks for less motion):
+   under prefers-reduced-motion, transitions stop and animations run once
+   at effectively zero duration, so pulse/spin indicators end in their
+   steady state. Smooth scrolling is also switched off (it can be a
+   trigger). All theme colours and visible states are unchanged. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

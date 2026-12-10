@@ -69,7 +69,7 @@ import {
   type AnimFrame,
 } from "@/lib/qr-animation";
 import { buildSheetPdf, SHEET_LAYOUTS, type SheetLayout } from "@/lib/qr-sheets";
-import { decodeDesign, encodeDesign, type QrDesignFields } from "@/lib/qr-design-link";
+import { buildDesignHref, readDesignFromAddress, stripDesignQuery, type QrDesignFields } from "@/lib/qr-design-link";
 import {
   ART_MODES,
   asciiQr,
@@ -555,12 +555,17 @@ export function QrGenerator() {
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const raw = new URLSearchParams(window.location.search).get("d");
-        const design = raw ? decodeDesign(raw) : null;
+        /* v1.6.1: the design rides after the # sign, which the browser never
+           sends to any server (RFC 3986 §3.5). An old-style `?d=` link is
+           moved into the fragment before anything runs (layout snippet) and
+           is still read from the query as a fallback; then the query form is
+           cleaned out of the address so no later beacon can see it. */
+        const { design, legacy } = readDesignFromAddress();
         if (design) {
           applyDesign(design);
           toast.success("Design restored from the shared link");
         }
+        if (legacy) stripDesignQuery();
       } catch {
         /* a broken or foreign parameter is ignored — the page just opens empty */
       }
@@ -772,7 +777,9 @@ export function QrGenerator() {
 
   const copyDesignLink = async () => {
     try {
-      const url = `${window.location.origin}/tools/qr-generator?d=${encodeDesign(designFromState())}`;
+      /* v1.6.1: the design travels after the # sign — the fragment is never
+         sent to any server or analytics service, unlike a query value */
+      const url = buildDesignHref(`${window.location.origin}/tools/qr-generator`, designFromState());
       if (url.length > 1900) throw new Error("too-long");
       await navigator.clipboard.writeText(url);
       toast.success("Design link copied", {

@@ -119,11 +119,11 @@ export function WorkbenchHero({
           Free tools · runs on your device · nothing uploaded
         </span>
 
-        <h1 className="mt-6 max-w-[24ch] font-display text-[clamp(36px,6.2vw,72px)] font-extrabold leading-[1.06] tracking-[-0.04em] text-navy dark:text-[#CFE0FB]">
+        <h1 className="mt-6 max-w-[24ch] font-display text-[clamp(36px,6.2vw,72px)] font-extrabold leading-[1.06] tracking-[-0.04em] text-navy dark:text-secondary-foreground">
           Free online tools for PDF, images &amp; everyday tasks.
           <br />
           Your file{" "}
-          <span className="border-b-[5px] border-mint pb-1 text-primary dark:text-[#8FB5F5]">
+          <span className="border-b-[5px] border-mint pb-1 text-primary dark:text-primary-soft">
             never leaves this tab.
           </span>
         </h1>

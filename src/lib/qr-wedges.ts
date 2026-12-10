@@ -10,11 +10,13 @@
  *   /vcard-qr-code-generator/  "vcard qr code generator" / "qr code business card"
  *   /event-qr-code-generator/  "event qr code" / "qr code for posters"
  *
- * Every page links into the generator with pre-built `?d=` design links
- * (see lib/qr-design-link.ts) — the wedge funnel: land on the use case,
- * click, and the generator opens already in the right mode and already
- * styled for that scenario. Designs use only serialisable fields; logos
- * and photos are re-picked by the visitor, exactly like saved presets.
+ * Every page links into the generator with pre-built `#d=` design links
+ * (see lib/qr-design-link.ts; since v1.6.1 the design travels after the
+ * # sign, so it is never sent to the server) — the wedge funnel: land on
+ * the use case, click, and the generator opens already in the right mode
+ * and already styled for that scenario. Designs use only serialisable
+ * fields; logos and photos are re-picked by the visitor, exactly like
+ * saved presets.
  *
  * This file is the single source of truth for the wedge pages, the same
  * way lib/tools.ts is the source for the tool pages: the sitemap derives
