@@ -1,39 +1,23 @@
 import type { Metadata } from "next";
-import { CategoryPage, type CategoryCopy } from "@/components/site/category-page";
+import { CategoryPage } from "@/components/site/category-page";
 
 /**
- * v1.1.0 — category landing page for the 3 productivity tools (QR,
- * favicon pack, word counter). Same pattern as the other three.
+ * v1.1.0 — category landing page for the productivity tools. The listing
+ * is generated from lib/tools, BreadcrumbList schema included, FAQPage
+ * JSON-LD absent (deprecated rich result — visible FAQs only).
+ *
+ * v1.8.0 (M3): the page copy moved verbatim into the catalogue group
+ * record (CATEGORY_COPY in lib/tools) — this route now only carries its
+ * metadata and renders the shared CategoryPage, which a future Studio
+ * landing page will extend at this same address. This page also carried
+ * the accessibility engine's link-in-text-block finding (five links in
+ * running text) — the prose-links rule fixes it.
  */
 
-const copy: CategoryCopy = {
-  heading: "Free Productivity Tools",
-  intro:
-    "The everyday workshop: a QR Code Generator that encodes links, Wi-Fi networks, contact cards and e-mail — with your logo in the middle and print-quality PNG or SVG output; a Favicon Generator that turns one logo into the complete modern icon pack — favicon.ico, SVG, maskable Android icons, Windows tiles, manifest and the HTML snippet; and a Word Counter that tracks words, characters, sentences and reading time live as you type.",
-  detail:
-    "These are the small jobs that always seem to need a dedicated website — and each of these tools replaces one. The QR codes are static, so they never expire and never depend on a tracking service that could shut down. The favicon pack is generated to current web standards and arrives as one zip, ready to drop into your site's root folder. The word counter is instant, and nothing you paste is ever saved anywhere.",
-  whyPrivate:
-    "A Wi-Fi password, a business contact, the draft you are counting — small things, but yours. Every tool in this category runs on your device: the QR code is drawn in your browser, the icons are rendered locally, the text is counted without ever leaving the page. No account, no cloud, no trace.",
-  faqs: [
-    {
-      q: "Do the QR codes ever expire?",
-      a: "Never. They are static codes — the content is encoded directly into the image, so a code you print today still works in ten years, with no redirect service that could disappear in between.",
-    },
-    {
-      q: "What exactly is in the favicon pack?",
-      a: "A real multi-size favicon.ico, ten PNGs including maskable Android icons, favicon.svg, browserconfig.xml with a Windows tile, a site.webmanifest with your brand colours, and a README with the exact HTML to paste into your page head.",
-    },
-    {
-      q: "Can I use the QR codes commercially?",
-      a: "Yes — they are yours. Menus, business cards, packaging, posters: no restrictions, no watermark and no expiry, because the code itself carries the data.",
-    },
-  ],
-};
-
 export const metadata: Metadata = {
-  title: "Free Productivity Tools — QR, Favicons, Word Count",
+  title: "Free Productivity Tools — QR Codes & More",
   description:
-    "3 free productivity tools: QR codes for links, Wi-Fi & contacts with logo support; a complete favicon pack from one image; a live word counter — nothing uploaded.",
+    "3 free productivity tools: QR codes with logo support, a complete favicon pack from one image, and a live word counter — nothing uploaded.",
   alternates: { canonical: "/productivity-tools" },
   openGraph: {
     title: "Free Productivity Tools — QR, Favicons & More | FreeSeak",
@@ -59,5 +43,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <CategoryPage category="prod" copy={copy} />;
+  return <CategoryPage category="prod" />;
 }

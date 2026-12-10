@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   /* absolute: the title already carries the site name */
   title: { absolute: "Contact FreeSeak — We Read Every Message" },
   description:
-    "Reach the FreeSeak team: bug reports, tool suggestions, privacy questions and content corrections. We read every message and usually reply within a few business days.",
+    "Reach the FreeSeak team: bug reports, tool suggestions, privacy questions and content corrections. We read every message and reply within days.",
   alternates: { canonical: "/contact" },
 };
 

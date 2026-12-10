@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { HomePage } from "@/components/site/home-page";
+import { TOOLS } from "@/lib/tools";
 import { OPERATOR_NAME, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /* v0.4: the homepage targets the head keyword directly. No SearchAction
@@ -9,15 +10,19 @@ import { OPERATOR_NAME, SITE_NAME, SITE_URL } from "@/lib/site";
    v1.1.0: title and description rewritten around the search categories
    (PDF / image / calculators) after an external SEO review — the old
    "Free Private Online Tools" title named the brand promise but none of
-   the things people actually type. */
+   the things people actually type.
+
+   v1.8.0 (M2): the tool count in the description is computed from the
+   catalogue instead of written by hand — the M0 audit caught the page
+   claiming "22 tools" when the catalogue had grown to 23, and a hand-written
+   count can only go stale again. The SEO preflight now guards this. */
 export const metadata: Metadata = {
   /* absolute: the root page shares its segment with the layout, so the
      "%s | FreeSeak" template does not apply here — carry the suffix */
   title: {
     absolute: "Free Online PDF & Image Tools, Calculators | FreeSeak",
   },
-  description:
-    "Use 22 free online tools to edit PDFs, compress images, create QR codes and calculate everyday tasks. No sign-up — files processed privately in your browser.",
+  description: `Use ${TOOLS.length} free online tools to edit PDFs, compress images, create QR codes and calculate everyday tasks. No sign-up — files processed privately in your browser.`,
   alternates: { canonical: "/" },
 };
 

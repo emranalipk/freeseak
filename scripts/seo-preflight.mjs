@@ -15,6 +15,11 @@
  *   3. _headers carries no noindex
  *   4. sitemap.xml exists, every URL starts with SITE_URL, and the workers.dev
  *      host string appears nowhere in the output
+ *   5. every sitemap URL has an explicit ROUTE_DATES entry (v1.8.0, M5 —
+ *      no silent fallback to the homepage date)
+ *   6. the tool count agrees between catalogue, sitemap and every
+ *      hand-written count in the output (v1.8.0, M5)
+ *   7. every emitted JSON-LD block parses as JSON (v1.8.0, M5)
  *
  * Rule 3: SITE_URL is parsed from src/lib/site.ts, never hardcoded here.
  */
@@ -151,6 +156,58 @@ if (mode === "preview") {
     const stray = walk(out).filter((p) => /\.(html|txt|xml|js|json|mjs|css)$/.test(p) && read(p).includes("workers.dev"));
     if (stray.length === 0) ok("production: no workers.dev references in the output");
     else bad(`production: workers.dev referenced in ${stray.length} files — first: ${stray.slice(0, 5).map((p) => relative(out, p)).join(", ")}`);
+
+    /* 5 — v1.8.0 (M5): every sitemap URL has an explicit route date.
+       The M0 audit found 22 of 43 URLs silently inheriting the homepage's
+       date through the ROUTE_DATES fallback — a stale count waiting to
+       happen. A missing entry now blocks the production build. */
+    const datesTs = read(join(root, "src/lib/route-dates.ts"));
+    const dated = new Set(
+      [...datesTs.matchAll(/(?:"([^"]*)"|([A-Za-z][A-Za-z0-9]*)):\s*"(\d{4}-\d{2}-\d{2})"/g)].map(
+        (m) => m[1] ?? m[2],
+      ),
+    );
+    const undated = locs
+      .map((u) => (u === SITE_URL ? "" : u.slice(SITE_URL.length + 1)))
+      .filter((path) => !dated.has(path));
+    if (undated.length === 0) ok(`route-dates: all ${locs.length} sitemap URLs carry an explicit date`);
+    else bad(`route-dates: ${undated.length} sitemap URL(s) fall back to the homepage date — add entries to src/lib/route-dates.ts: ${undated.slice(0, 6).join(", ")}`);
+
+    /* 6 — v1.8.0 (M5): the tool count agrees everywhere.
+       The catalogue is the only source; a hand-written count ("Use 22 free
+       online tools") that drifted from the catalogue is exactly what the
+       M0 audit caught on the live site. The pattern only matches bare
+       counts — qualified phrases like "All 11 FreeSeak PDF tools" don't. */
+    const catalogue = read(join(root, "src/lib/tools.ts"));
+    const nTools = (catalogue.match(/^\s{4}id: "/gm) || []).length;
+    const toolUrls = locs.filter((u) => u.startsWith(`${SITE_URL}/tools/`)).length;
+    if (toolUrls === nTools) ok(`tool count: sitemap lists ${toolUrls} tool pages = catalogue`);
+    else bad(`tool count: sitemap has ${toolUrls} tool URLs but the catalogue defines ${nTools}`);
+    const countBad = [];
+    for (const p of walk(out).filter((p) => p.endsWith(".html") && !isNotFoundArtifact(p))) {
+      for (const m of read(p).matchAll(/\b(?:Use|browse all|Browse all|All|all)\s+(\d+)\s+(?:(?:free|online)\s+)*(?:(?:FreeSeak|free|online)\s+)*tools\b/g)) {
+        if (Number(m[1]) !== nTools) countBad.push(`${relative(out, p)}: "${m[0]}"`);
+      }
+    }
+    if (countBad.length === 0) ok(`tool count: no stale hand-written count in the output (${nTools} everywhere it is stated)`);
+    else bad(`tool count: stale hand-written count found — update it or compute from TOOLS: ${countBad.slice(0, 4).join("; ")}`);
+
+    /* 7 — v1.8.0 (M5): every JSON-LD block must parse.
+       Structured data that fails to parse is worse than none — Google
+       drops the whole block. Validate what we emit. */
+    const jsonLdBad = [];
+    for (const p of walk(out).filter((p) => p.endsWith(".html") && !isNotFoundArtifact(p))) {
+      const src = read(p);
+      for (const m of src.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) {
+        try {
+          JSON.parse(m[1]);
+        } catch (e) {
+          jsonLdBad.push(`${relative(out, p)}: ${String(e).slice(0, 60)}`);
+        }
+      }
+    }
+    if (jsonLdBad.length === 0) ok("structured data: every JSON-LD block parses");
+    else bad(`structured data: unparseable JSON-LD — ${jsonLdBad.slice(0, 4).join("; ")}`);
   } catch {
     bad("sitemap.xml: missing from ./out");
   }

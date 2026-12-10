@@ -142,6 +142,16 @@
    (3.82 → 4.55 as text, 4.14 → 4.93 under white), deep mint #0E8A73 →
    #0D7C67 via --color-mint-deep above. The palette, its names and every
    other value are unchanged. */
+
+/* v1.8.0 (M3) — links inside running text are distinguished by more than
+   colour (the accessibility engine's link-in-text-block rule): every
+   anchor inside a paragraph of a prose section carries a persistent
+   underline. Scoped to paragraphs so link lists and cards stay clean. */
+.prose-links p a {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}
+
 :root {
   --radius: 0.75rem;
   --background: #F3F6FA;

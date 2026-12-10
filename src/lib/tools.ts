@@ -99,13 +99,177 @@ export const CATEGORY_SLUG: Record<CategoryId, string> = {
   prod: "productivity-tools",
 };
 
+/**
+ * v1.8.0 (M2) — the one-line summary on the homepage category cards.
+ * Kept in the catalogue like every other word the homepage shows, so the
+ * cards stay generated data (the category PAGE copy moves into the
+ * catalogue in M3 as the group record the Studio landing pages will grow
+ * from).
+ */
+export const CATEGORY_BLURB: Record<CategoryId, string> = {
+  pdf: "Edit text, merge, split, organise, watermark, compress and sign PDFs — the complete suite, all in your browser.",
+  image: "Compress to an exact size, resize, sharpen, convert, crop and rotate — your photos never leave this tab.",
+  calc: "Percentages, exact ages, and the bilingual Punjab Registry cost estimator — English & اردو.",
+  prod: "Word counting, branded QR codes and the everyday utilities that save real time.",
+};
+
+/* ------------------------------------------------------------------ */
+/* v1.8.0 (M3) — the category pages as catalogue group records.        */
+/*                                                                     */
+/* The four category landing pages used to keep their copy in their    */
+/* route files; it now lives HERE, one record per group, because the   */
+/* category page is the template a Studio landing page grows from      */
+/* (docs/architecture/tool-registration-and-routes.md): a future PDF   */
+/* Studio keeps the /pdf-tools address and canonical and adds its      */
+/* workspace content on top of this record. The copy was moved         */
+/* verbatim from the route files — nothing was rewritten.              */
+/* ------------------------------------------------------------------ */
+
+export interface CategoryFaq {
+  q: string;
+  a: string;
+}
+
+export interface CategoryCopy {
+  /** the page's H1 */
+  heading: string;
+  /** paragraph under the H1 */
+  intro: string;
+  /** second content paragraph, above the tool list */
+  detail: string;
+  /** the privacy-section body */
+  whyPrivate: string;
+  faqs: CategoryFaq[];
+  /**
+   * v1.8.0 (M5) — an optional guide card on the category page: an
+   * internal link to one of the guides from the category that matches
+   * it (the M0 audit named the guides as the site's thinnest routes).
+   */
+  guide?: { href: string; label: string; blurb: string };
+}
+
+export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
+  pdf: {
+    heading: "Free PDF Tools",
+    intro:
+      "Everything on this page runs on your own device: eleven PDF tools that edit, combine, take apart, shrink and clean up documents — with the file never leaving your browser. That matters more for PDFs than for any other format, because a PDF is rarely just a document: it is the contract, the bank statement, the medical report, the CV. FreeSeak processes all of it locally, so the most private place to work on a PDF turns out to be your browser tab.",
+    detail:
+      "Start with the flagship Edit PDF — real selectable text (Urdu in Nastaliq included), signatures, white-out, highlights, form filling and built-in OCR for scans — or jump to the classic single-job tools: Merge for combining files in order, Split for pulling pages out, Compress for email-friendly sizes with an exact target mode, and Organize for dragging pages into place visually. Every tool below is free, needs no account, and hands you the finished file directly.",
+    whyPrivate:
+      "Most online PDF tools upload your file to their server before a single feature runs — the merge, the compression, everything happens on somebody else's computer. FreeSeak ships the engine to you instead: the PDF work happens inside your browser's memory, the download is built locally, and once the page has loaded you can disconnect from the internet and keep working. Nothing is stored, nothing is queued, and no account ever exists.",
+    faqs: [
+      {
+        q: "Are these PDF tools really free?",
+        a: "Yes — all eleven, with no daily quota and no watermark on the results. They run on your device rather than a paid server, so there is no usage cost to pass on to you.",
+      },
+      {
+        q: "Is it safe to open a confidential PDF here?",
+        a: "That is the design goal: the file is read and processed inside your browser tab and is never uploaded to any server. For highly sensitive documents, load the page, switch off your Wi-Fi, and the tools keep working — you can watch the network tab and see nothing leave.",
+      },
+      {
+        q: "Which tool should I use to fix a typo in a PDF?",
+        a: "Edit PDF. It covers the wrong text with white-out and you type the replacement on top — the honest way to edit a format that has no word processor inside it.",
+      },
+      {
+        q: "Do the tools work on a phone?",
+        a: "Yes — the whole suite is built mobile-first. Bigger jobs simply take longer, because your phone's processor is doing the work a server would normally do.",
+      },
+    ],
+  },
+  image: {
+    heading: "Free Image Tools",
+    intro:
+      "Five image tools that compress, resize, enhance, convert and crop — all in your browser, with your photos never leaving your device. Compress Image can hit an exact target like 100 KB for upload portals; Resize Image nails pixel-perfect dimensions for social platforms; Enhance Image rescues dull or blurry photos with a one-click Auto-tune; Image Converter switches between JPG, PNG, WebP and AVIF; and Crop & Rotate handles ratios, straightening and flips.",
+    detail:
+      "Phone photos are first-class citizens here: HEIC — the iPhone format — is welcome in every tool, EXIF rotation is applied so pictures import upright, and every download is produced at full resolution on your device, with batch jobs arriving as a single zip. There are no file-size quotas, no sign-up walls and no watermarks on the results.",
+    whyPrivate:
+      "Photo libraries are the most personal files most people own, which is exactly why none of these tools ever uploads one. The decoding, resizing, enhancement and re-encoding all happen in your browser's own memory; close the tab and every trace is gone, because nothing was ever anywhere else.",
+    faqs: [
+      {
+        q: "How do I compress a photo to exactly 100 KB?",
+        a: "Open Compress Image, switch to Target size, type 100, and press Compress. The tool searches quality levels automatically and returns the highest quality that fits — or the closest possible size, with an honest note instead of an error.",
+      },
+      {
+        q: "Which image format should I choose for the web?",
+        a: "WebP or AVIF for the smallest files at high quality, PNG when you need transparency or lossless text and logos, and JPG as the universal fallback every browser and app opens.",
+      },
+      {
+        q: "Can I fix an old blurry photo?",
+        a: "Try Enhance Image: Auto-tune scans the photo for noise, blur and exposure problems and sets every slider for you, and the 2× / 4× upscale makes small pictures big enough to print.",
+      },
+      {
+        q: "Are iPhone HEIC photos supported?",
+        a: "Yes — every image tool on this page accepts HEIC, decodes it on your device, applies the orientation from the photo's metadata, and exports in whichever format you choose.",
+      },
+    ],
+    guide: {
+      href: "/guides/compress-images-without-uploading",
+      label: "How to Compress Images Without Uploading Them",
+      blurb:
+        "Why upload-based compressors are a privacy risk, how in-browser compression works, and how to hit an exact size like 100 KB.",
+    },
+  },
+  calc: {
+    heading: "Free Calculators",
+    intro:
+      "Three calculators that answer the questions forms and paperwork actually ask. Percentage Calculator handles the three percent questions everyone meets — what is X% of Y, what percent is X of Y, and the change between two numbers. Age Calculator gives exact age in years, months and days, the format school admissions, visas and official forms demand. And the Punjab Registry Estimator, the site's specialist tool, estimates the full cost of registering a property transfer in Pakistan before you ever reach the sub-registrar.",
+    detail:
+      "The calculators are instant by design — no calculate button to hunt for, results update as you type — and every one of them runs entirely in your browser. The Registry Estimator goes furthest: it works bilingually in English and اردو, applies the legal special cases (gifts to legal heirs, filer vs non-filer FBR rates), and exports a branded estimate as PDF, image or print sheet. Rates always carry their effective date, and the fee-by-fee breakdown is explained on the Punjab Registry Costs guide.",
+    whyPrivate:
+      "A calculation says a lot about you: a property value, a date of birth, a salary change. These calculators never send a single digit anywhere — the numbers you type are processed in your browser and forgotten the moment you close the tab. There is no history sitting on a server, because there is no server in the maths.",
+    faqs: [
+      {
+        q: "How exact is the Age Calculator?",
+        a: "It computes age in years, months and days using real calendar month lengths, and handles leap-year birthdays the way official forms expect — February 29 falls back to February 28 in non-leap years.",
+      },
+      {
+        q: "How accurate is the Punjab Registry Estimator?",
+        a: "It applies the published 32-A challan rates and the FBR 236K/236C withholding exactly, with the effective date printed next to every result. It remains an estimate — the sub-registrar's counter is final — and every fee is explained on the Punjab Registry Costs page.",
+      },
+      {
+        q: "Do I need an account to use the calculators?",
+        a: "No — nothing to sign up for and nothing to log into. Your figures are processed locally on your device and nothing is stored anywhere.",
+      },
+    ],
+  },
+  prod: {
+    heading: "Free Productivity Tools",
+    intro:
+      "The everyday workshop: a QR Code Generator that encodes links, Wi-Fi networks, contact cards and e-mail — with your logo in the middle and print-quality PNG or SVG output; a Favicon Generator that turns one logo into the complete modern icon pack — favicon.ico, SVG, maskable Android icons, Windows tiles, manifest and the HTML snippet; and a Word Counter that tracks words, characters, sentences and reading time live as you type.",
+    detail:
+      "These are the small jobs that always seem to need a dedicated website — and each of these tools replaces one. The QR codes are static, so they never expire and never depend on a tracking service that could shut down. The favicon pack is generated to current web standards and arrives as one zip, ready to drop into your site's root folder. The word counter is instant, and nothing you paste is ever saved anywhere.",
+    whyPrivate:
+      "A Wi-Fi password, a business contact, the draft you are counting — small things, but yours. Every tool in this category runs on your device: the QR code is drawn in your browser, the icons are rendered locally, the text is counted without ever leaving the page. No account, no cloud, no trace.",
+    faqs: [
+      {
+        q: "Do the QR codes ever expire?",
+        a: "Never. They are static codes — the content is encoded directly into the image, so a code you print today still works in ten years, with no redirect service that could disappear in between.",
+      },
+      {
+        q: "What exactly is in the favicon pack?",
+        a: "A real multi-size favicon.ico, ten PNGs including maskable Android icons, favicon.svg, browserconfig.xml with a Windows tile, a site.webmanifest with your brand colours, and a README with the exact HTML to paste into your page head.",
+      },
+      {
+        q: "Can I use the QR codes commercially?",
+        a: "Yes — they are yours. Menus, business cards, packaging, posters: no restrictions, no watermark and no expiry, because the code itself carries the data.",
+      },
+    ],
+    guide: {
+      href: "/guides/how-animated-qr-codes-work",
+      label: "How Animated QR Codes Work",
+      blurb:
+        "Why a colour-cycling QR code stays scannable, and how the GIF and APNG encoders behind it were built from scratch — with the tests that keep them honest.",
+    },
+  },
+};
+
 export const TOOLS: ToolDef[] = [
   {
     id: "edit-pdf",
     name: "Edit PDF",
     seoTitle: "Edit PDF Online Free — Add Text, Sign, OCR",
     short:
-      "Edit PDF files free online — add real text (Urdu in Jameel Noori Nastaleeq too), sign, white-out, highlight, draw, stamp images, fill forms, OCR scans. No sign-up, nothing uploaded.",
+      "Edit PDF files free online — real text (Urdu in Nastaleeq too), sign, white-out, highlight, draw, fill forms, OCR scans. No sign-up, nothing uploaded.",
     tagline: "Rewrite text, sign, redact — even OCR a scanned page.",
     category: "pdf",
     icon: "pen",
@@ -557,6 +721,15 @@ export const TOOLS: ToolDef[] = [
         a: "PNG is a lossless format: re-encoding it alone barely changes the size. Set “Resize large images” to cap the longest edge (1920 px, for example), or save as JPG / WebP — those formats compress photos much more effectively.",
       },
     ],
+    /* v1.8.0 (M5): the compress guide was the site's thinnest route
+       (1 internal link in the M0 audit) — it belongs next to the tool
+       that does the job. */
+    links: [
+      {
+        href: "/guides/compress-images-without-uploading",
+        label: "Guide: how to compress images without uploading them",
+      },
+    ],
   },
   {
     id: "resize-image",
@@ -686,7 +859,7 @@ export const TOOLS: ToolDef[] = [
     name: "Crop & Rotate Image",
     seoTitle: "Crop & Rotate Images Online — Straighten Too",
     short:
-      "Crop images free online — drag a box, lock an aspect ratio like 1:1 or 16:9, rotate, flip, or straighten crooked scans, download at full resolution. Nothing uploaded.",
+      "Crop images free online — drag a box, lock ratios like 1:1 or 16:9, rotate, flip, straighten crooked scans. Full-resolution download, nothing uploaded.",
     tagline: "Drag a box, lock a ratio, straighten, rotate and flip.",
     category: "image",
     icon: "crop",
@@ -880,7 +1053,7 @@ export const TOOLS: ToolDef[] = [
     name: "QR Code Generator",
     seoTitle: "QR Code Generator — Photo Art, Animated, Verified",
     short:
-      "Free online QR code generator for links, Wi-Fi, contacts, e-mail, SMS, WhatsApp, Telegram, Zoom, maps, calendar, crypto and UPI. Photo-halftone art, animated GIF codes, custom shapes and eye colours, print-ready label sheets — every code test-scanned on your device. No sign-up, no watermark, no expiry.",
+      "Free QR code generator for links, Wi-Fi, contacts, e-mail, SMS and more — photo-halftone art, animated codes, print sheets, test-scanned on your device.",
     tagline: "Design a QR code that matches your brand — and actually scans.",
     category: "prod",
     icon: "qr",

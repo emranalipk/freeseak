@@ -1,17 +1,22 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { searchAllTools } from "@/lib/search";
 import { CATEGORY_LABEL, TOOLS, type CategoryId } from "@/lib/tools";
 
 /**
  * v0.9.1 — the numbered index: every tool in the catalogue, grouped by
- * category, numbered 01–N in registry order. The command bar in the
- * hero filters it live (the query is shared through home-page). Rows
- * link to the real /tools/<id> pages — the registry is the only source,
- * so the count and the links can never drift apart.
+ * category, numbered 01–N in registry order. Rows link to the real
+ * /tools/<id> pages — the registry is the only source, so the count and
+ * the links can never drift apart.
+ *
+ * v1.8.0 (M2): the index owns its filter field. The old hero command bar
+ * lifted its query here through home-page; the reference hero replaced
+ * the command bar with the self-contained hero search, so the filter
+ * lives where it is used — labelled, keyboard reachable, with a clear
+ * no-match state.
  */
 
 const GROUPS: { id: CategoryId; label: string }[] = [
@@ -21,7 +26,8 @@ const GROUPS: { id: CategoryId; label: string }[] = [
   { id: "prod", label: "Productivity & Business" },
 ];
 
-export function ToolIndex({ query }: { query: string }) {
+export function ToolIndex() {
+  const [query, setQuery] = useState("");
   const trimmed = query.trim();
 
   const visible = useMemo(() => {
@@ -57,6 +63,31 @@ export function ToolIndex({ query }: { query: string }) {
             free · nothing uploaded
           </span>
         </div>
+
+        <form
+          className="mt-6 max-w-[560px]"
+          onSubmit={(e) => e.preventDefault()}
+          role="search"
+        >
+          <label
+            htmlFor="index-filter"
+            className="mb-1.5 block font-mono text-[10.5px] font-bold uppercase tracking-[0.13em] text-muted-foreground"
+          >
+            Filter the catalogue
+          </label>
+          <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25">
+            <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input
+              id="index-filter"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="e.g. pdf, resize, qr…"
+              autoComplete="off"
+              className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+        </form>
 
         {visible !== null && visible.size === 0 ? (
           <p className="py-14 text-center font-mono text-[13px] font-bold uppercase tracking-[0.1em] text-muted-foreground">

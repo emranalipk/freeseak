@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { TOOLS, getTool } from "@/lib/tools";
+import { ToolIcon } from "./tool-icon";
+
+/**
+ * v1.8.0 (M2) — "Popular tools" from the approved reference composition:
+ * three leading cards, rendered from selected catalogue records. The
+ * records carry every visible word (name, tagline, icon, route) — nothing
+ * about a tool is duplicated here, so the cards can never drift from the
+ * catalogue (the same rule the index, the search and the footer follow).
+ *
+ * No card is invented for a product that does not exist (decision 4 of
+ * M0): these three are real, live tools — the flagship editor, the most
+ * complete image tool and the most-developed utility.
+ */
+
+const FEATURED_IDS = ["edit-pdf", "enhance-image", "qr-generator"];
+
+export function PopularTools() {
+  const featured = FEATURED_IDS.map((id) => getTool(id)).filter(
+    (t): t is (typeof TOOLS)[number] => Boolean(t),
+  );
+
+  return (
+    <section aria-labelledby="popular-heading" className="px-4 py-12 sm:px-6">
+      <div className="mx-auto w-full max-w-[1120px]">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <span className="mr-2.5 inline-block size-[9px] rounded-[3px] bg-mint align-middle" aria-hidden="true" />
+              Popular right now
+            </span>
+            <h2
+              id="popular-heading"
+              className="mt-3.5 font-display text-[clamp(26px,3.6vw,40px)] font-extrabold tracking-[-0.03em] text-navy dark:text-secondary-foreground"
+            >
+              Start with these.
+            </h2>
+          </div>
+          <Link
+            href="/tools"
+            className="group inline-flex items-center gap-1.5 pb-1 text-[13.5px] font-bold text-primary hover:underline"
+          >
+            Browse all {TOOLS.length} tools
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {featured.map((t) => (
+            <Link
+              key={t.id}
+              href={`/tools/${t.id}`}
+              className="group flex flex-col rounded-2xl border border-border bg-card p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-navy hover:shadow-md dark:hover:border-navy-hover"
+            >
+              <span className="grid size-12 place-items-center rounded-xl bg-secondary">
+                <ToolIcon icon={t.icon} className="size-6 text-primary" />
+              </span>
+              <span className="mt-4 font-display text-[19px] font-extrabold tracking-[-0.02em] text-navy dark:text-secondary-foreground">
+                {t.name}
+              </span>
+              <span className="mt-1.5 min-h-[44px] text-[13.5px] leading-relaxed text-muted-foreground">
+                {t.tagline ?? t.short}
+              </span>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-primary">
+                Open {t.name}
+                <ArrowRight
+                  className="size-4 transition-transform group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

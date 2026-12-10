@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageSection, StaticPage } from "@/components/site/static-page";
 import { OPERATOR_NAME, SITE_URL } from "@/lib/site";
 import { SR_RATES } from "@/lib/punjab-rates";
+import { TOOLS } from "@/lib/tools";
 
 /**
  * v1.0.3 — the Punjab Registry Costs landing page (SEO brief Task 6a):
@@ -17,7 +18,7 @@ import { SR_RATES } from "@/lib/punjab-rates";
 export const metadata: Metadata = {
   title: "Punjab Registry Costs: Stamp Duty, PLRA & FBR Tax",
   description:
-    "What property registry really costs in Punjab, Pakistan: stamp duty 1%, district council fee, PLRA fee, mutation, and FBR 236K/236C filer vs non-filer — with a full worked example on a Rs. 50 lakh plot.",
+    "What property registry costs in Punjab, Pakistan: stamp duty, council and PLRA fees, mutation and FBR 236K/236C — with a full Rs. 50 lakh worked example.",
   alternates: { canonical: "/punjab-registry-costs" },
   openGraph: {
     title: "Punjab Registry Costs — Full Fee Breakdown with Worked Example",
@@ -207,7 +208,7 @@ export default function Page() {
                   <td className="py-1.5 pr-3 text-right tabular-nums">{EXAMPLE.fbrTotal.filer}</td>
                   <td className="py-1.5 text-right tabular-nums">{EXAMPLE.fbrTotal.non}</td>
                 </tr>
-                <tr className="font-bold text-navy dark:text-[#CFE0FB]">
+                <tr className="font-bold text-navy dark:text-secondary-foreground">
                   <td className="py-2 pr-3">Total payable at registration</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{EXAMPLE.grand.filer}</td>
                   <td className="py-2 text-right tabular-nums">{EXAMPLE.grand.non}</td>
@@ -275,31 +276,31 @@ export default function Page() {
           </p>
           <ul className="ml-4 list-disc space-y-1.5">
             <li>
-              <a className="font-semibold text-navy underline dark:text-[#CFE0FB]" href="https://estamp.punjab.gov.pk" target="_blank" rel="noopener noreferrer">
+              <a className="font-semibold text-navy underline dark:text-secondary-foreground" href="https://estamp.punjab.gov.pk" target="_blank" rel="noopener noreferrer">
                 e-Stamping Punjab
               </a>{" "}
               — the official e-stamp portal: calculate and verify stamp paper for any deed.
             </li>
             <li>
-              <a className="font-semibold text-navy underline dark:text-[#CFE0FB]" href="https://plra.punjab.gov.pk" target="_blank" rel="noopener noreferrer">
+              <a className="font-semibold text-navy underline dark:text-secondary-foreground" href="https://plra.punjab.gov.pk" target="_blank" rel="noopener noreferrer">
                 Punjab Land Records Authority (PLRA)
               </a>{" "}
               — fard, registry record and the mutation (intqaal) process.
             </li>
             <li>
-              <a className="font-semibold text-navy underline dark:text-[#CFE0FB]" href="https://bor.punjab.gov.pk" target="_blank" rel="noopener noreferrer">
+              <a className="font-semibold text-navy underline dark:text-secondary-foreground" href="https://bor.punjab.gov.pk" target="_blank" rel="noopener noreferrer">
                 Board of Revenue Punjab
               </a>{" "}
               — the department behind stamp duty and the sub-registrar offices.
             </li>
             <li>
-              <a className="font-semibold text-navy underline dark:text-[#CFE0FB]" href="https://www.fbr.gov.pk" target="_blank" rel="noopener noreferrer">
+              <a className="font-semibold text-navy underline dark:text-secondary-foreground" href="https://www.fbr.gov.pk" target="_blank" rel="noopener noreferrer">
                 Federal Board of Revenue (FBR)
               </a>{" "}
               — sections 236K/236C withholding rules and filer status (Active Taxpayer List).
             </li>
             <li>
-              <a className="font-semibold text-navy underline dark:text-[#CFE0FB]" href="https://excise.punjab.gov.pk/upit-property-tax-calculator" target="_blank" rel="noopener noreferrer">
+              <a className="font-semibold text-navy underline dark:text-secondary-foreground" href="https://excise.punjab.gov.pk/upit-property-tax-calculator" target="_blank" rel="noopener noreferrer">
                 Punjab Excise &amp; Taxation — property tax calculator
               </a>{" "}
               — the official tool for the urban immovable property taxes that sit outside this
@@ -311,7 +312,7 @@ export default function Page() {
         <PageSection heading="Estimate your own registry bill — free, private, in Urdu too">
           <p>
             Reading about rates is one thing; seeing your own numbers is another. The{" "}
-            <Link className="font-semibold text-navy underline dark:text-[#CFE0FB]" href="/tools/punjab-registry-estimator">
+            <Link className="font-semibold text-navy underline dark:text-secondary-foreground" href="/tools/punjab-registry-estimator">
               Punjab Registry Estimator
             </Link>{" "}
             runs entirely in your browser — enter the value, pick sale or gift, list every buyer
@@ -319,8 +320,10 @@ export default function Page() {
             in English or اردو. Export it as a PDF, image or print sheet for your
             document-writer, or send it straight to WhatsApp. Nothing is uploaded, no account is
             needed, and like every FreeSeak tool it works offline once loaded. You can also{" "}
-            <Link className="font-semibold text-navy underline dark:text-[#CFE0FB]" href="/tools">
-              browse all 22 free tools
+            <Link className="font-semibold text-navy underline dark:text-secondary-foreground" href="/tools">
+              {/* v1.8.0 (M5): the count is computed — the M0 audit and the
+                  strengthened preflight both caught the hand-written "22". */}
+              browse all {TOOLS.length} free tools
             </Link>{" "}
             — every one of them processes files on your device only.
           </p>

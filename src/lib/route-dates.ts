@@ -10,16 +10,17 @@
  * date here in the same commit. Adding a route = adding a line.
  */
 export const ROUTE_DATES: Record<string, string> = {
-  "": "2026-11-24", // homepage — v1.1.0 trust copy + metadata rewrite
-  tools: "2026-11-18",
+  "": "2026-12-10", // homepage — v1.8.0 M2 reference redesign
+  tools: "2026-12-10", // v1.8.0 M2: the grid reads ?q= from the hero search hand-off
   // v1.1.0: the four category landing pages
-  "pdf-tools": "2026-11-24",
-  "image-tools": "2026-11-24",
-  calculators: "2026-11-24",
-  "productivity-tools": "2026-11-24",
-  "punjab-registry-costs": "2026-11-18", // v1.0.3 new landing page
-  "guides/compress-images-without-uploading": "2026-11-18",
-  "guides/how-animated-qr-codes-work": "2026-12-09", // v1.6.0: Bet C guide
+  // v1.8.0 (M3): copy moved into the catalogue group records + restyle
+  "pdf-tools": "2026-12-10",
+  "image-tools": "2026-12-10",
+  calculators: "2026-12-10",
+  "productivity-tools": "2026-12-10",
+  "punjab-registry-costs": "2026-12-10", // v1.8.0 M3: shared-shell restyle + hex literal → token
+  "guides/compress-images-without-uploading": "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  "guides/how-animated-qr-codes-work": "2026-12-10", // v1.8.0 M3: shared-shell restyle
   // v1.6.0 (Bet A): the five QR use-case landing pages
   "wifi-qr-code-generator": "2026-12-09",
   "qr-code-menu-generator": "2026-12-09",
@@ -27,11 +28,38 @@ export const ROUTE_DATES: Record<string, string> = {
   "vcard-qr-code-generator": "2026-12-09",
   "event-qr-code-generator": "2026-12-09",
   // v1.6.0: the two QR tool pages gained deep-content sections
-  "tools/qr-generator": "2026-12-09",
-  "tools/qr-scanner": "2026-12-09",
-  about: "2026-11-18",
-  contact: "2026-12-07", // v1.2.0: new contact page
-  "privacy-policy": "2026-11-18",
-  terms: "2026-11-18",
-  disclaimer: "2026-11-18",
+  // v1.8.0 (M5): the route-date list is complete — every sitemap URL has
+  // an explicit entry (the M0 audit found 22 of 43 falling back to the
+  // homepage date). All tool pages carry today's date honestly: the M1
+  // shell changed their shared markup and M5 corrected three `short`
+  // descriptions (crop-image, edit-pdf, qr-generator) in the same release.
+  "tools/edit-pdf": "2026-12-10",
+  "tools/merge-pdf": "2026-12-10",
+  "tools/split-pdf": "2026-12-10",
+  "tools/images-to-pdf": "2026-12-10",
+  "tools/pdf-to-images": "2026-12-10",
+  "tools/organize-pdf-pages": "2026-12-10",
+  "tools/add-page-numbers": "2026-12-10",
+  "tools/watermark-pdf": "2026-12-10",
+  "tools/extract-pdf-text": "2026-12-10",
+  "tools/edit-pdf-metadata": "2026-12-10",
+  "tools/compress-pdf": "2026-12-10",
+  "tools/compress-image": "2026-12-10",
+  "tools/resize-image": "2026-12-10",
+  "tools/enhance-image": "2026-12-10",
+  "tools/convert-image": "2026-12-10",
+  "tools/crop-image": "2026-12-10",
+  "tools/favicon-generator": "2026-12-10",
+  "tools/percentage-calculator": "2026-12-10",
+  "tools/age-calculator": "2026-12-10",
+  "tools/punjab-registry-estimator": "2026-12-10",
+  "tools/word-counter": "2026-12-10",
+  "tools/qr-generator": "2026-12-10",
+  "tools/qr-scanner": "2026-12-10",
+  about: "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  contact: "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  "privacy-policy": "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  terms: "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  disclaimer: "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  guides: "2026-12-10", // v1.8.0 M3: shared-shell restyle
 };

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     absolute: "About FreeSeak — Privacy-First Online Tools by Bluefrog",
   },
   description:
-    "FreeSeak is a privacy-first collection of free online tools, built and maintained by Bluefrog — a software company with 10+ years of experience. No uploads, no accounts.",
+    "FreeSeak is a privacy-first collection of free online tools by Bluefrog — a software company with 10+ years of experience. No uploads, no accounts.",
   alternates: { canonical: "/about" },
 };
 

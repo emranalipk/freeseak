@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   /* absolute: the title already carries the site + operator names */
   title: { absolute: "Privacy Policy — FreeSeak by Bluefrog" },
   description:
-    "FreeSeak privacy policy: every tool runs in your browser. No uploads, no accounts, and your files never leave your device. Read exactly what is and is not collected.",
+    "FreeSeak privacy policy: tools run in your browser, files never leave your device and there are no accounts. Read exactly what is and is not collected.",
   alternates: { canonical: "/privacy-policy" },
 };
 
@@ -14,7 +14,7 @@ export default function PrivacyPolicyPage() {
   return (
     <StaticPage
       title="Privacy Policy"
-      updated="23 November 2026"
+      updated="10 December 2026"
       intro="The short version: FreeSeak tools run entirely in your browser. Your files and text are never uploaded and are never part of any statistics. We count anonymous pageviews to see which tools are popular — section 3 has the details."
     >
       <PageSection heading="1. What FreeSeak does not collect">
@@ -33,30 +33,43 @@ export default function PrivacyPolicyPage() {
 
       <PageSection heading="2. Information stored on your device">
         <p>
-          Three small things can be kept in your browser&apos;s local storage —
-          all of them stay on your device, never leave it, and can be removed
-          at any time by clearing your browser storage for freeseak.com:
+          A handful of small things can be kept in your browser&apos;s local
+          storage — all of them stay on your device, never leave it, and can
+          be removed at any time by clearing your browser storage for
+          freeseak.com. The complete list (checked against the source in the
+          December 2026 review):
         </p>
         <ul className="ml-4 list-disc space-y-1.5">
           <li>
-            The list of tools you used recently, so the &quot;pick up where you
-            left off&quot; row can show them.
+            The list of tools you used recently (<code>freeseak_recent_tools</code>),
+            so the &quot;pick up where you left off&quot; row can show them.
           </li>
           <li>
-            The Punjab Registry Estimator&apos;s saved details: your
-            My&nbsp;Profile fields (name, firm, phone, address — only if you
-            fill them in) and an estimate history that can include the names
-            and shares of buyers and sellers you typed. These exist only on
-            your device because the estimator runs there; nothing is synced or
-            backed up anywhere.
+            The Punjab Registry Estimator&apos;s saved details (<code>freeseak.registry.v1</code>):
+            your My&nbsp;Profile fields (name, firm, phone, address — only if
+            you fill them in) and an estimate history that can include the
+            names and shares of buyers and sellers you typed. These exist only
+            on your device because the estimator runs there; nothing is synced
+            or backed up anywhere.
           </li>
           <li>
-            The Enhance Image tool&apos;s slider settings, so your preferred
-            look is remembered next time.
+            The Enhance Image tool&apos;s slider settings (<code>freeseak.enhance.v1</code>),
+            so your preferred look is remembered next time.
+          </li>
+          <li>
+            The QR design studio&apos;s named presets and recent designs
+            (<code>freeseak.qr.presets.v1</code>, <code>freeseak.qr.recent.v1</code>)
+            — the QR content and colours you last designed, on this browser
+            only, never uploaded.
+          </li>
+          <li>
+            Your theme choice — light, dark or follow-the-system (<code>theme</code>),
+            so the site opens the way you left it.
           </li>
         </ul>
         <p>
-          No cookies are set for any of these purposes.
+          No cookies are set for any of these purposes. Nothing here is read
+          by, or sent to, any server.
         </p>
       </PageSection>
 
@@ -86,6 +99,16 @@ export default function PrivacyPolicyPage() {
           </a>
           . If we ever change this measurement system, this policy will be
           updated first.
+        </p>
+        <p>
+          The site can also count pageviews with Cloudflare Web Analytics
+          (<code>cloudflareinsights.com</code>), which the network capture
+          taken in the December 2026 review confirms. It is cookieless by
+          design — no cookie is set and no browser fingerprint is taken — and
+          it sees the same thing Google Analytics does: which page was opened,
+          never any file, text or calculation. Blocking requests to{" "}
+          <code>cloudflareinsights.com</code> (or running any script blocker)
+          stops it.
         </p>
       </PageSection>
 
