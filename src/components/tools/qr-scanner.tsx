@@ -15,6 +15,29 @@
  * gets a local safety check — unencrypted http, punycode look-alike
  * domains, "@"-in-address tricks and raw IP hosts — computed from the text
  * alone, no lookups, nothing sent anywhere.
+ *
+ * v1.9.0 mobile camera repair. The camera now runs through an explicit
+ * state machine (idle → starting → active, with denied / in-use /
+ * unsupported / error as first-class states), so the tool never sits on a
+ * permanently loading screen. What changed and why:
+ *   - The site-wide Permissions-Policy was `camera=()`, which blocked the
+ *     camera for OUR OWN pages (the real root cause of "the scanner never
+ *     opens the camera"); it is now `camera=(self)` (scripts/seo-mode.mjs).
+ *   - The rear camera is requested with an EXACT facingMode first; only if
+ *     the device reports no such lens do we fall back — and the fallback is
+ *     announced on screen, never silent (a phone with one lens gets told
+ *     the selfie camera is in use instead of a mysterious mirror image).
+ *   - The <video> gets `muted`/`playsInline` set as DOM properties too
+ *     (React's muted prop does not always reach the attribute iOS Safari
+ *     checks) and play() is retried once after loadedmetadata — the two
+ *     quirks that leave iOS showing a frozen first frame.
+ *   - Permission denial, a camera held by another app and unsupported /
+ *     insecure contexts each get their own message with a Retry action and
+ *     the photo upload is always offered as the way forward.
+ *   - Front/rear switching where the device exposes more than one camera.
+ *   - The stream is stopped when scanning ends, when the camera is
+ *     switched and on unmount; decoding starts only once the video is
+ *     really delivering frames (readyState ≥ 2).
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,9 +48,11 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Loader2,
   QrCode,
   ScanLine,
   ShieldAlert,
+  SwitchCamera,
   Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,6 +74,16 @@ interface SafetyNote {
   level: "danger" | "warn";
   text: string;
 }
+
+/** every state the camera can be in — each one has its own screen */
+type CameraState =
+  | "idle" /* no camera started yet */
+  | "starting" /* getUserMedia in flight — permission prompt may be up */
+  | "active" /* stream attached, frames decoding */
+  | "denied" /* permission refused (NotAllowedError) */
+  | "inuse" /* camera held by another app/tab (NotReadableError) */
+  | "unsupported" /* no getUserMedia, or an insecure (non-HTTPS) page */
+  | "error"; /* anything else: NotFoundError, hardware hiccup … */
 
 /** decode an ImageData buffer — null when no code is found */
 function decodeImageData(
@@ -197,27 +232,74 @@ function safetyHints(raw: string): SafetyNote[] {
   return out;
 }
 
+/* ---- camera error mapping -------------------------------------------------- */
+
+/**
+ * One place that turns a getUserMedia failure into (state, instructions).
+ * The instructions name the actual browser settings path — "permission
+ * denied" with no next step is how a scanner gets abandoned on mobile.
+ */
+function cameraFailure(err: unknown): { state: CameraState; message: string } {
+  const name = err instanceof DOMException ? err.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") {
+    return {
+      state: "denied",
+      message:
+        "Camera permission was denied. To allow it: Android Chrome — tap the lock (or ⓘ) icon beside the address bar, open Permissions → Camera → Allow, then press Retry below. iPhone Safari — open Settings → Apps → Safari → Camera → Allow (then reload this page). You can always scan from a photo instead.",
+    };
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return {
+      state: "inuse",
+      message:
+        "The camera is busy — another app or browser tab is using it right now. Close the other app or tab, then press Retry.",
+    };
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return {
+      state: "error",
+      message:
+        "No camera was found on this device. Scan from a photo or screenshot below — it reads the same codes.",
+    };
+  }
+  return {
+    state: "error",
+    message:
+      "The camera could not be started — this happens after an interrupted permission prompt or a browser hiccup. Press Retry, or scan from a photo instead.",
+  };
+}
+
 export function QrScanner() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState("");
   const [manual, setManual] = useState("");
-  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraState, setCameraState] = useState<CameraState>("idle");
+  const [cameraError, setCameraError] = useState("");
+  const [cameraNotice, setCameraNotice] = useState("");
+  const [canSwitch, setCanSwitch] = useState(false);
   const [repaired, setRepaired] = useState<string | null>(null);
   const [cleanUrl, setCleanUrl] = useState("");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const facingRef = useRef<"environment" | "user">("environment");
+
+  const stopTracks = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    setCameraActive(false);
-  }, []);
+    stopTracks();
+    setCameraState("idle");
+    setCameraNotice("");
+    setCanSwitch(false);
+  }, [stopTracks]);
 
   /* leaving the page must release the camera */
   useEffect(() => stopCamera, [stopCamera]);
@@ -277,38 +359,142 @@ export function QrScanner() {
     }
   };
 
-  /* decode from the live camera — frames stay on the device */
-  const startCamera = async () => {
-    setError("");
-    setResult(null);
-    setRepaired(null);
-    setCleanUrl("");
-    setManual("");
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError(
-        "This browser can't open the camera here — use the photo upload instead (the camera needs a secure HTTPS page).",
-      );
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
-        audio: false,
-      });
+  /**
+   * Start (or restart) the camera facing `mode`. The rear camera is asked
+   * for EXACTLY first — `ideal` alone would silently hand a single-lens
+   * device's selfie camera to the user. Only a reported constraint failure
+   * relaxes the request, and the fallback is surfaced in the UI.
+   */
+  const beginScan = useCallback(
+    async (mode: "environment" | "user") => {
+      setError("");
+      setResult(null);
+      setRepaired(null);
+      setCleanUrl("");
+      setManual("");
+      setCameraNotice("");
+      setCameraError("");
+      facingRef.current = mode;
+      /* stop a previous stream first — switching camera must not stack tracks */
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      stopTracks();
+
+      const unsupported = (why: string) => {
+        setCameraState("unsupported");
+        setCameraError(why);
+      };
+
+      if (typeof window !== "undefined" && window.isSecureContext === false) {
+        unsupported(
+          "The camera only works on a secure (HTTPS) page, and this page isn't one. Scan from a photo or screenshot below — it reads the same codes.",
+        );
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        unsupported(
+          "This browser doesn't offer camera access to web pages (it needs a modern browser on a secure HTTPS page). Scan from a photo or screenshot below — it reads the same codes.",
+        );
+        return;
+      }
+
+      setCameraState("starting");
+      const exact: MediaTrackConstraints = {
+        facingMode: { exact: mode },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      };
+      const relaxed: MediaTrackConstraints = {
+        facingMode: { ideal: mode },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      };
+
+      let stream: MediaStream;
+      let relaxedFallback = false;
+      try {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: exact,
+            audio: false,
+          });
+        } catch (firstErr) {
+          /* the device reports no such lens (single camera, most desktops):
+             relax to a preference — but never silently pretend the rear
+             camera is running; the settings read below names what we got */
+          const name = firstErr instanceof DOMException ? firstErr.name : "";
+          if (name === "OverconstrainedError" || name === "NotFoundError") {
+            relaxedFallback = true;
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: relaxed,
+              audio: false,
+            });
+          } else {
+            throw firstErr;
+          }
+        }
+      } catch (err) {
+        stopTracks();
+        const failure = cameraFailure(err);
+        setCameraState(failure.state);
+        setCameraError(failure.message);
+        return;
+      }
+
       streamRef.current = stream;
-      /* one frame later the <video> exists and the stream can attach */
-      setCameraActive(true);
+
+      /* name the camera we actually got — no silent front-camera swap */
+      const track = stream.getVideoTracks()[0];
+      const settings = (track?.getSettings?.() ?? {}) as MediaTrackSettings;
+      if (mode === "environment" && settings.facingMode && settings.facingMode !== "environment") {
+        setCameraNotice(
+          "No rear camera was available, so the front (selfie) camera is in use. Switch camera below if the device has a rear lens.",
+        );
+      } else if (relaxedFallback && !settings.facingMode) {
+        setCameraNotice(
+          "This device didn't report a rear-camera lens — its default camera is in use.",
+        );
+      }
+
+      setCameraState("active");
+      /* one frame later the <video> element is mounted with the visible class */
       await new Promise<void>((res) => requestAnimationFrame(() => res()));
       const video = videoRef.current;
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-      if (!video || !canvas || !ctx) return;
+      if (!video || !canvas || !ctx) {
+        stopCamera();
+        return;
+      }
       video.srcObject = stream;
-      await video.play().catch(() => undefined);
+      /* iOS Safari checks the DOM attributes, not just the properties —
+         React's muted prop alone has a history of not reaching them */
+      video.muted = true;
+      video.playsInline = true;
+      video.setAttribute("muted", "");
+      video.setAttribute("playsinline", "");
+      try {
+        await video.play();
+      } catch {
+        /* iOS sometimes needs the metadata before play() is allowed */
+        await new Promise<void>((res) => {
+          if (video.readyState >= 1) res();
+          else video.addEventListener("loadedmetadata", () => res(), { once: true });
+        });
+        await video.play().catch(() => undefined);
+      }
+
+      /* front/rear switching is offered only when the device really has
+         more than one camera (labels arrive only after permission) */
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        setCanSwitch(devs.filter((d) => d.kind === "videoinput").length > 1);
+      } catch {
+        setCanSwitch(false);
+      }
+
       const tick = () => {
         if (!streamRef.current) return; /* stopped */
         if (video.readyState >= 2 && video.videoWidth > 0) {
@@ -330,20 +516,13 @@ export function QrScanner() {
         rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
-    } catch (err) {
-      setCameraActive(false);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      if (err instanceof DOMException && err.name === "NotAllowedError") {
-        setError(
-          "Camera permission was denied — allow it in your browser and try again, or scan from a photo instead.",
-        );
-      } else {
-        setError(
-          "Could not open the camera — scan from a photo or screenshot instead.",
-        );
-      }
-    }
+    },
+    [stopCamera, stopTracks],
+  );
+
+  const switchCamera = () => {
+    const next = facingRef.current === "environment" ? "user" : "environment";
+    void beginScan(next);
   };
 
   const copyResult = async () => {
@@ -405,21 +584,35 @@ export function QrScanner() {
 
   const hints = result ? safetyHints(result.raw) : [];
 
+  const cameraActive = cameraState === "active";
+  const cameraBlocked =
+    cameraState === "denied" || cameraState === "inuse" || cameraState === "error";
+
   return (
     <div className="grid gap-5 sm:grid-cols-[1fr_1.1fr]">
-      {/* result */}
+      {/* result / camera */}
       <div className="flex flex-col gap-2.5">
-        <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-border bg-card p-4">
+        <div className="relative flex aspect-square w-full items-center justify-center rounded-2xl border border-border bg-card p-4">
           <video
             ref={videoRef}
             playsInline
             muted
+            aria-label="Live camera preview"
             className={
               cameraActive
                 ? "h-full w-full rounded-lg object-cover"
                 : "hidden"
             }
           />
+          {cameraActive && (
+            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full border border-navy/20 bg-background/90 px-3 py-1 text-[11.5px] font-semibold text-navy dark:text-secondary-foreground">
+              <ScanLine
+                className="size-3.5 animate-pulse motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              Looking for a code — hold the camera steady
+            </p>
+          )}
           {!cameraActive && result && (
             <div className="flex h-full w-full flex-col justify-center gap-3">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-mint/45 bg-mint/5 px-3 py-1 text-[11.5px] font-semibold text-mint-deep dark:text-mint">
@@ -431,16 +624,46 @@ export function QrScanner() {
               </pre>
             </div>
           )}
-          {!cameraActive && !result && (
+          {!cameraActive && !result && cameraState === "starting" && (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-xl border-[1.6px] border-dashed border-border text-center">
+              <Loader2
+                className="size-7 animate-spin motion-reduce:animate-none text-muted-foreground"
+                aria-hidden="true"
+              />
+              <p className="px-6 text-[13px] font-medium text-muted-foreground">
+                Starting the camera — allow access if your browser asks.
+              </p>
+            </div>
+          )}
+          {!cameraActive && !result && cameraBlocked && (
+            <div className="flex h-full w-full flex-col justify-center gap-3 rounded-xl border-[1.6px] border-dashed border-border text-center">
+              <p className="px-6 text-[12.5px] font-medium leading-relaxed text-muted-foreground">
+                {cameraError}
+              </p>
+            </div>
+          )}
+          {!cameraActive && !result && cameraState === "unsupported" && (
+            <div className="flex h-full w-full flex-col justify-center gap-3 rounded-xl border-[1.6px] border-dashed border-border text-center">
+              <p className="px-6 text-[12.5px] font-medium leading-relaxed text-muted-foreground">
+                {cameraError}
+              </p>
+            </div>
+          )}
+          {!cameraActive && !result && cameraState === "idle" && (
             <div className="flex h-full w-full items-center justify-center rounded-xl border-[1.6px] border-dashed border-border text-center">
               <p className="px-6 text-[13px] font-medium text-muted-foreground">
                 {error
                   ? error
-                  : "Upload a photo of a QR code — or open the camera — and what it hides appears here."}
+                  : "Upload a photo of a QR code — or start the camera — and what it hides appears here."}
               </p>
             </div>
           )}
         </div>
+        {cameraNotice && (
+          <p className="text-[12px] font-medium leading-relaxed text-amber-600 dark:text-amber-400">
+            {cameraNotice}
+          </p>
+        )}
         {repaired && (
           <p className="inline-flex items-start gap-1.5 text-[12px] font-semibold leading-relaxed text-mint-deep dark:text-mint">
             <Wand2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
@@ -538,26 +761,49 @@ export function QrScanner() {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="qr-scanner-camera">Or scan with the camera</Label>
-          {cameraActive ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={stopCamera}
-              id="qr-scanner-camera"
-            >
-              <CameraOff className="size-4" aria-hidden="true" />
-              Stop camera
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void startCamera()}
-              id="qr-scanner-camera"
-            >
-              <Camera className="size-4" aria-hidden="true" />
-              Open camera
-            </Button>
+          <div className="flex gap-2.5">
+            {cameraActive ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={stopCamera}
+                id="qr-scanner-camera"
+              >
+                <CameraOff className="size-4" aria-hidden="true" />
+                Stop camera
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={cameraState === "starting"}
+                onClick={() => void beginScan("environment")}
+                id="qr-scanner-camera"
+              >
+                {cameraState === "starting" ? (
+                  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                ) : (
+                  <Camera className="size-4" aria-hidden="true" />
+                )}
+                {cameraState === "starting" ? "Starting…" : cameraBlocked ? "Retry camera" : "Start camera"}
+              </Button>
+            )}
+            {cameraActive && canSwitch && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={switchCamera}
+                aria-label="Switch between front and rear camera"
+              >
+                <SwitchCamera className="size-4" aria-hidden="true" />
+                Switch
+              </Button>
+            )}
+          </div>
+          {cameraState === "unsupported" && (
+            <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+              No camera access here — the photo upload above scans the same codes.
+            </p>
           )}
         </div>
 

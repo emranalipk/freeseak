@@ -5,7 +5,7 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
 
 # Hashed build output never changes for a given filename -> cache forever.
 /_next/static/*
@@ -36,3 +36,18 @@
   Cache-Control: public, max-age=86400
 /site.webmanifest
   Cache-Control: public, max-age=86400
+
+# v1.9.0 Pakistan homepage variant (/pk — exported as pk.html). Normally
+# the edge worker serves this HTML AT "/" for Pakistan visitors; these
+# rules cover direct visits to /pk (and /pk.html). The noindex is
+# deliberate and scoped — the variant must never take the canonical
+# homepage's place in an index (the worker also serves crawlers the
+# global page). Private caching: which homepage you get at "/" is a
+# per-request edge decision, so the variant page must not sit in shared
+# caches either.
+/pk
+  Cache-Control: private, max-age=0, must-revalidate
+  X-Robots-Tag: noindex
+/pk.html
+  Cache-Control: private, max-age=0, must-revalidate
+  X-Robots-Tag: noindex

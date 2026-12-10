@@ -12,7 +12,7 @@
  * production mode asserts the exact opposite:
  *   1. ZERO occurrences of "noindex" anywhere in the build output
  *   2. robots.txt carries the real sitemap line
- *   3. _headers carries no noindex
+ *   3. _headers carries no noindex outside the scoped /pk variant (v1.9.0)
  *   4. sitemap.xml exists, every URL starts with SITE_URL, and the workers.dev
  *      host string appears nowhere in the output
  *   5. every sitemap URL has an explicit ROUTE_DATES entry (v1.8.0, M5 —
@@ -20,6 +20,8 @@
  *   6. the tool count agrees between catalogue, sitemap and every
  *      hand-written count in the output (v1.8.0, M5)
  *   7. every emitted JSON-LD block parses as JSON (v1.8.0, M5)
+ *   8. CATEGORY counts agree with the catalogue everywhere — built HTML
+ *      AND README/docs (v1.9.0, Priority 4; runs in BOTH modes)
  *
  * Rule 3: SITE_URL is parsed from src/lib/site.ts, never hardcoded here.
  */
@@ -58,6 +60,34 @@ function walk(dir) {
 
 const read = (p) => readFileSync(p, "utf8");
 
+/* v1.9.0 — parse a _headers file into {path, directives[]} blocks so a
+   deliberately scoped noindex (/pk) can be distinguished from a leaked
+   global one (Priority 4 + Priority 7). */
+function parseHeaderBlocks(text) {
+  const blocks = [];
+  let current = null;
+  for (const line of text.split("\n")) {
+    if (/^\s*#/.test(line) || !line.trim()) continue;
+    if (/^\S/.test(line)) {
+      current = { path: line.trim(), directives: [] };
+      blocks.push(current);
+    } else if (current) {
+      current.directives.push(line.trim());
+    }
+  }
+  return blocks;
+}
+
+/* noindex may appear only on the 404 artifacts (Next.js injects it there
+   itself) and on the /pk homepage variant (deliberate, scoped — the
+   Pakistan homepage must never be indexed). Matched against the path
+   relative to ./out: "pk.html" (the exported variant file) and anything
+   under pk/. */
+function isAllowedNoindex(p) {
+  const rel = relative(out, p);
+  return /404|_not-found/.test(rel) || /^pk(\/|\.html)/.test(rel);
+}
+
 console.log(`seo-preflight: mode=${mode} SITE_URL=${SITE_URL}`);
 
 const headersPath = join(out, "_headers");
@@ -94,19 +124,23 @@ if (mode === "preview") {
   else bad(`meta robots noindex MISSING on ${missing.length}/${htmls.length} pages — first: ${missing.slice(0, 3).map((p) => relative(out, p)).join(", ")}`);
 } else {
   /* 1 — zero noindex directives WE could emit, on real content pages.
-     Exempt: the 404/not-found artifacts — Next.js auto-injects
-     <meta robots noindex> into its not-found page at runtime (visible in
-     404.html and one framework chunk). That is correct, standard behaviour:
-     a 404 must never be indexed. What this check must catch is OUR preview
-     layer leaking into a production build — layout meta, robots.txt
-     crawl-blocks, or the generated _headers. */
-  const isNotFoundArtifact = (p) => /404|_not-found/.test(relative(out, p));
+     Exempts: the 404/not-found artifacts — Next.js auto-injects
+     <meta robots noindex> into its not-found page at runtime — and, since
+     v1.9.0, the /pk homepage variant, whose noindex is deliberate and
+     scoped (see isAllowedNoindex above). What this check must catch is
+     OUR preview layer leaking into a production build — layout meta,
+     robots.txt crawl-blocks, or the generated _headers anywhere outside
+     those exemptions. */
   const metaOffenders = walk(out)
-    .filter((p) => p.endsWith(".html") && !isNotFoundArtifact(p))
+    .filter((p) => p.endsWith(".html") && !isAllowedNoindex(p))
     .filter((p) => /name="robots"[^>]*content="[^"]*noindex/.test(read(p)));
   const headersNoindex = (() => {
     try {
-      return /noindex/i.test(read(headersPath));
+      /* block-aware: a scoped /pk noindex is deliberate; anything else leaks */
+      const offenders = parseHeaderBlocks(read(headersPath)).filter(
+        (b) => /noindex/i.test(b.directives.join(" ")) && !/^\/pk/.test(b.path),
+      );
+      return offenders.length > 0;
     } catch {
       return false;
     }
@@ -135,10 +169,16 @@ if (mode === "preview") {
   } catch {
     bad("robots.txt: missing from ./out");
   }
-  /* 3 — _headers clean */
+  /* 3 — _headers clean: a noindex is allowed ONLY scoped under /pk*
+        (the deliberate Pakistan-variant noindex). Anything else — above
+        all a /* block — means the preview layer leaked into production. */
   try {
-    if (!/noindex/i.test(read(headersPath))) ok("_headers: no noindex in production");
-    else bad("_headers: noindex present in a PRODUCTION build");
+    const blocks = parseHeaderBlocks(read(headersPath));
+    const offenders = blocks.filter(
+      (b) => /noindex/i.test(b.directives.join(" ")) && !/^\/pk/.test(b.path),
+    );
+    if (offenders.length === 0) ok("_headers: no noindex outside the /pk variant (production)");
+    else bad(`_headers: noindex present in a PRODUCTION build under: ${offenders.map((b) => b.path).join(", ")}`);
   } catch {
     bad("_headers: missing from ./out");
   }
@@ -184,7 +224,7 @@ if (mode === "preview") {
     if (toolUrls === nTools) ok(`tool count: sitemap lists ${toolUrls} tool pages = catalogue`);
     else bad(`tool count: sitemap has ${toolUrls} tool URLs but the catalogue defines ${nTools}`);
     const countBad = [];
-    for (const p of walk(out).filter((p) => p.endsWith(".html") && !isNotFoundArtifact(p))) {
+    for (const p of walk(out).filter((p) => p.endsWith(".html") && !isAllowedNoindex(p))) {
       for (const m of read(p).matchAll(/\b(?:Use|browse all|Browse all|All|all)\s+(\d+)\s+(?:(?:free|online)\s+)*(?:(?:FreeSeak|free|online)\s+)*tools\b/g)) {
         if (Number(m[1]) !== nTools) countBad.push(`${relative(out, p)}: "${m[0]}"`);
       }
@@ -196,7 +236,7 @@ if (mode === "preview") {
        Structured data that fails to parse is worse than none — Google
        drops the whole block. Validate what we emit. */
     const jsonLdBad = [];
-    for (const p of walk(out).filter((p) => p.endsWith(".html") && !isNotFoundArtifact(p))) {
+    for (const p of walk(out).filter((p) => p.endsWith(".html") && !isAllowedNoindex(p))) {
       const src = read(p);
       for (const m of src.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) {
         try {
@@ -211,6 +251,52 @@ if (mode === "preview") {
   } catch {
     bad("sitemap.xml: missing from ./out");
   }
+}
+
+/* 8 — v1.9.0 (Priority 4): CATEGORY-SPECIFIC count agreement, in both
+   modes. Check 6 only catches bare global phrases ("Use 22 free online
+   tools"); the M0 class of drift also lives in category copy — "Five
+   image tools" on a six-tool category, "Eleven PDF tools" after the suite
+   grows — and in the documentation (README, docs/*.md). This check derives
+   every category's count from the catalogue and matches hand-written
+   category counts (digits or words one–twenty) wherever they appear in the
+   built HTML and in the repo's own documentation. */
+try {
+  const catalogue = read(join(root, "src/lib/tools.ts"));
+  const catCount = { pdf: 0, image: 0, calc: 0, prod: 0 };
+  for (const m of catalogue.matchAll(/^\s{4}id: "[a-z0-9-]+",[\s\S]*?category: "(pdf|image|calc|prod)",/gm)) {
+    catCount[m[1]] += 1;
+  }
+  const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 };
+  const num = (s) => (/\d/.test(s) ? Number(s) : WORDS[s.toLowerCase()]);
+  /* "Six image tools", "3 free calculators", "eleven PDF tools" … */
+  const CAT_PATTERNS = [
+    { cat: "pdf", re: /(?<![\w&#])(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(?:free|online)\s+)*(?:pdf|adobe\s+pdf)\s+tools?\b/gi },
+    { cat: "image", re: /(?<![\w&#])(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(?:free|online)\s+)*(?:image|photo)\s+tools?\b/gi },
+    { cat: "calc", re: /(?<![\w&#])(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(?:free|online)\s+)*calculators?\b/gi },
+    { cat: "prod", re: /(?<![\w&#])(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(?:free|online)\s+)*(?:productivity|business)\s+tools?\b/gi },
+  ];
+  const countBad = [];
+  const htmlFiles = walk(out).filter((p) => p.endsWith(".html") && !isAllowedNoindex(p));
+  const docFiles = [join(root, "README.md"), ...walk(join(root, "docs")).filter((p) => p.endsWith(".md"))];
+  const scanText = (text, label) => {
+    for (const { cat, re } of CAT_PATTERNS) {
+      re.lastIndex = 0;
+      for (const m of text.matchAll(re)) {
+        const n = num(m[1]);
+        if (n !== catCount[cat]) countBad.push(`${label}: "${m[0].trim()}" but the catalogue has ${catCount[cat]}`);
+      }
+    }
+  };
+  for (const p of htmlFiles) scanText(read(p), relative(out, p));
+  for (const p of docFiles) scanText(read(p), relative(root, p));
+  if (countBad.length === 0) {
+    ok(`category counts: catalogue pdf=${catCount.pdf} image=${catCount.image} calc=${catCount.calc} prod=${catCount.prod} — no stale category count in ${htmlFiles.length} pages + ${docFiles.length} docs`);
+  } else {
+    bad(`category count drift: ${countBad.slice(0, 4).join("; ")} — update the copy or compute it from TOOLS`);
+  }
+} catch (e) {
+  bad(`category counts: check failed to run — ${String(e).slice(0, 80)}`);
 }
 
 console.log(

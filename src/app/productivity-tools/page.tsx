@@ -17,12 +17,12 @@ import { CategoryPage } from "@/components/site/category-page";
 export const metadata: Metadata = {
   title: "Free Productivity Tools — QR Codes & More",
   description:
-    "3 free productivity tools: QR codes with logo support, a complete favicon pack from one image, and a live word counter — nothing uploaded.",
+    "3 free productivity tools: a QR code generator with logo support and batch zip, a QR scanner that shows what a code hides before you open it, and a live word counter — nothing uploaded.",
   alternates: { canonical: "/productivity-tools" },
   openGraph: {
-    title: "Free Productivity Tools — QR, Favicons & More | FreeSeak",
+    title: "Free Productivity Tools — QR Codes, Scanner & More | FreeSeak",
     description:
-      "QR codes that never expire, a complete favicon pack from one logo, a live word counter — free, private, in your browser.",
+      "QR codes that never expire, a scanner that reveals what a code hides before you open it, a live word counter — free, private, in your browser.",
     url: "/productivity-tools",
     type: "website",
     images: [
@@ -36,9 +36,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Free Productivity Tools — QR, Favicons & More | FreeSeak",
+    title: "Free Productivity Tools — QR Codes, Scanner & More | FreeSeak",
     description:
-      "QR codes that never expire, a complete favicon pack, a live word counter — free, private, in your browser.",
+      "QR codes that never expire, a scanner that reveals what a code hides, a live word counter — free, private, in your browser.",
   },
 };
 

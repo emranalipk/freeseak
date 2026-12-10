@@ -15,12 +15,12 @@ import { CategoryPage } from "@/components/site/category-page";
 export const metadata: Metadata = {
   title: "Free Image Tools — Compress, Resize, Enhance",
   description:
-    "5 free image tools: compress to an exact 100 KB, resize to exact pixels, enhance blurry photos, convert JPG/PNG/WebP/AVIF, crop & straighten — nothing uploaded.",
+    "6 free image tools: compress to an exact 100 KB, resize to exact pixels, enhance blurry photos, convert JPG/PNG/WebP/AVIF, crop & straighten, generate favicons — nothing uploaded.",
   alternates: { canonical: "/image-tools" },
   openGraph: {
     title: "Free Image Tools — Compress, Resize & Enhance | FreeSeak",
     description:
-      "Five free image tools that never upload your photos: compress, resize, enhance, convert and crop — all in your browser.",
+      "Six free image tools that never upload your photos: compress, resize, enhance, convert, crop and generate favicons — all in your browser.",
     url: "/image-tools",
     type: "website",
     images: [
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Free Image Tools — Compress, Resize & Enhance | FreeSeak",
     description:
-      "Five free image tools that never upload your photos — all in your browser.",
+      "Six free image tools that never upload your photos — all in your browser.",
   },
 };
 

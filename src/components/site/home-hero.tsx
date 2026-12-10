@@ -17,7 +17,12 @@ import { TOOLS } from "@/lib/tools";
 
 /* audited trust signals — each one is checked against the M0 network and
    code audit: file processing never touches a server, there is no sign-up
-   anywhere in the codebase, and every tool runs on-device once loaded. */
+   anywhere in the codebase, and every tool runs on-device once loaded.
+   v1.9.0: the privacy pill no longer says "100% private" — that phrasing
+   could read as a claim that the site collects nothing at all, which is
+   not true (cookieless analytics measure visits). The wording now says
+   exactly what IS true: your FILES are processed on your device and are
+   never uploaded; visit analytics are separate from file contents. */
 const TRUST = [
   "No uploads — ever",
   "No sign-up",
@@ -43,7 +48,7 @@ export function HomeHero() {
               <span className="absolute inline-flex h-full w-full rounded-full bg-mint opacity-60 motion-safe:animate-pulse" />
               <span className="relative inline-flex size-2 rounded-full bg-mint" />
             </span>
-            100% private — your files never leave your browser
+            Your files never leave this browser — no uploads, no cloud
           </span>
 
           <h1 className="mt-5 font-display text-[clamp(33px,5.4vw,58px)] font-extrabold leading-[1.06] tracking-[-0.035em] text-navy dark:text-secondary-foreground">

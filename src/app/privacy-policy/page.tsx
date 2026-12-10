@@ -71,6 +71,42 @@ export default function PrivacyPolicyPage() {
           No cookies are set for any of these purposes. Nothing here is read
           by, or sent to, any server.
         </p>
+        <p>
+          One cookie sits outside that list, and it is set by the site itself,
+          not a tracker: <code>fs_home</code> remembers which homepage you
+          chose if you use the &quot;Global homepage / Pakistan homepage&quot;
+          buttons (FreeSeak guesses your region from your connection and that
+          guess can be wrong — the buttons correct it). It stores one word —
+          <code>global</code> or <code>pk</code> — for one year, contains no
+          identifier, and deleting it just returns your homepage to automatic.
+        </p>
+      </PageSection>
+
+      <PageSection heading="2b. Shared QR design links">
+        <p>
+          The QR generator&apos;s &quot;Design link copied&quot; button and the
+          scanner&apos;s &quot;Open in Generator&quot; handoff encode the
+          design <em>after the # sign</em> of the address (the URL fragment).
+          Browsers never send the fragment to any server — not to FreeSeak&apos;s,
+          not to the analytics scripts — so a shared design cannot end up in a
+          server log or a pageview report. This has been the only form new
+          design links are built in since v1.6.1 (10 December 2026).
+        </p>
+        <p>
+          An honest note about links created before that fix (v1.4.0–v1.6.0):
+          those carried the design as a <code>?d=</code> query value, and a
+          query value <strong>does</strong> reach the server with the initial
+          page request — so those old links were exposed in transit and in
+          server logs at the moment the page was opened. FreeSeak cannot undo
+          that initial exposure, and does not claim otherwise. What the site
+          does now: the moment an old-style link opens, a snippet that runs
+          before any other script (Google Analytics included) moves the value
+          into the fragment and erases it from the address, so the design is
+          not re-sent on any later request, reload or pageview. If you still
+          have old-style links to your own designs, opening them once is
+          enough to clean the address — after that, share fresh links made by
+          the current button.
+        </p>
       </PageSection>
 
       <PageSection heading="3. Website analytics">

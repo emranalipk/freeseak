@@ -108,7 +108,7 @@ export const CATEGORY_SLUG: Record<CategoryId, string> = {
  */
 export const CATEGORY_BLURB: Record<CategoryId, string> = {
   pdf: "Edit text, merge, split, organise, watermark, compress and sign PDFs — the complete suite, all in your browser.",
-  image: "Compress to an exact size, resize, sharpen, convert, crop and rotate — your photos never leave this tab.",
+  image: "Compress to an exact size, resize, sharpen, convert, crop and rotate — even build the full favicon pack. Your photos never leave this tab.",
   calc: "Percentages, exact ages, and the bilingual Punjab Registry cost estimator — English & اردو.",
   prod: "Word counting, branded QR codes and the everyday utilities that save real time.",
 };
@@ -179,7 +179,7 @@ export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
   image: {
     heading: "Free Image Tools",
     intro:
-      "Five image tools that compress, resize, enhance, convert and crop — all in your browser, with your photos never leaving your device. Compress Image can hit an exact target like 100 KB for upload portals; Resize Image nails pixel-perfect dimensions for social platforms; Enhance Image rescues dull or blurry photos with a one-click Auto-tune; Image Converter switches between JPG, PNG, WebP and AVIF; and Crop & Rotate handles ratios, straightening and flips.",
+      "Six image tools that compress, resize, enhance, convert, crop and turn a logo into a favicon — all in your browser, with your photos never leaving your device. Compress Image can hit an exact target like 100 KB for upload portals; Resize Image nails pixel-perfect dimensions for social platforms; Enhance Image rescues dull or blurry photos with a one-click Auto-tune; Image Converter switches between JPG, PNG, WebP and AVIF; Crop & Rotate handles ratios, straightening and flips; and the Favicon Generator builds the complete 15-file pack from one picture.",
     detail:
       "Phone photos are first-class citizens here: HEIC — the iPhone format — is welcome in every tool, EXIF rotation is applied so pictures import upright, and every download is produced at full resolution on your device, with batch jobs arriving as a single zip. There are no file-size quotas, no sign-up walls and no watermarks on the results.",
     whyPrivate:
@@ -1198,7 +1198,7 @@ export const TOOLS: ToolDef[] = [
     intro:
       "Point this online scanner at any QR code — from a photo, a screenshot or your camera — and it tells you what the code actually contains before you commit your phone to it. Scanning an unknown code in the wild is a small act of trust: codes can hide subscription traps, phishing pages or payment requests behind a harmless-looking square. Here the code is decoded on your device and shown as plain text with a friendly label (website link, Wi-Fi, contact card, calendar event, payment and more), and nothing is opened automatically. Blurry or damaged codes get the QR Doctor's repair ladder — larger scales, contrast restoration and thresholding — and any readable code can be re-encoded into a clean, fresh QR or opened straight in the generator to restyle, right on the spot. Every link is also checked locally for the classic tricks: unencrypted http, “@”-in-address disguises, punycode look-alike domains and raw IP hosts. Works on codes you generated here too — a handy way to double-check a print proof. Nothing is uploaded; the decoding runs entirely in your browser.",
     howTo: [
-      "Upload a photo or screenshot of the QR code, or press Open camera and point the lens at it.",
+      "Upload a photo or screenshot of the QR code, or press Start camera and point the lens at it. A front/rear switch appears when the device has more than one camera, and if the camera can't start (permission refused, another app holding it, or an insecure page) the tool says exactly why with a Retry button — the photo upload always works as the fallback.",
       "The decoded content appears as plain text with a label saying what kind of code it is — link, Wi-Fi, contact card, payment and more — plus any safety notes the text itself raises.",
       "Blurry or faint code? The QR Doctor tries larger scales and contrast fixes automatically; press Clean QR to re-encode anything readable into a fresh, working code — or Open in Generator to restyle and re-export it with the full design studio.",
       "Copy the text to check or share it — links are never opened automatically; press Open link only when you trust the address.",

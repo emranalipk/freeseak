@@ -54,7 +54,23 @@ records:
   curl -s https://freeseak.com/robots.txt            # → Sitemap: https://freeseak.com/sitemap.xml
   curl -sI https://freeseak.com/ | grep -i x-robots  # → (no header at all)
   curl -s https://freeseak.com/ | grep -io 'noindex' # → (no output)
-  curl -s https://freeseak.com/sitemap.xml | head    # → 31 URLs, all on freeseak.com
+  curl -s https://freeseak.com/sitemap.xml | head    # → 43 URLs, all on freeseak.com
+  ```
+  (v1.9.0: the count was corrected — it said 31 since v1.1.0; the sitemap
+  has been 43 URLs since v1.2.0 and `seo-preflight` asserts the exact
+  number at build time, so the printed figure cannot drift again.)
+- v1.9.0 additions — camera + Pakistan homepage (docs/architecture/country-homepage.md):
+  ```bash
+  curl -sI https://freeseak.com/ | grep -i permissions-policy
+    # → Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  curl -s -H "CF-IPCountry: PK" https://freeseak.com/ | grep -c "Featured for Pakistan"
+    # → 1  (the PK visitor gets the variant at "/" — no redirect)
+  curl -s -H "CF-IPCountry: US" https://freeseak.com/ | grep -c "Featured for Pakistan"
+    # → 0  (global homepage unchanged)
+  curl -s -H "CF-IPCountry: US" https://freeseak.com/tools/punjab-registry-estimator -o /dev/null -w '%{http_code}\n'
+    # → 200  (the estimator stays reachable worldwide)
+  curl -s https://freeseak.com/pk | grep -io 'noindex' | head -1
+    # → noindex  (the direct variant URL is deliberately noindexed)
   ```
   The build itself also ran `seo-preflight` — a wrong flip fails the deploy
   instead of shipping.

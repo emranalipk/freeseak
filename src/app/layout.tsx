@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { CommandPalette } from "@/components/site/command-palette";
+import { TOOLS } from "@/lib/tools";
 import {
   CF_ANALYTICS_TOKEN,
   GOOGLE_TAG_ID,
@@ -37,8 +38,10 @@ export const metadata: Metadata = {
     default: "Free Online PDF & Image Tools, Calculators | FreeSeak",
     template: "%s | FreeSeak",
   },
-  description:
-    "Use 22 free online tools to edit PDFs, compress images, create QR codes and calculate everyday tasks. No sign-up — files processed privately in your browser.",
+  /* v1.9.0 (Priority 4): the tool count is computed from the catalogue —
+     the hand-written "22" here was exactly the M0-audit drift class (the
+     catalogue had moved on to 23). Same rule as the homepage description. */
+  description: `Use ${TOOLS.length} free online tools to edit PDFs, compress images, create QR codes and calculate everyday tasks. No sign-up — files processed privately in your browser.`,
   /* v1.0.3: preview builds (workers.dev / localhost) are noindexed from the
      layout down — launch day flips SITE_MODE=production and this disappears
      (docs/LAUNCH_CHECKLIST.md). The meta-keywords tag was removed: no search

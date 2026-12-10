@@ -1,0 +1,890 @@
+{
+  "lib_modules": {
+    "enhance-image.ts": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d",
+        "Blob/File",
+        "ImageData",
+        "Worker",
+        "URL.createObjectURL"
+      ],
+      "client_component": false,
+      "file": "src/lib/enhance-image.ts",
+      "imports": [
+        "image-utils"
+      ],
+      "lines": 389,
+      "react_or_next": false
+    },
+    "file-handoff.ts": {
+      "browser_interfaces": [
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/lib/file-handoff.ts",
+      "imports": [
+        "navigation",
+        "react",
+        "zustand"
+      ],
+      "lines": 63,
+      "react_or_next": true
+    },
+    "home-variant.ts": {
+      "browser_interfaces": [
+        "Worker"
+      ],
+      "client_component": false,
+      "file": "src/lib/home-variant.ts",
+      "imports": [],
+      "lines": 115,
+      "react_or_next": false
+    },
+    "punjab-rates.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/punjab-rates.ts",
+      "imports": [],
+      "lines": 132,
+      "react_or_next": false
+    },
+    "punjab-registry-engine.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/punjab-registry-engine.ts",
+      "imports": [
+        "punjab-rates"
+      ],
+      "lines": 256,
+      "react_or_next": false
+    },
+    "punjab-strings.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/punjab-strings.ts",
+      "imports": [],
+      "lines": 273,
+      "react_or_next": false
+    },
+    "qr-animation.ts": {
+      "browser_interfaces": [
+        "Blob/File",
+        "ImageData"
+      ],
+      "client_component": false,
+      "file": "src/lib/qr-animation.ts",
+      "imports": [],
+      "lines": 424,
+      "react_or_next": false
+    },
+    "qr-design-link.ts": {
+      "browser_interfaces": [
+        "window",
+        "localStorage"
+      ],
+      "client_component": false,
+      "file": "src/lib/qr-design-link.ts",
+      "imports": [],
+      "lines": 137,
+      "react_or_next": false
+    },
+    "qr-payloads.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/qr-payloads.ts",
+      "imports": [],
+      "lines": 510,
+      "react_or_next": false
+    },
+    "qr-sheets.ts": {
+      "browser_interfaces": [
+        "Blob/File",
+        "fetch"
+      ],
+      "client_component": false,
+      "file": "src/lib/qr-sheets.ts",
+      "imports": [
+        "fontkit",
+        "pdf-lib",
+        "qr-style"
+      ],
+      "lines": 116,
+      "react_or_next": false
+    },
+    "qr-style.ts": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d"
+      ],
+      "client_component": false,
+      "file": "src/lib/qr-style.ts",
+      "imports": [
+        "jsqr",
+        "qrcode"
+      ],
+      "lines": 863,
+      "react_or_next": false
+    },
+    "qr-wedges.ts": {
+      "browser_interfaces": [
+        "document",
+        "window"
+      ],
+      "client_component": false,
+      "file": "src/lib/qr-wedges.ts",
+      "imports": [
+        "qr-design-link",
+        "tools"
+      ],
+      "lines": 643,
+      "react_or_next": false
+    },
+    "route-dates.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/route-dates.ts",
+      "imports": [],
+      "lines": 65,
+      "react_or_next": false
+    },
+    "search.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/search.ts",
+      "imports": [
+        "tools"
+      ],
+      "lines": 54,
+      "react_or_next": false
+    },
+    "site.ts": {
+      "browser_interfaces": [
+        "Worker"
+      ],
+      "client_component": false,
+      "file": "src/lib/site.ts",
+      "imports": [],
+      "lines": 74,
+      "react_or_next": false
+    },
+    "sr-export.ts": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d",
+        "Blob/File"
+      ],
+      "client_component": false,
+      "file": "src/lib/sr-export.ts",
+      "imports": [
+        "pdf-lib",
+        "punjab-rates",
+        "punjab-registry-engine",
+        "punjab-strings"
+      ],
+      "lines": 1109,
+      "react_or_next": false
+    },
+    "tool-store.ts": {
+      "browser_interfaces": [
+        "window",
+        "localStorage"
+      ],
+      "client_component": true,
+      "file": "src/lib/tool-store.ts",
+      "imports": [
+        "tools",
+        "zustand"
+      ],
+      "lines": 58,
+      "react_or_next": false
+    },
+    "tools.ts": {
+      "browser_interfaces": [
+        "document",
+        "window"
+      ],
+      "client_component": false,
+      "file": "src/lib/tools.ts",
+      "imports": [],
+      "lines": 1287,
+      "react_or_next": false
+    },
+    "utils.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/utils.ts",
+      "imports": [
+        "clsx",
+        "tailwind-merge"
+      ],
+      "lines": 6,
+      "react_or_next": false
+    },
+    "version.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/version.ts",
+      "imports": [],
+      "lines": 8,
+      "react_or_next": false
+    }
+  },
+  "registry": {
+    "add-page-numbers": "./add-page-numbers",
+    "age-calculator": "./age-calculator",
+    "compress-image": "./image-compressor",
+    "compress-pdf": "./compress-pdf",
+    "convert-image": "./convert-image",
+    "crop-image": "./crop-image",
+    "edit-pdf": "./pdf-editor",
+    "edit-pdf-metadata": "./edit-pdf-metadata",
+    "enhance-image": "./enhance-image/enhance-tool",
+    "extract-pdf-text": "./extract-pdf-text",
+    "favicon-generator": "./favicon-generator",
+    "images-to-pdf": "./images-to-pdf",
+    "merge-pdf": "./merge-pdf",
+    "organize-pdf-pages": "./organize-pages",
+    "pdf-to-images": "./pdf-to-images",
+    "percentage-calculator": "./percentage-calculator",
+    "punjab-registry-estimator": "./punjab-registry-estimator",
+    "qr-generator": "./qr-generator",
+    "qr-scanner": "./qr-scanner",
+    "resize-image": "./image-resizer",
+    "split-pdf": "./split-pdf",
+    "watermark-pdf": "./watermark-pdf",
+    "word-counter": "./word-counter"
+  },
+  "scanned_at": "2026-12-10",
+  "tests": [
+    "scripts/test-crop-straighten.ts",
+    "scripts/test-qr-animation.ts",
+    "scripts/test-qr-payloads.ts",
+    "scripts/test-registry-v100.ts",
+    "scripts/test-rotation-burn.ts",
+    "scripts/test-worker-region.ts"
+  ],
+  "tool_components": {
+    "add-page-numbers.tsx": {
+      "browser_interfaces": [
+        "document",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/add-page-numbers.tsx",
+      "imports": [
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 333,
+      "react_or_next": true
+    },
+    "age-calculator.tsx": {
+      "browser_interfaces": [],
+      "client_component": true,
+      "file": "src/components/tools/age-calculator.tsx",
+      "imports": [
+        "lucide-react",
+        "react"
+      ],
+      "lines": 225,
+      "react_or_next": true
+    },
+    "compress-pdf.tsx": {
+      "browser_interfaces": [
+        "document",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/compress-pdf.tsx",
+      "imports": [
+        "pdf-render",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 400,
+      "react_or_next": true
+    },
+    "convert-image.tsx": {
+      "browser_interfaces": [
+        "document",
+        "Blob/File",
+        "URL.createObjectURL"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/convert-image.tsx",
+      "imports": [
+        "image-drop",
+        "image-utils",
+        "lucide-react",
+        "react",
+        "sonner"
+      ],
+      "lines": 513,
+      "react_or_next": true
+    },
+    "crop-image.tsx": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/crop-image.tsx",
+      "imports": [
+        "image-drop",
+        "image-utils",
+        "lucide-react",
+        "react",
+        "sonner"
+      ],
+      "lines": 657,
+      "react_or_next": true
+    },
+    "edit-pdf-metadata.tsx": {
+      "browser_interfaces": [
+        "document",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/edit-pdf-metadata.tsx",
+      "imports": [
+        "lucide-react",
+        "pdf-lib",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 277,
+      "react_or_next": true
+    },
+    "enhance-image/compare-slider.tsx": {
+      "browser_interfaces": [],
+      "client_component": true,
+      "file": "src/components/tools/enhance-image/compare-slider.tsx",
+      "imports": [
+        "lucide-react",
+        "react"
+      ],
+      "lines": 134,
+      "react_or_next": true
+    },
+    "enhance-image/enhance-tool.tsx": {
+      "browser_interfaces": [
+        "window",
+        "canvas2d",
+        "Blob/File",
+        "ImageData",
+        "URL.createObjectURL",
+        "localStorage",
+        "navigator"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/enhance-image/enhance-tool.tsx",
+      "imports": [
+        "compare-slider",
+        "enhance-image",
+        "file-handoff",
+        "image-utils",
+        "lucide-react",
+        "react"
+      ],
+      "lines": 768,
+      "react_or_next": true
+    },
+    "extract-pdf-text.tsx": {
+      "browser_interfaces": [
+        "Blob/File",
+        "navigator"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/extract-pdf-text.tsx",
+      "imports": [
+        "lucide-react",
+        "ocr-engine",
+        "pdf-render",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 325,
+      "react_or_next": true
+    },
+    "favicon-generator.tsx": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d",
+        "Blob/File",
+        "FileReader",
+        "URL.createObjectURL",
+        "navigator"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/favicon-generator.tsx",
+      "imports": [
+        "image-drop",
+        "image-utils",
+        "lucide-react",
+        "react",
+        "sonner"
+      ],
+      "lines": 547,
+      "react_or_next": true
+    },
+    "image-compressor.tsx": {
+      "browser_interfaces": [
+        "Blob/File",
+        "URL.createObjectURL"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/image-compressor.tsx",
+      "imports": [
+        "image-drop",
+        "image-utils",
+        "lucide-react",
+        "react",
+        "sonner"
+      ],
+      "lines": 742,
+      "react_or_next": true
+    },
+    "image-drop.tsx": {
+      "browser_interfaces": [
+        "window",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/image-drop.tsx",
+      "imports": [
+        "file-handoff",
+        "lucide-react",
+        "react"
+      ],
+      "lines": 95,
+      "react_or_next": true
+    },
+    "image-resizer.tsx": {
+      "browser_interfaces": [
+        "Blob/File",
+        "URL.createObjectURL"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/image-resizer.tsx",
+      "imports": [
+        "image-drop",
+        "image-utils",
+        "lucide-react",
+        "react",
+        "sonner"
+      ],
+      "lines": 913,
+      "react_or_next": true
+    },
+    "image-utils.ts": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d",
+        "Blob/File",
+        "ImageData",
+        "URL.createObjectURL"
+      ],
+      "client_component": false,
+      "file": "src/components/tools/image-utils.ts",
+      "imports": [
+        "heic-decode",
+        "jszip"
+      ],
+      "lines": 643,
+      "react_or_next": false
+    },
+    "images-to-pdf.tsx": {
+      "browser_interfaces": [
+        "Blob/File",
+        "URL.createObjectURL"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/images-to-pdf.tsx",
+      "imports": [
+        "image-drop",
+        "image-utils",
+        "lucide-react",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 371,
+      "react_or_next": true
+    },
+    "merge-pdf.tsx": {
+      "browser_interfaces": [
+        "document"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/merge-pdf.tsx",
+      "imports": [
+        "pdf-lib",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 219,
+      "react_or_next": true
+    },
+    "ocr-engine.ts": {
+      "browser_interfaces": [
+        "document"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/ocr-engine.ts",
+      "imports": [
+        "pdf-render",
+        "pdfjs-dist",
+        "tesseract.js"
+      ],
+      "lines": 156,
+      "react_or_next": false
+    },
+    "organize-pages.tsx": {
+      "browser_interfaces": [
+        "document"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/organize-pages.tsx",
+      "imports": [
+        "lucide-react",
+        "pdf-render",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 398,
+      "react_or_next": true
+    },
+    "pdf-editor-core.ts": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/pdf-editor-core.ts",
+      "imports": [
+        "fontkit",
+        "pdf-fonts",
+        "pdf-lib",
+        "pdf-render",
+        "pdf-utils",
+        "pdfjs-dist"
+      ],
+      "lines": 980,
+      "react_or_next": false
+    },
+    "pdf-editor.tsx": {
+      "browser_interfaces": [
+        "document",
+        "window",
+        "canvas2d",
+        "Blob/File",
+        "URL.createObjectURL",
+        "navigator"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/pdf-editor.tsx",
+      "imports": [
+        "image-utils",
+        "link",
+        "lucide-react",
+        "ocr-engine",
+        "pdf-editor-core",
+        "pdf-render",
+        "pdf-shared",
+        "pdf-utils",
+        "pdfjs-dist",
+        "react",
+        "sonner"
+      ],
+      "lines": 2171,
+      "react_or_next": true
+    },
+    "pdf-fonts.ts": {
+      "browser_interfaces": [
+        "document",
+        "fetch"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/pdf-fonts.ts",
+      "imports": [],
+      "lines": 100,
+      "react_or_next": false
+    },
+    "pdf-render.ts": {
+      "browser_interfaces": [
+        "document",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/pdf-render.ts",
+      "imports": [
+        "pdfjs-dist"
+      ],
+      "lines": 138,
+      "react_or_next": false
+    },
+    "pdf-shared.tsx": {
+      "browser_interfaces": [
+        "window",
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/pdf-shared.tsx",
+      "imports": [
+        "file-handoff",
+        "image-utils",
+        "lucide-react",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 567,
+      "react_or_next": true
+    },
+    "pdf-to-images.tsx": {
+      "browser_interfaces": [
+        "document",
+        "Blob/File",
+        "URL.createObjectURL"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/pdf-to-images.tsx",
+      "imports": [
+        "pdf-render",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 235,
+      "react_or_next": true
+    },
+    "pdf-utils.ts": {
+      "browser_interfaces": [
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/pdf-utils.ts",
+      "imports": [
+        "image-utils",
+        "pdf-lib"
+      ],
+      "lines": 248,
+      "react_or_next": false
+    },
+    "percentage-calculator.tsx": {
+      "browser_interfaces": [],
+      "client_component": true,
+      "file": "src/components/tools/percentage-calculator.tsx",
+      "imports": [
+        "react"
+      ],
+      "lines": 157,
+      "react_or_next": true
+    },
+    "punjab-registry-estimator.tsx": {
+      "browser_interfaces": [
+        "document",
+        "window",
+        "localStorage",
+        "navigator"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/punjab-registry-estimator.tsx",
+      "imports": [
+        "image-utils",
+        "lucide-react",
+        "pdf-lib",
+        "punjab-rates",
+        "punjab-registry-engine",
+        "punjab-strings",
+        "react",
+        "sonner",
+        "sr-export"
+      ],
+      "lines": 1285,
+      "react_or_next": true
+    },
+    "qr-batch.tsx": {
+      "browser_interfaces": [
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/qr-batch.tsx",
+      "imports": [
+        "image-utils",
+        "lucide-react",
+        "qr-style",
+        "react",
+        "sonner"
+      ],
+      "lines": 282,
+      "react_or_next": true
+    },
+    "qr-generator.tsx": {
+      "browser_interfaces": [
+        "document",
+        "window",
+        "canvas2d",
+        "Blob/File",
+        "localStorage",
+        "navigator"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/qr-generator.tsx",
+      "imports": [
+        "image-utils",
+        "lucide-react",
+        "qr-animation",
+        "qr-batch",
+        "qr-design-link",
+        "qr-payloads",
+        "qr-sheets",
+        "qr-style",
+        "react",
+        "sonner"
+      ],
+      "lines": 2306,
+      "react_or_next": true
+    },
+    "qr-scanner.tsx": {
+      "browser_interfaces": [
+        "document",
+        "window",
+        "canvas2d",
+        "Blob/File",
+        "ImageData",
+        "requestAnimationFrame",
+        "navigator"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/qr-scanner.tsx",
+      "imports": [
+        "image-utils",
+        "jsqr",
+        "lucide-react",
+        "qr-design-link",
+        "qr-payloads",
+        "qr-style",
+        "react",
+        "sonner"
+      ],
+      "lines": 849,
+      "react_or_next": true
+    },
+    "split-pdf.tsx": {
+      "browser_interfaces": [
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/split-pdf.tsx",
+      "imports": [
+        "lucide-react",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 206,
+      "react_or_next": true
+    },
+    "tool-page.tsx": {
+      "browser_interfaces": [],
+      "client_component": true,
+      "file": "src/components/tools/tool-page.tsx",
+      "imports": [
+        "link",
+        "lucide-react",
+        "react",
+        "site",
+        "tool-icon",
+        "tool-registry",
+        "tool-store",
+        "tools"
+      ],
+      "lines": 312,
+      "react_or_next": true
+    },
+    "tool-registry.tsx": {
+      "browser_interfaces": [],
+      "client_component": true,
+      "file": "src/components/tools/tool-registry.tsx",
+      "imports": [
+        "add-page-numbers",
+        "age-calculator",
+        "compress-pdf",
+        "convert-image",
+        "crop-image",
+        "dynamic",
+        "edit-pdf-metadata",
+        "enhance-tool",
+        "extract-pdf-text",
+        "favicon-generator",
+        "image-compressor",
+        "image-resizer",
+        "images-to-pdf",
+        "merge-pdf",
+        "organize-pages",
+        "pdf-editor",
+        "pdf-to-images",
+        "percentage-calculator",
+        "punjab-registry-estimator",
+        "qr-generator",
+        "qr-scanner",
+        "react",
+        "split-pdf",
+        "watermark-pdf",
+        "word-counter"
+      ],
+      "lines": 92,
+      "react_or_next": true
+    },
+    "watermark-pdf.tsx": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d"
+      ],
+      "client_component": true,
+      "file": "src/components/tools/watermark-pdf.tsx",
+      "imports": [
+        "fontkit",
+        "pdf-fonts",
+        "pdf-render",
+        "pdf-shared",
+        "pdf-utils",
+        "react",
+        "sonner"
+      ],
+      "lines": 421,
+      "react_or_next": true
+    },
+    "word-counter.tsx": {
+      "browser_interfaces": [],
+      "client_component": true,
+      "file": "src/components/tools/word-counter.tsx",
+      "imports": [
+        "lucide-react",
+        "react"
+      ],
+      "lines": 88,
+      "react_or_next": true
+    }
+  },
+  "version": "1.8.0 tree"
+}

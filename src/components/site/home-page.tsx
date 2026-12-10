@@ -7,6 +7,7 @@ import { ToolIndex } from "./tool-index";
 import { AdSlot } from "./ad-slot";
 import { ManifestoBand } from "./manifesto-band";
 import { PopularTools } from "./popular-tools";
+import { RegionPreference } from "./region-preference";
 import { CategoryCards } from "./category-cards";
 import { Faq } from "./faq";
 import { TOOLS } from "@/lib/tools";
@@ -24,13 +25,24 @@ import { TOOLS } from "@/lib/tools";
  * The hero no longer lifts its query into the index: the hero search is
  * self-contained (dropdown + /tools?q= hand-off) and the index below has
  * its own filter field.
+ *
+ * v1.9.0 (Priority 8): the homepage takes a `region` prop. The edge worker
+ * (src/worker.ts) picks which variant to serve for "/" — Pakistan visitors
+ * (or visitors who chose the Pakistan homepage) receive the variant built
+ * at /pk, which shows the Punjab Registry Estimator first in the featured
+ * cards; everyone else gets this global homepage with the same content as
+ * before. The region control sits under the figures strip on BOTH variants
+ * so a wrong country guess is always correctable in one click. Only the
+ * homepage promotion differs — every tool stays listed, searchable and
+ * reachable from every country.
  */
-export function HomePage() {
+export function HomePage({ region = "global" }: { region?: "global" | "pk" }) {
   return (
     <>
       <HomeHero />
       <StatsStrip />
-      <PopularTools />
+      <RegionPreference region={region} />
+      <PopularTools region={region} />
       <CategoryCards />
       <ManifestoBand />
       <TryTools />
