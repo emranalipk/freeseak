@@ -401,8 +401,19 @@ for (const [label, fgName, [tintFamily, tintA, bgToken, theme]] of COMPONENT_PAI
     fg = hexToRgb(CONST.mint);
     fg.a = 0.45;
     bg = resolve("var(--band)", theme);
+    if (!fg || !bg) {
+      compFail++;
+      console.error(`  ✗ ${label} — unresolved footer badge colour`);
+      continue;
+    }
     const r = ratio(fg, bg);
+    if (!Number.isFinite(r)) {
+      compFail++;
+      console.error(`  ✗ ${label} — invalid footer badge contrast calculation`);
+      continue;
+    }
     const pass = r >= 2.999;
+    if (!pass) compFail++;
     console.log(`  ${pass ? "✓" : "◇"} ${label} — ${r.toFixed(2)} (3:1 non-text; decorative reinforcement of the ${r >= 4.499 ? "AA text inside" : "badge text"})`);
     continue;
   }
