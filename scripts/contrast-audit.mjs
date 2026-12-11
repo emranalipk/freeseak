@@ -336,7 +336,7 @@ const HISTORICAL_PAIRS = {
   "light footer/manifesto: white at 40% on band": {
     theme: "light",
     scan: () => [
-      ...sourceUsageHits(/text-white\\/40/, ["src/components/site/footer.tsx", "src/components/site/manifesto-band.tsx"]),
+      ...sourceUsageHits(/text-white\/40/, ["src/components/site/footer.tsx", "src/components/site/manifesto-band.tsx"]),
       ...sourceUsageHits(/opacity-40/, ["src/components/site/manifesto-band.tsx"]),
     ],
     why: "the old 40% text formula is historical only when no 40% text opacity remains in the footer/manifesto components",
@@ -344,14 +344,14 @@ const HISTORICAL_PAIRS = {
   "dark footer/manifesto: white at 40% on band": {
     theme: "dark",
     scan: () => [
-      ...sourceUsageHits(/text-white\\/40/, ["src/components/site/footer.tsx", "src/components/site/manifesto-band.tsx"]),
+      ...sourceUsageHits(/text-white\/40/, ["src/components/site/footer.tsx", "src/components/site/manifesto-band.tsx"]),
       ...sourceUsageHits(/opacity-40/, ["src/components/site/manifesto-band.tsx"]),
     ],
     why: "the old 40% text formula is historical only when no 40% text opacity remains in the footer/manifesto components",
   },
   "placeholder muted-foreground at 50% on card": {
     theme: "light",
-    scan: () => sourceUsageHits(/placeholder:[^"]*(?:muted-foreground\\/50|opacity-50)/, ["src/components/site/hero-search.tsx"]),
+    scan: () => sourceUsageHits(/placeholder:[^"]*(?:muted-foreground\/50|opacity-50)/, ["src/components/site/hero-search.tsx"]),
     why: "the old 50% placeholder formula is historical only when the hero-search placeholder no longer applies 50% opacity",
   },
   "mint text on card (decorative use)": {
