@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import {
   canonicalMatchesPage,
@@ -58,4 +59,35 @@ test("browser audit targets the accessible theme control and fails skipped axe",
   assert.match(source, /header button\[aria-label\^="Theme:"\]/);
   assert.match(source, /hardFail\("axe-core accessibility audit did not run/);
   assert.match(source, /requiredChecksComplete/);
+});
+
+test("audit scripts have valid JavaScript syntax", () => {
+  for (const file of [
+    "scripts/browser-audit.mjs",
+    "scripts/contrast-audit.mjs",
+    "scripts/seo-preflight.mjs",
+    "scripts/seo-audit-utils.mjs",
+  ]) {
+    const result = spawnSync(process.execPath, ["--check", join(root, file)], { encoding: "utf8" });
+    assert.equal(result.status, 0, `${file} syntax check failed: ${result.stderr}`);
+  }
+});
+
+test("historical contrast exceptions require current-source scans", () => {
+  const source = readFileSync(join(root, "scripts/contrast-audit.mjs"), "utf8");
+  assert.match(source, /"light footer\/manifesto: white at 40% on band"[\s\S]*?sourceUsageHits/);
+  assert.match(source, /"placeholder muted-foreground at 50% on card"[\s\S]*?sourceUsageHits/);
+  assert.match(source, /historical formula has no source-scan rule; cannot assume it is unused/);
+});
+
+test("SEO preflight runs sitemap validation in preview and production", () => {
+  const source = readFileSync(join(root, "scripts/seo-preflight.mjs"), "utf8");
+  assert.match(source, /canonicalMatchesPage\(canonicals\[0\], SITE_URL, expectedRoute\)/);
+  assert.match(source, /const routeForSitemapUrl = \(value\) => sitemapRoute\(value, SITE_URL\)/);
+  assert.doesNotMatch(source, /if \(mode === "production"\)\s*\{\s*try\s*\{\s*const xml = read\(sitemapPath\)/);
+});
+
+test("the full contrast audit exits successfully on the current repository palette", () => {
+  const result = spawnSync(process.execPath, [join(root, "scripts/contrast-audit.mjs")], { encoding: "utf8" });
+  assert.equal(result.status, 0, `contrast audit failed:\\n${result.stdout}\\n${result.stderr}`);
 });
