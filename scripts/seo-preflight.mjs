@@ -344,13 +344,38 @@ const contentPages = walk(out).filter((p) => p.endsWith(".html") && !isAllowedNo
 const pathToOutFile = (path) => {
   /* "/pdf-tools" → out/pdf-tools.html | out/pdf-tools/index.html; "" → out/index.html */
   if (path === "" || path === "/") return join(out, "index.html");
-  const a = join(out, `${path}.html`);
-  if (statSync(a, { throwIfNoEntry: false })) return a;
-  const b = join(out, path.replace(/^\//, ""), "index.html");
-  if (statSync(b, { throwIfNoEntry: false })) return b;
-  const c = join(out, path.replace(/^\//, ""));
-  if (statSync(c, { throwIfNoEntry: false })) return c;
+  const clean = path.replace(/^\/+|\/+$/g, "");
+  const a = join(out, `${clean}.html`);
+  if (statSync(a, { throwIfNoEntry: false })?.isFile?.()) return a;
+  const b = join(out, clean, "index.html");
+  if (statSync(b, { throwIfNoEntry: false })?.isFile?.()) return b;
+  const c = join(out, clean);
+  if (statSync(c, { throwIfNoEntry: false })?.isFile?.()) return c;
   return null;
+};
+
+/* Convert an emitted HTML file back to its public route. This is used to
+   ensure a page cannot borrow another page's canonical URL. */
+const routeForHtml = (file) => {
+  const rel = relative(out, file).replace(/\\\\/g, "/");
+  if (rel === "index.html") return "/";
+  if (rel.endsWith("/index.html")) return `/${rel.slice(0, -"index.html".length - 1)}`;
+  if (rel.endsWith(".html")) return `/${rel.slice(0, -".html".length)}`;
+  return null;
+};
+const normalizedPath = (pathname) => {
+  const clean = pathname.replace(/\\/+$/, "");
+  return clean || "/";
+};
+const canonicalMatchesPage = (canonical, expectedRoute) => {
+  try {
+    const url = new URL(canonical);
+    return url.origin === SITE_URL &&
+      !url.search && !url.hash &&
+      normalizedPath(url.pathname) === normalizedPath(expectedRoute);
+  } catch {
+    return false;
+  }
 };
 
 /* 10 — metadata: every content page carries a unique, sane title and
@@ -376,7 +401,13 @@ const pathToOutFile = (path) => {
     if (!desc || !desc.trim()) issues.push("missing description");
     else if (desc.trim().length > 320) issues.push(`overlong description (${desc.trim().length} chars)`);
     if (canonicals.length !== 1) issues.push(`canonical count ${canonicals.length}`);
-    else if (canonicals[0] !== SITE_URL && !canonicals[0].startsWith(`${SITE_URL}/`)) issues.push(`canonical host ${canonicals[0]}`);
+    else {
+      const expectedRoute = routeForHtml(p);
+      if (!expectedRoute) issues.push("cannot derive expected route from emitted HTML path");
+      else if (!canonicalMatchesPage(canonicals[0], expectedRoute)) {
+        issues.push(`canonical does not match this page (expected ${expectedRoute}, got ${canonicals[0]})`);
+      }
+    }
     if (!ogTitle) issues.push("missing og:title");
     if (!ogDesc) issues.push("missing og:description");
     if (!lang) issues.push("missing html lang");
@@ -411,14 +442,28 @@ if (mode === "production") {
     const xml = read(sitemapPath);
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((mm) => mm[1]);
     const dup = locs.filter((u, i) => locs.indexOf(u) !== i);
-    if (dup.length === 0) ok(`sitemap integrity: no duplicate URLs among ${locs.length}`);
+    if (locs.length === 0) bad("sitemap integrity: sitemap contains no <loc> entries");
+    else if (dup.length === 0) ok(`sitemap integrity: no duplicate URLs among ${locs.length}`);
     else bad(`sitemap integrity: ${dup.length} duplicate URL(s): ${dup.slice(0, 3).join(", ")}`);
 
+    const invalidUrls = [];
+    const routeForSitemapUrl = (value) => {
+      try {
+        const url = new URL(value);
+        if (url.origin !== SITE_URL || url.search || url.hash) return null;
+        return normalizedPath(url.pathname);
+      } catch {
+        return null;
+      }
+    };
     const phantom = [];
     for (const u of locs) {
-      const path = u === SITE_URL ? "" : u.slice(SITE_URL.length).replace(/\/$/, "");
-      if (!pathToOutFile(path)) phantom.push(u);
+      const route = routeForSitemapUrl(u);
+      if (route === null) invalidUrls.push(u);
+      else if (!pathToOutFile(route)) phantom.push(u);
     }
+    if (invalidUrls.length === 0) ok("sitemap integrity: all URLs use the exact canonical origin and contain no query or fragment");
+    else bad(`sitemap integrity: invalid sitemap URL(s): ${invalidUrls.slice(0, 4).join(", ")}`);
     if (phantom.length === 0) ok(`sitemap integrity: every sitemap URL resolves to an emitted page (${locs.length} checked)`);
     else bad(`sitemap integrity: ${phantom.length} sitemap URL(s) with NO emitted page (phantom routes): ${phantom.slice(0, 3).join(", ")}`);
 
@@ -432,17 +477,22 @@ if (mode === "production") {
     else bad(`sitemap integrity: noindex pages listed in sitemap: ${noindexListed.join(", ")}`);
 
     /* 13 — every content page's canonical must be in the sitemap */
-    const locSet = new Set(
-      locs.map((u) => (u === SITE_URL ? "" : u.slice(SITE_URL.length).replace(/\/$/, ""))),
-    );
+    const locSet = new Set(locs.map(routeForSitemapUrl).filter((route) => route !== null));
     const notListed = [];
+    const wrongPage = [];
     for (const p of contentPages) {
       const html = read(p);
       const canonical = (html.match(/<link rel="canonical" href="([^"]*)"/) || [])[1];
-      if (!canonical) continue;
-      const path = canonical === `${SITE_URL}/` ? "" : canonical.slice(SITE_URL.length).replace(/\/$/, "");
-      if (!locSet.has(path)) notListed.push(`${relative(out, p)} → ${canonical}`);
+      const expectedRoute = routeForHtml(p);
+      if (!canonical || !expectedRoute) continue;
+      const canonicalRoute = routeForSitemapUrl(canonical);
+      if (canonicalRoute !== normalizedPath(expectedRoute)) {
+        wrongPage.push(`${relative(out, p)} expected ${expectedRoute}, got ${canonical}`);
+      }
+      if (!locSet.has(canonicalRoute)) notListed.push(`${relative(out, p)} → ${canonical}`);
     }
+    if (wrongPage.length === 0) ok(`canonical ownership: every content page points to its own route (${contentPages.length} checked)`);
+    else bad(`canonical ownership: ${wrongPage.length} page(s) point to a different/invalid canonical — ${wrongPage.slice(0, 4).join("; ")}`);
     if (notListed.length === 0) ok(`canonical agreement: all ${contentPages.length} content-page canonicals are in the sitemap`);
     else bad(`canonical agreement: ${notListed.length} canonical(s) missing from the sitemap — ${notListed.slice(0, 3).join("; ")}`);
   } catch {
