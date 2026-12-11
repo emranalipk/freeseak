@@ -9,6 +9,7 @@ import {
   normalizeRoutePath,
   routeFromHtmlPath,
   sitemapRoute,
+  isApplicationStateFragment,
 } from "./seo-audit-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,6 +38,14 @@ test("canonical must belong to the exact page and canonical origin", () => {
   assert.equal(canonicalMatchesPage(`${site}/tools/enhance-image#section`, site, "/tools/enhance-image"), false);
   assert.equal(canonicalMatchesPage(`https://user@freeseak.com/tools/enhance-image`, site, "/tools/enhance-image"), false);
   assert.equal(canonicalMatchesPage("/tools/enhance-image", site, "/tools/enhance-image"), false);
+});
+
+test("QR share payload fragments are application state, not DOM anchors", () => {
+  assert.equal(isApplicationStateFragment("d=eyJ2IjoxLCJlIjoiSCJ9"), true);
+  assert.equal(isApplicationStateFragment("mode=wifi&size=512"), true);
+  assert.equal(isApplicationStateFragment("section=pricing"), true);
+  assert.equal(isApplicationStateFragment("getting-started"), false);
+  assert.equal(isApplicationStateFragment(""), false);
 });
 
 test("sitemap URLs must be absolute, canonical, and free of query/hash", () => {
