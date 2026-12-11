@@ -484,12 +484,13 @@ const routeForHtml = (file) => routeFromHtmlPath(relative(out, file));
   for (const p of contentPages) {
     const html = read(p);
     const rel = relative(out, p);
-    for (const m of html.matchAll(/\bhref\s*=\s*(["'])(\/[^"']*)\1/gi)) {
+    for (const m of html.matchAll(/\bhref\s*=\s*(["'])(\/[^"']*|#[^"']*)\1/gi)) {
       const raw = m[2];
       if (/^\/\//.test(raw)) continue; /* protocol-relative = external */
-      const [pathAndQuery, fragment = ""] = raw.split("#", 2);
+      const isFragmentOnly = raw.startsWith("#");
+      const [pathAndQuery, fragment = ""] = isFragmentOnly ? ["", raw.slice(1)] : raw.split("#", 2);
       const clean = pathAndQuery.split("?")[0] || "/";
-      const target = pathToOutFile(clean);
+      const target = isFragmentOnly ? p : pathToOutFile(clean);
       if (!target) {
         broken.push(`${rel} → ${raw}`);
         continue;
