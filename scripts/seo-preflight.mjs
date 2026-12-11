@@ -357,7 +357,7 @@ const pathToOutFile = (path) => {
 /* Convert an emitted HTML file back to its public route. This is used to
    ensure a page cannot borrow another page's canonical URL. */
 const routeForHtml = (file) => {
-  const rel = relative(out, file).replace(/\\\\/g, "/");
+  const rel = relative(out, file).replace(/\\/g, "/");
   if (rel === "index.html") return "/";
   if (rel.endsWith("/index.html")) return `/${rel.slice(0, -"index.html".length - 1)}`;
   if (rel.endsWith(".html")) return `/${rel.slice(0, -".html".length)}`;
