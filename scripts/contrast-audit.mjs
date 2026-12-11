@@ -298,6 +298,18 @@ const COMPONENT_PAIRS = [
 /* M0 pairs whose class no longer exists bare in the source: verify by scan.
    Returns file:line hits for a class pattern, skipping lines that carry a
    dark: companion and skipping files whose usage context is documented. */
+function sourceUsageHits(pattern, files) {
+  const hits = [];
+  for (const file of files) {
+    const p = join(root, file);
+    if (!statSync(p, { throwIfNoEntry: false })) continue;
+    readFileSync(p, "utf8").split("\n").forEach((line, i) => {
+      pattern.lastIndex = 0;
+      if (pattern.test(line)) hits.push(`${file}:${i + 1}`);
+    });
+  }
+  return hits;
+}
 function bareUsageHits(pattern, excludeFiles) {
   const walk = (dir) => {
     const out = [];
@@ -312,6 +324,7 @@ function bareUsageHits(pattern, excludeFiles) {
   for (const p of walk(join(root, "src"))) {
     if (excludeFiles.some((f) => p.endsWith(f))) continue;
     readFileSync(p, "utf8").split("\n").forEach((line, i) => {
+      pattern.lastIndex = 0;
       if (pattern.test(line) && !/dark:text-mint\b/.test(line)) {
         hits.push(`${p.replace(root + "/", "")}:${i + 1}`);
       }
@@ -320,6 +333,27 @@ function bareUsageHits(pattern, excludeFiles) {
   return hits;
 }
 const HISTORICAL_PAIRS = {
+  "light footer/manifesto: white at 40% on band": {
+    theme: "light",
+    scan: () => [
+      ...sourceUsageHits(/text-white\\/40/, ["src/components/site/footer.tsx", "src/components/site/manifesto-band.tsx"]),
+      ...sourceUsageHits(/opacity-40/, ["src/components/site/manifesto-band.tsx"]),
+    ],
+    why: "the old 40% text formula is historical only when no 40% text opacity remains in the footer/manifesto components",
+  },
+  "dark footer/manifesto: white at 40% on band": {
+    theme: "dark",
+    scan: () => [
+      ...sourceUsageHits(/text-white\\/40/, ["src/components/site/footer.tsx", "src/components/site/manifesto-band.tsx"]),
+      ...sourceUsageHits(/opacity-40/, ["src/components/site/manifesto-band.tsx"]),
+    ],
+    why: "the old 40% text formula is historical only when no 40% text opacity remains in the footer/manifesto components",
+  },
+  "placeholder muted-foreground at 50% on card": {
+    theme: "light",
+    scan: () => sourceUsageHits(/placeholder:[^"]*(?:muted-foreground\\/50|opacity-50)/, ["src/components/site/hero-search.tsx"]),
+    why: "the old 50% placeholder formula is historical only when the hero-search placeholder no longer applies 50% opacity",
+  },
   "mint text on card (decorative use)": {
     theme: "light",
     scan: () =>
@@ -373,8 +407,6 @@ for (const [theme, label, need, _size, before] of M0) {
   } else if (exception) {
     exceptions.push(label);
     console.log(`  ◇ ${labelTxt} — ${r.toFixed(2)} < ${need} — DOCUMENTED EXCEPTION (${spec.note || "decorative-informational boundary / export-engine output — see script header"})`);
-  } else if (historical) {
-    console.log(`  ◦ ${labelTxt} — historical formula ${r.toFixed(2)} < ${need} (no longer used in source — see note)`);
   } else if (HISTORICAL_PAIRS[label]) {
     const hits = HISTORICAL_PAIRS[label].scan();
     if (hits.length === 0) {
@@ -384,6 +416,10 @@ for (const [theme, label, need, _size, before] of M0) {
       stillFailing.push([label, r.toFixed(2)]);
       console.log(`  ✗ ${labelTxt} — now ${r.toFixed(2)} < ${need} — bare usages: ${hits.slice(0, 4).join(", ")}`);
     }
+  } else if (historical) {
+    failNow++;
+    stillFailing.push([label, "HISTORICAL_NOT_VERIFIED"]);
+    console.error(`  ✗ ${labelTxt} — historical formula has no source-scan rule; cannot assume it is unused`);
   } else {
     failNow++;
     stillFailing.push([label, r.toFixed(2)]);
