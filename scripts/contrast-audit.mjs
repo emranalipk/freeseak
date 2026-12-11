@@ -449,8 +449,9 @@ for (const [label, fgName, [tintFamily, tintA, bgToken, theme]] of COMPONENT_PAI
       continue;
     }
     const pass = r >= 2.999;
-    if (!pass) compFail++;
-    console.log(`  ${pass ? "✓" : "◇"} ${label} — ${r.toFixed(2)} (3:1 non-text; decorative reinforcement of the ${r >= 4.499 ? "AA text inside" : "badge text"})`);
+    /* This is a decorative border, not required to identify the control;
+       retain the documented non-required contrast observation. */
+    console.log(`  ${pass ? "✓" : "◇"} ${label} — ${r.toFixed(2)} (3:1 non-text observation; decorative reinforcement of the ${r >= 4.499 ? "AA text inside" : "badge text"})`);
     continue;
   }
   if (fgName.startsWith("#")) fg = hexToRgb(fgName);
