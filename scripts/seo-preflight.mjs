@@ -13,8 +13,10 @@
  *   1. ZERO occurrences of "noindex" anywhere in the build output
  *   2. robots.txt carries the real sitemap line
  *   3. _headers carries no noindex outside the scoped /pk variant (v1.9.0)
- *   4. sitemap.xml exists, every URL starts with SITE_URL, and the workers.dev
- *      host string appears nowhere in the output
+ *   4. sitemap.xml is validated in BOTH modes: exact canonical origin,
+ *      emitted-page resolution, duplicate/noindex exclusion, and page-owned
+ *      canonical agreement. Production additionally rejects workers.dev
+ *      host strings in the output.
  *   5. every sitemap URL has an explicit ROUTE_DATES entry (v1.8.0, M5 —
  *      no silent fallback to the homepage date)
  *   6. the tool count agrees between catalogue, sitemap and every
@@ -414,10 +416,11 @@ const routeForHtml = (file) => routeFromHtmlPath(relative(out, file));
   else bad(`metadata problems on ${metaBad.length} page(s) — first: ${metaBad.slice(0, 4).join(" | ")}`);
 }
 
-/* 11+13 — sitemap integrity and canonical↔sitemap agreement (production).
-   The validator must not silently pass when a tool route is missing from
-   the sitemap, a sitemap URL has no emitted page, or a page's canonical
-   is not in the sitemap. */
+/* 11+13 — sitemap integrity and canonical↔sitemap agreement (both modes).
+   The sitemap is emitted in preview as well as production, so its route
+   integrity is checked in both. The validator must not silently pass when
+   a tool route is missing, a URL has no emitted page, or a page borrows a
+   different page's canonical URL. */
 {
   try {
     const xml = read(sitemapPath);
