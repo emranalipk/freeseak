@@ -29,15 +29,34 @@
  *     the selfie camera is in use instead of a mysterious mirror image).
  *   - The <video> gets `muted`/`playsInline` set as DOM properties too
  *     (React's muted prop does not always reach the attribute iOS Safari
- *     checks) and play() is retried once after loadedmetadata — the two
- *     quirks that leave iOS showing a frozen first frame.
+ *     checks).
  *   - Permission denial, a camera held by another app and unsupported /
  *     insecure contexts each get their own message with a Retry action and
  *     the photo upload is always offered as the way forward.
  *   - Front/rear switching where the device exposes more than one camera.
  *   - The stream is stopped when scanning ends, when the camera is
- *     switched and on unmount; decoding starts only once the video is
- *     really delivering frames (readyState ≥ 2).
+ *     switched and on unmount.
+ *
+ * v1.9.1 (Correction B) — reliable startup. The attach/play sequence moved
+ * into src/lib/camera-session.ts (testable, bounded, cancellable). What the
+ * component now guarantees:
+ *   - `active` is set ONLY after the session confirms real frame readiness
+ *     (readyState ≥ 2 with videoWidth/videoHeight > 0) AND video.play()
+ *     succeeded — a first play() failure runs the bounded metadata
+ *     recovery and retries EXACTLY once; a second failure is a real error
+ *     state with full stream cleanup, never silently ignored (the v1.9.0
+ *     code swallowed it and could show "Looking for a code" over a dead
+ *     video);
+ *   - every readiness wait is event-driven with a bounded timeout, so a
+ *     missing `loadedmetadata` cannot stall startup forever;
+ *   - a generation guard (attemptRef) makes repeated Retry/switch presses
+ *     and Stop-during-startup safe: a stale attempt stops its own tracks
+ *     and emits nothing, so it can never overwrite a newer attempt;
+ *   - the <video> element is mounted from the start and is visible during
+ *     `starting`, so attach/play never waits on a render cycle — no
+ *     circular dependency between rendering and camera activation.
+ *   The startup sequence itself (request → attach → readiness → play →
+ *   confirm frames) is documented in src/lib/camera-session.ts.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -63,6 +82,7 @@ import { downloadBlob, imageErrorMessage, loadImageFile } from "./image-utils";
 import { classifyQrContent, type QrContentClass } from "@/lib/qr-payloads";
 import { DEFAULT_STYLE, renderQrCanvas } from "@/lib/qr-style";
 import { buildDesignHref } from "@/lib/qr-design-link";
+import { runCameraStartup } from "@/lib/camera-session";
 
 interface ScanResult {
   raw: string;
@@ -232,42 +252,10 @@ function safetyHints(raw: string): SafetyNote[] {
   return out;
 }
 
-/* ---- camera error mapping -------------------------------------------------- */
-
-/**
- * One place that turns a getUserMedia failure into (state, instructions).
- * The instructions name the actual browser settings path — "permission
- * denied" with no next step is how a scanner gets abandoned on mobile.
- */
-function cameraFailure(err: unknown): { state: CameraState; message: string } {
-  const name = err instanceof DOMException ? err.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") {
-    return {
-      state: "denied",
-      message:
-        "Camera permission was denied. To allow it: Android Chrome — tap the lock (or ⓘ) icon beside the address bar, open Permissions → Camera → Allow, then press Retry below. iPhone Safari — open Settings → Apps → Safari → Camera → Allow (then reload this page). You can always scan from a photo instead.",
-    };
-  }
-  if (name === "NotReadableError" || name === "TrackStartError") {
-    return {
-      state: "inuse",
-      message:
-        "The camera is busy — another app or browser tab is using it right now. Close the other app or tab, then press Retry.",
-    };
-  }
-  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return {
-      state: "error",
-      message:
-        "No camera was found on this device. Scan from a photo or screenshot below — it reads the same codes.",
-    };
-  }
-  return {
-    state: "error",
-    message:
-      "The camera could not be started — this happens after an interrupted permission prompt or a browser hiccup. Press Retry, or scan from a photo instead.",
-  };
-}
+/* ---- camera error mapping --------------------------------------------------
+   Moved to src/lib/camera-session.ts in v1.9.1 so the getUserMedia →
+   state/message mapping is unit-testable (scripts/test-camera-session.ts);
+   the component imports cameraFailure() from there. */
 
 export function QrScanner() {
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -284,13 +272,23 @@ export function QrScanner() {
   const rafRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const facingRef = useRef<"environment" | "user">("environment");
+  /* v1.9.1: generation guard — bumped by stopCamera and by every new
+     beginScan. Any in-flight startup whose generation no longer matches
+     is stale: it cleans up its own stream and emits nothing, so a late
+     async attempt can never overwrite a newer one (and repeated Retry
+     presses can never stack streams). */
+  const attemptRef = useRef(0);
 
   const stopTracks = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    if (videoRef.current && videoRef.current.srcObject) {
+      videoRef.current.srcObject = null;
+    }
   }, []);
 
   const stopCamera = useCallback(() => {
+    attemptRef.current += 1; /* invalidates any in-flight startup attempt */
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -301,7 +299,7 @@ export function QrScanner() {
     setCanSwitch(false);
   }, [stopTracks]);
 
-  /* leaving the page must release the camera */
+  /* leaving the page must release the camera (and invalidate attempts) */
   useEffect(() => stopCamera, [stopCamera]);
 
   const showResult = (raw: string, klass: QrContentClass) => {
@@ -360,10 +358,11 @@ export function QrScanner() {
   };
 
   /**
-   * Start (or restart) the camera facing `mode`. The rear camera is asked
-   * for EXACTLY first — `ideal` alone would silently hand a single-lens
-   * device's selfie camera to the user. Only a reported constraint failure
-   * relaxes the request, and the fallback is surfaced in the UI.
+   * Start (or restart) the camera facing `mode`. The request → attach →
+   * readiness → play → confirm sequence lives in camera-session.ts; this
+   * wrapper owns the React state, the generation guard and the decode
+   * loop. `active` is set only when the session reports a ready, playing,
+   * frame-producing video.
    */
   const beginScan = useCallback(
     async (mode: "environment" | "user") => {
@@ -375,12 +374,6 @@ export function QrScanner() {
       setCameraNotice("");
       setCameraError("");
       facingRef.current = mode;
-      /* stop a previous stream first — switching camera must not stack tracks */
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      stopTracks();
 
       const unsupported = (why: string) => {
         setCameraState("unsupported");
@@ -400,122 +393,67 @@ export function QrScanner() {
         return;
       }
 
+      /* fresh attempt: invalidate any in-flight one, then tear down the
+         previous capture so repeated Retry never stacks streams */
+      attemptRef.current += 1;
+      const gen = attemptRef.current;
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      stopTracks();
       setCameraState("starting");
-      const exact: MediaTrackConstraints = {
-        facingMode: { exact: mode },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-      };
-      const relaxed: MediaTrackConstraints = {
-        facingMode: { ideal: mode },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-      };
 
-      let stream: MediaStream;
-      let relaxedFallback = false;
-      try {
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: exact,
-            audio: false,
-          });
-        } catch (firstErr) {
-          /* the device reports no such lens (single camera, most desktops):
-             relax to a preference — but never silently pretend the rear
-             camera is running; the settings read below names what we got */
-          const name = firstErr instanceof DOMException ? firstErr.name : "";
-          if (name === "OverconstrainedError" || name === "NotFoundError") {
-            relaxedFallback = true;
-            stream = await navigator.mediaDevices.getUserMedia({
-              video: relaxed,
-              audio: false,
-            });
-          } else {
-            throw firstErr;
-          }
-        }
-      } catch (err) {
-        stopTracks();
-        const failure = cameraFailure(err);
-        setCameraState(failure.state);
-        setCameraError(failure.message);
-        return;
-      }
-
-      streamRef.current = stream;
-
-      /* name the camera we actually got — no silent front-camera swap */
-      const track = stream.getVideoTracks()[0];
-      const settings = (track?.getSettings?.() ?? {}) as MediaTrackSettings;
-      if (mode === "environment" && settings.facingMode && settings.facingMode !== "environment") {
-        setCameraNotice(
-          "No rear camera was available, so the front (selfie) camera is in use. Switch camera below if the device has a rear lens.",
-        );
-      } else if (relaxedFallback && !settings.facingMode) {
-        setCameraNotice(
-          "This device didn't report a rear-camera lens — its default camera is in use.",
-        );
-      }
-
-      setCameraState("active");
-      /* one frame later the <video> element is mounted with the visible class */
-      await new Promise<void>((res) => requestAnimationFrame(() => res()));
-      const video = videoRef.current;
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext("2d", { willReadFrequently: true });
-      if (!video || !canvas || !ctx) {
-        stopCamera();
-        return;
-      }
-      video.srcObject = stream;
-      /* iOS Safari checks the DOM attributes, not just the properties —
-         React's muted prop alone has a history of not reaching them */
-      video.muted = true;
-      video.playsInline = true;
-      video.setAttribute("muted", "");
-      video.setAttribute("playsinline", "");
-      try {
-        await video.play();
-      } catch {
-        /* iOS sometimes needs the metadata before play() is allowed */
-        await new Promise<void>((res) => {
-          if (video.readyState >= 1) res();
-          else video.addEventListener("loadedmetadata", () => res(), { once: true });
-        });
-        await video.play().catch(() => undefined);
-      }
 
-      /* front/rear switching is offered only when the device really has
-         more than one camera (labels arrive only after permission) */
-      try {
-        const devs = await navigator.mediaDevices.enumerateDevices();
-        setCanSwitch(devs.filter((d) => d.kind === "videoinput").length > 1);
-      } catch {
-        setCanSwitch(false);
-      }
-
-      const tick = () => {
-        if (!streamRef.current) return; /* stopped */
-        if (video.readyState >= 2 && video.videoWidth > 0) {
-          const w = video.videoWidth;
-          const h = video.videoHeight;
-          canvas.width = w;
-          canvas.height = h;
-          ctx.drawImage(video, 0, 0, w, h);
-          const raw = decodeImageData(
-            ctx.getImageData(0, 0, w, h),
-            "dontInvert",
-          );
-          if (raw) {
-            stopCamera();
-            showResult(raw, classifyQrContent(raw));
+      await runCameraStartup({
+        mode,
+        getUserMedia: (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+        video: videoRef.current,
+        isCancelled: () => gen !== attemptRef.current,
+        enumerateDevices: () => navigator.mediaDevices.enumerateDevices(),
+        onEvent: (evt) => {
+          if (evt.type === "notice") {
+            setCameraNotice(evt.text);
             return;
           }
-        }
-        rafRef.current = requestAnimationFrame(tick);
-      };
-      rafRef.current = requestAnimationFrame(tick);
+          if (evt.type === "failure") {
+            setCameraState(evt.state);
+            setCameraError(evt.message);
+            return;
+          }
+          /* ready — the video is attached, playing and producing frames */
+          streamRef.current = evt.stream;
+          setCanSwitch(evt.canSwitch);
+          setCameraState("active");
+          if (!canvas || !ctx) {
+            /* preview works; without the scratch canvas there is nothing
+               to decode into — stop cleanly instead of half-running */
+            stopCamera();
+            return;
+          }
+          const video = videoRef.current;
+          const tick = () => {
+            if (gen !== attemptRef.current || !streamRef.current) return; /* stopped/stale */
+            if (video && video.readyState >= 2 && video.videoWidth > 0) {
+              const w = video.videoWidth;
+              const h = video.videoHeight;
+              canvas.width = w;
+              canvas.height = h;
+              ctx.drawImage(video, 0, 0, w, h);
+              const raw = decodeImageData(ctx.getImageData(0, 0, w, h), "dontInvert");
+              if (raw) {
+                stopCamera();
+                showResult(raw, classifyQrContent(raw));
+                return;
+              }
+            }
+            rafRef.current = requestAnimationFrame(tick);
+          };
+          rafRef.current = requestAnimationFrame(tick);
+        },
+      });
     },
     [stopCamera, stopTracks],
   );
@@ -598,8 +536,11 @@ export function QrScanner() {
             playsInline
             muted
             aria-label="Live camera preview"
+            /* visible from `starting` on: the startup sequence attaches and
+               plays the stream while the starting panel is overlaid — no
+               render/attach circular dependency (v1.9.1 Correction B-D) */
             className={
-              cameraActive
+              cameraState === "starting" || cameraActive
                 ? "h-full w-full rounded-lg object-cover"
                 : "hidden"
             }

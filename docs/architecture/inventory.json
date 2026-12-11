@@ -1,5 +1,13 @@
 {
   "lib_modules": {
+    "camera-session.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/camera-session.ts",
+      "imports": [],
+      "lines": 366,
+      "react_or_next": false
+    },
     "enhance-image.ts": {
       "browser_interfaces": [
         "document",
@@ -38,7 +46,7 @@
       "client_component": false,
       "file": "src/lib/home-variant.ts",
       "imports": [],
-      "lines": 115,
+      "lines": 131,
       "react_or_next": false
     },
     "punjab-rates.ts": {
@@ -257,11 +265,13 @@
   },
   "scanned_at": "2026-12-10",
   "tests": [
+    "scripts/test-camera-session.ts",
     "scripts/test-crop-straighten.ts",
     "scripts/test-qr-animation.ts",
     "scripts/test-qr-payloads.ts",
     "scripts/test-registry-v100.ts",
     "scripts/test-rotation-burn.ts",
+    "scripts/test-worker-edge.ts",
     "scripts/test-worker-region.ts"
   ],
   "tool_components": {
@@ -776,6 +786,7 @@
       "client_component": true,
       "file": "src/components/tools/qr-scanner.tsx",
       "imports": [
+        "camera-session",
         "image-utils",
         "jsqr",
         "lucide-react",
@@ -785,7 +796,7 @@
         "react",
         "sonner"
       ],
-      "lines": 849,
+      "lines": 789,
       "react_or_next": true
     },
     "split-pdf.tsx": {
@@ -886,5 +897,5 @@
       "react_or_next": true
     }
   },
-  "version": "1.8.0 tree"
+  "version": "1.9.0 tree"
 }

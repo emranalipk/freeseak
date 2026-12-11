@@ -22,6 +22,8 @@
  *   7. every emitted JSON-LD block parses as JSON (v1.8.0, M5)
  *   8. CATEGORY counts agree with the catalogue everywhere — built HTML
  *      AND README/docs (v1.9.0, Priority 4; runs in BOTH modes)
+ *   9. camera policy is exactly camera=(self) in the generated _headers
+ *      (v1.9.1, Correction B-G — the V1.9.0 camera=() root cause guard)
  *
  * Rule 3: SITE_URL is parsed from src/lib/site.ts, never hardcoded here.
  */
@@ -297,6 +299,29 @@ try {
   }
 } catch (e) {
   bad(`category counts: check failed to run — ${String(e).slice(0, 80)}`);
+}
+
+/* 9 — v1.9.1 (Correction B-G): camera policy guard. The V1.9.0 root cause
+   of the dead QR camera was a generated `Permissions-Policy: camera=()`;
+   the fix is `camera=(self)` in scripts/seo-mode.mjs. This guard (both
+   modes, against the GENERATED ./out/_headers) fails the build if the
+   blanket camera block ever returns or if the policy is broadened to
+   third-party origins. */
+try {
+  const headers = read(headersPath);
+  const policy = headers.match(/Permissions-Policy:\s*(.+)/)?.[1] ?? "";
+  /* the camera directive must appear exactly once, granted to (self) and
+     nobody else — anything else ((), *, or a third-party allowlist) fails */
+  const cameraDirectives = policy.match(/camera=\([^)]*\)/g) ?? [];
+  const okPolicy =
+    cameraDirectives.length === 1 && cameraDirectives[0] === "camera=(self)";
+  if (okPolicy) {
+    ok("camera policy: camera=(self) — own origin only, no blanket deny");
+  } else {
+    bad(`camera policy: expected exactly camera=(self) in "./out/_headers", found "${policy.trim()}"`);
+  }
+} catch (e) {
+  bad(`camera policy: check failed to run — ${String(e).slice(0, 80)}`);
 }
 
 console.log(

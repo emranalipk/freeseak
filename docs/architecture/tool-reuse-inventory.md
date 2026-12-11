@@ -135,11 +135,35 @@ this document authorises moving or rewriting code by itself.
 - Import scan on the delivered tree (regenerable:
   `python3 scripts/m4b_inventory.py`): the foundation imports no tool
   component; no engine module imports React or Next.js — 0 problems.
-- Engine tests present in the repo: `test-rotation-burn.ts` (imports the
-  real `pdf-editor-core.ts`), `test-crop-straighten.ts` (300-case property
-  test of the geometry), `test-qr-payloads.ts`, `test-qr-animation.ts`,
-  `test-registry-v100.ts` (imports the real `punjab-registry-engine.ts`),
-  `test-worker-region.ts` (v1.9.0 homepage region decision, 42 checks).
+- The repo carries EIGHT test scripts, in three categories (v1.9.1: the
+  v1.9.0 text counted six, and mixed the categories):
+
+  *Engine/functionality tests* — they import the real processing modules
+  and prove behaviour, not routing:
+    - `test-rotation-burn.ts` — imports the real `pdf-editor-core.ts`
+      (24 render checks, vector + raster paths at 0/90/180/270°);
+    - `test-crop-straighten.ts` — 300-case property test of the crop/
+      straighten geometry;
+    - `test-qr-payloads.ts` — QR payload builders, classification,
+      contrast and the design-link codec (fragment round-trips, legacy
+      `?d=` restore, the strip snippet);
+    - `test-qr-animation.ts` — the GIF/APNG encoder round-trips;
+    - `test-registry-v100.ts` — imports the real `punjab-registry-engine.ts`;
+    - `test-camera-session.ts` — v1.9.1: drives the real camera-startup
+      sequence (`src/lib/camera-session.ts`) with mocked media devices and
+      a mocked video element (bounded waits, single playback retry, stream
+      cleanup, cancellation; 63 checks).
+
+  *Homepage-region decision tests* — routing policy, not engines:
+    - `test-worker-region.ts` — the pure `pickHomeVariant()` decision
+      (crawler-first precedence, human override/cookie ladder, country
+      fallbacks; v1.9.1 order, 49 checks).
+
+  *Worker edge integration tests* — the real worker `fetch` against the
+  built output; requires a build first (reads `./out`):
+    - `test-worker-edge.ts` — canonical-host redirects, staging noindex
+      with no variant bypass, crawler integration, homepage cache
+      isolation, failure fallbacks (v1.9.1).
 - The 23-route registry maps every tool id to exactly one component
   (`tool-registry.tsx`); the scan resolves all 23 and fails loudly if one
   goes missing.
