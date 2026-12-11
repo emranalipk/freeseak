@@ -476,29 +476,49 @@ const routeForHtml = (file) => routeFromHtmlPath(relative(out, file));
   }
 }
 
-/* 12 — broken internal links. Every href="/…" anchor on a content page
-   must resolve to an emitted page or an emitted asset. External links,
-   fragment-only hrefs and protocol-relative URLs are out of scope. */
+/* 12 — broken internal links. Inspect single- and double-quoted root
+   hrefs, resolve their emitted page/asset, and validate page fragments too. */
 {
   const ASSET_RE = /\.(png|jpe?g|webp|gif|svg|ico|woff2?|ttf|css|js|mjs|json|txt|xml|webmanifest)$/i;
   const broken = [];
   for (const p of contentPages) {
     const html = read(p);
     const rel = relative(out, p);
-    for (const m of html.matchAll(/href="(\/[^"]*)"/g)) {
-      const raw = m[1];
+    for (const m of html.matchAll(/\bhref\s*=\s*(["'])(\/[^"']*)\1/gi)) {
+      const raw = m[2];
       if (/^\/\//.test(raw)) continue; /* protocol-relative = external */
-      const clean = raw.split("#")[0].split("?")[0];
-      if (clean === "/" || clean === "") continue; /* homepage resolves */
-      if (!pathToOutFile(clean)) {
+      const [pathAndQuery, fragment = ""] = raw.split("#", 2);
+      const clean = pathAndQuery.split("?")[0] || "/";
+      const target = pathToOutFile(clean);
+      if (!target) {
         broken.push(`${rel} → ${raw}`);
-      } else if (ASSET_RE.test(clean) === false && /\.[a-z0-9]+$/i.test(clean)) {
-        /* some other extension we do not emit — treat as broken too */
+        continue;
+      }
+      if (ASSET_RE.test(clean) === false && /\.[a-z0-9]+$/i.test(clean)) {
+        /* some other extension we do not emit — treat it as broken too */
         broken.push(`${rel} → ${raw}`);
+        continue;
+      }
+      if (fragment && !ASSET_RE.test(clean)) {
+        let decoded;
+        try {
+          decoded = decodeURIComponent(fragment);
+        } catch {
+          broken.push(`${rel} → ${raw} (invalid encoded fragment)`);
+          continue;
+        }
+        const targetHtml = read(target);
+        const markers = [
+          `id="${decoded}"`, `id='${decoded}'`,
+          `name="${decoded}"`, `name='${decoded}'`,
+        ];
+        if (!markers.some((marker) => targetHtml.includes(marker))) {
+          broken.push(`${rel} → ${raw} (missing target fragment)`);
+        }
       }
     }
   }
-  if (broken.length === 0) ok(`internal links: every href="/…" on ${contentPages.length} pages resolves to the build output`);
+  if (broken.length === 0) ok(`internal links: single/double-quoted root hrefs and page fragments resolve across ${contentPages.length} pages`);
   else bad(`internal links: ${broken.length} broken href(s) — first: ${broken.slice(0, 5).join(" | ")}`);
 }
 
