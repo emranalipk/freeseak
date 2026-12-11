@@ -27,3 +27,9 @@ export function canonicalMatchesPage(canonical, siteUrl, expectedRoute) {
   const route = sitemapRoute(canonical, siteUrl);
   return route !== null && route === normalizeRoutePath(expectedRoute);
 }
+
+/* Hash fragments carrying key=value payloads are application state (for
+   example FreeSeak's #d= QR design/share data), not DOM anchor identifiers. */
+export function isApplicationStateFragment(fragment) {
+  return /^[a-z][a-z0-9_-]*=/i.test(String(fragment));
+}
