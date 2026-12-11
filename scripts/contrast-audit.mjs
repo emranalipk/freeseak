@@ -343,12 +343,19 @@ const fixed = [];
 const stillFailing = [];
 for (const [theme, label, need, _size, before] of M0) {
   const spec = fgBg(label, theme === "both" ? "light" : theme);
-  if (!spec) {
-    console.log(`  ? ${theme.padEnd(5)} ${label} — resolver could not map (report manually)`);
+  if (!spec || !spec.fg || !spec.bg) {
+    failNow++;
     stillFailing.push([label, "UNRESOLVED"]);
+    console.error(`  ✗ ${theme.padEnd(5)} ${label} — UNRESOLVED colour pair (cannot be treated as a pass)`);
     continue;
   }
   const r = ratio(spec.fg, spec.bg);
+  if (!Number.isFinite(r)) {
+    failNow++;
+    stillFailing.push([label, "INVALID"]);
+    console.error(`  ✗ ${theme.padEnd(5)} ${label} — invalid contrast calculation`);
+    continue;
+  }
   const pass = r >= need - 0.005;
   /* documented exceptions: the two M0 "decorative-informational" boundary
      observations and the export-engine receipt constant. WCAG 1.4.11
@@ -403,11 +410,27 @@ for (const [label, fgName, [tintFamily, tintA, bgToken, theme]] of COMPONENT_PAI
   else fg = resolve(fgName, theme);
   bg = resolve(bgToken, theme);
   if (tintFamily) {
-    const tint = hexToRgb(TW[tintFamily]);
+    const tintHex = TW[tintFamily];
+    if (!tintHex || !bg) {
+      compFail++;
+      console.error(`  ✗ ${label} — unresolved tint/background colour`);
+      continue;
+    }
+    const tint = hexToRgb(tintHex);
     tint.a = tintA;
     bg = composite(tint, bg);
   }
+  if (!fg || !bg) {
+    compFail++;
+    console.error(`  ✗ ${label} — unresolved foreground/background colour`);
+    continue;
+  }
   const r = ratio(fg, bg);
+  if (!Number.isFinite(r)) {
+    compFail++;
+    console.error(`  ✗ ${label} — invalid contrast calculation`);
+    continue;
+  }
   const pass = r >= 4.499;
   if (!pass) compFail++;
   console.log(`  ${pass ? "✓" : "✗"} ${label} — ${r.toFixed(2)}${pass ? "" : "  < 4.5 — FAILS AA"}`);
