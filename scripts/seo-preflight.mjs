@@ -40,6 +40,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { canonicalMatchesPage, normalizeRoutePath, routeFromHtmlPath, sitemapRoute } from "./seo-audit-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "out");
@@ -356,27 +357,7 @@ const pathToOutFile = (path) => {
 
 /* Convert an emitted HTML file back to its public route. This is used to
    ensure a page cannot borrow another page's canonical URL. */
-const routeForHtml = (file) => {
-  const rel = relative(out, file).replace(/\\/g, "/");
-  if (rel === "index.html") return "/";
-  if (rel.endsWith("/index.html")) return `/${rel.slice(0, -"index.html".length - 1)}`;
-  if (rel.endsWith(".html")) return `/${rel.slice(0, -".html".length)}`;
-  return null;
-};
-const normalizedPath = (pathname) => {
-  const clean = pathname.replace(/\\/+$/, "");
-  return clean || "/";
-};
-const canonicalMatchesPage = (canonical, expectedRoute) => {
-  try {
-    const url = new URL(canonical);
-    return url.origin === SITE_URL &&
-      !url.search && !url.hash &&
-      normalizedPath(url.pathname) === normalizedPath(expectedRoute);
-  } catch {
-    return false;
-  }
-};
+const routeForHtml = (file) => routeFromHtmlPath(relative(out, file));
 
 /* 10 — metadata: every content page carries a unique, sane title and
    description, exactly one canonical on the production host, OG data and
@@ -404,7 +385,7 @@ const canonicalMatchesPage = (canonical, expectedRoute) => {
     else {
       const expectedRoute = routeForHtml(p);
       if (!expectedRoute) issues.push("cannot derive expected route from emitted HTML path");
-      else if (!canonicalMatchesPage(canonicals[0], expectedRoute)) {
+      else if (!canonicalMatchesPage(canonicals[0], SITE_URL, expectedRoute)) {
         issues.push(`canonical does not match this page (expected ${expectedRoute}, got ${canonicals[0]})`);
       }
     }
@@ -447,15 +428,7 @@ if (mode === "production") {
     else bad(`sitemap integrity: ${dup.length} duplicate URL(s): ${dup.slice(0, 3).join(", ")}`);
 
     const invalidUrls = [];
-    const routeForSitemapUrl = (value) => {
-      try {
-        const url = new URL(value);
-        if (url.origin !== SITE_URL || url.search || url.hash) return null;
-        return normalizedPath(url.pathname);
-      } catch {
-        return null;
-      }
-    };
+    const routeForSitemapUrl = (value) => sitemapRoute(value, SITE_URL);
     const phantom = [];
     for (const u of locs) {
       const route = routeForSitemapUrl(u);
@@ -486,7 +459,7 @@ if (mode === "production") {
       const expectedRoute = routeForHtml(p);
       if (!canonical || !expectedRoute) continue;
       const canonicalRoute = routeForSitemapUrl(canonical);
-      if (canonicalRoute !== normalizedPath(expectedRoute)) {
+      if (canonicalRoute !== normalizeRoutePath(expectedRoute)) {
         wrongPage.push(`${relative(out, p)} expected ${expectedRoute}, got ${canonical}`);
       }
       if (!locSet.has(canonicalRoute)) notListed.push(`${relative(out, p)} → ${canonical}`);
