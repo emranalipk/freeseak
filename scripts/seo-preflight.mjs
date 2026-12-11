@@ -418,7 +418,7 @@ const routeForHtml = (file) => routeFromHtmlPath(relative(out, file));
    The validator must not silently pass when a tool route is missing from
    the sitemap, a sitemap URL has no emitted page, or a page's canonical
    is not in the sitemap. */
-if (mode === "production") {
+{
   try {
     const xml = read(sitemapPath);
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((mm) => mm[1]);
