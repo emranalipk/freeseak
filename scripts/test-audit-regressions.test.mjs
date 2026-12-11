@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   canonicalMatchesPage,
   normalizeRoutePath,
@@ -10,7 +11,7 @@ import {
   sitemapRoute,
 } from "./seo-audit-utils.mjs";
 
-const root = join(import.meta.dirname, "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const site = "https://freeseak.com";
 
 test("HTML output paths map to their public routes", () => {
