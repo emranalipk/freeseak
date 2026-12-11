@@ -90,7 +90,7 @@ test("SEO preflight runs sitemap validation in preview and production", () => {
 
 test("SEO preflight checks quoted internal links and target fragments", () => {
   const source = readFileSync(join(root, "scripts/seo-preflight.mjs"), "utf8");
-  assert.ok(source.includes(String.raw`html.matchAll(/\bhref\s*=`));
+  assert.ok(source.includes("html.matchAll(/" + String.fromCharCode(92) + "bhref" + String.fromCharCode(92) + "s*="));
   assert.match(source, /missing target fragment/);
 });
 
