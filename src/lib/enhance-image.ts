@@ -1,10 +1,16 @@
 /*
- * Shared types, presets and helpers for the client-side enhancement engine.
- * Nothing here touches a server: images are decoded, processed and encoded
- * entirely in the user's browser.
+ * FreeSeak — the enhance engine: presets, auto-tune analysis, the
+ * non-destructive geometry ops and the worker client.
+ *
+ * v1.12.0 (Image Studio R3, Phase 1): the decode/canvas primitives moved
+ * to the platform pipeline (src/lib/image-pipeline.ts) — the engine had
+ * duplicated them AND imported its HEIC fallback from the UI layer
+ * (@/components/tools/image-utils), an inverted seam. The engine now
+ * imports the pipeline like every other consumer and keeps only the
+ * domain logic: what enhancement MEANS, not how images decode.
  */
 
-import { loadImageFile } from '@/components/tools/image-utils';
+import { decodeFile, drawImageData, scaleImageData, type OutputMime } from './image-pipeline';
 
 export type Scale = 1 | 2 | 4;
 
@@ -56,17 +62,11 @@ export const MAX_FILE_BYTES = 30 * 1024 * 1024;
 export type PresetKey = keyof typeof PRESETS | 'custom';
 export type OutputFormat = 'jpeg' | 'png' | 'webp';
 
-export const FORMAT_META: Record<OutputFormat, { mime: string; ext: string; lossy: boolean }> = {
+export const FORMAT_META: Record<OutputFormat, { mime: OutputMime; ext: string; lossy: boolean }> = {
   jpeg: { mime: 'image/jpeg', ext: 'jpg', lossy: true },
   png: { mime: 'image/png', ext: 'png', lossy: false },
   webp: { mime: 'image/webp', ext: 'webp', lossy: true },
 };
-
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function clampNum(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
@@ -103,95 +103,6 @@ export function autoSettingsFromMetrics(m: ImageMetrics): Partial<EnhanceSetting
 }
 
 /* ------------------------------------------------------------------ */
-/* Image decoding and preparation                                      */
-/* ------------------------------------------------------------------ */
-
-type Decoded = { bitmap: ImageBitmap | HTMLImageElement; width: number; height: number };
-
-async function decodeFile(file: File): Promise<Decoded> {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      // 'from-image' honors EXIF orientation so phone photos render upright
-      const b = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      return { bitmap: b, width: b.width, height: b.height };
-    } catch {
-      // fall through to <img> decoding
-    }
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.decoding = 'async';
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('This file could not be decoded as an image.'));
-      img.src = url;
-    });
-    return { bitmap: img, width: img.naturalWidth, height: img.naturalHeight };
-  } catch {
-    // last chance: the shared intake's HEIC fallback (libheif wasm, local)
-    const { img, width, height } = await loadImageFile(file);
-    return { bitmap: img, width, height };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-function canvas2d(w: number, h: number): CanvasRenderingContext2D {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('Canvas 2D is not available in this browser.');
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  return ctx;
-}
-
-function drawImageData(src: ImageBitmap | HTMLImageElement, w: number, h: number): ImageData {
-  const ctx = canvas2d(w, h);
-  ctx.drawImage(src as CanvasImageSource, 0, 0, w, h);
-  return ctx.getImageData(0, 0, w, h);
-}
-
-export function imageDataToCanvas(data: ImageData): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = data.width;
-  canvas.height = data.height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D is not available.');
-  ctx.putImageData(data, 0, 0);
-  return canvas;
-}
-
-/** Build an ImageData from worker output bytes (portable across TypeScript versions). */
-export function toImageData(data: Uint8ClampedArray, width: number, height: number): ImageData {
-  const out = new ImageData(width, height);
-  out.data.set(data);
-  return out;
-}
-
-/** Downscale an ImageData so its longest side fits maxDim (high-quality resampling). */
-export function scaleImageData(data: ImageData, maxDim: number): ImageData {
-  const longest = Math.max(data.width, data.height);
-  if (longest <= maxDim) return data;
-  const s = maxDim / longest;
-  const w = Math.max(1, Math.round(data.width * s));
-  const h = Math.max(1, Math.round(data.height * s));
-  const ctx = canvas2d(w, h);
-  ctx.drawImage(imageDataToCanvas(data) as CanvasImageSource, 0, 0, w, h);
-  return ctx.getImageData(0, 0, w, h);
-}
-
-export async function imageDataToObjectUrl(data: ImageData): Promise<string> {
-  const blob = await new Promise<Blob | null>((resolve) => {
-    imageDataToCanvas(data).toBlob(resolve, 'image/png');
-  });
-  if (!blob) throw new Error('Could not encode the image.');
-  return URL.createObjectURL(blob);
-}
-
-/* ------------------------------------------------------------------ */
 /* Rotation / flipping                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -205,8 +116,11 @@ export function rotateImageData(data: ImageData, dir: 1 | -1): ImageData {
     for (let x = 0; x < w; x++) {
       const si = (y * w + x) * 4;
       let di: number;
-      if (dir === 1) di = ((w - 1 - x) * h + y) * 4;
-      else di = (x * h + (h - 1 - y)) * 4;
+      /* v1.10.0 fix: dir=1 is clockwise — the top row becomes the RIGHT
+         column. The old dir=1 mapping was counter-clockwise despite this
+         docstring, so the "Rotate right" button turned the image left. */
+      if (dir === 1) di = (x * h + (h - 1 - y)) * 4;
+      else di = ((w - 1 - x) * h + y) * 4;
       dst[di] = src[si];
       dst[di + 1] = src[si + 1];
       dst[di + 2] = src[si + 2];
@@ -230,6 +144,32 @@ export function flipImageData(data: ImageData): ImageData {
       dst[di + 3] = data.data[si + 3];
     }
   }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Geometry history (v1.10.0, Image Studio R1) — non-destructive       */
+/* rotate/flip with undo/redo.                                         */
+/* ------------------------------------------------------------------ */
+
+export type GeometryOp = { kind: "rotate"; dir: 1 | -1 } | { kind: "flip" };
+
+/** one lossless geometry step (rotate 90° or horizontal flip) */
+export function applyGeometryOp(data: ImageData, op: GeometryOp): ImageData {
+  if (op.kind === "flip") return flipImageData(data);
+  return rotateImageData(data, op.dir);
+}
+
+/**
+ * replay a stack of geometry ops on the pristine pixels. The caller
+ * keeps the untouched load and re-derives the current image on every
+ * undo/redo, so history navigation can never accumulate resampling
+ * loss — rotations and flips are pure pixel permutations and stay exact
+ * no matter how many steps are stacked.
+ */
+export function applyGeometryStack(data: ImageData, ops: GeometryOp[]): ImageData {
+  let out = data;
+  for (const op of ops) out = applyGeometryOp(out, op);
   return out;
 }
 

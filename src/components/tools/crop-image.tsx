@@ -25,33 +25,46 @@ import {
 import { ImageDropZone } from "./image-drop";
 import {
   downloadBlob,
-  extForMime,
   formatBytes,
   imageErrorMessage,
   loadImageFile,
+  outputFilename,
   resolveMime,
   FORMAT_OPTIONS,
   type FormatChoice,
 } from "./image-utils";
+import { encodeCanvas } from "@/lib/image-pipeline";
+import {
+  aspectBox,
+  baseDimsAfterRotation,
+  clampCrop,
+  cropSuffix,
+  drawTransformed,
+  fullBox,
+  inscribedRect,
+  MAX_OUTPUT_PIXELS,
+  MIN_CROP,
+  renderCropOutput,
+  type CropRect,
+  type Rotation,
+  type TransformParams,
+} from "@/lib/crop-straighten";
 
 /**
- * FreeSeak — Crop & Rotate Image (v0.8.0).
+ * FreeSeak — Crop & Rotate Image (v0.8.0, engine-extracted v1.13.0).
  *
  * A canvas-drawn preview (rotation and flips are really rendered, not a
  * CSS trick) with a draggable, resizable crop box, aspect presets and
  * JPG/PNG/WebP export. The crop box works in natural pixels of the
  * rotated image, so the download is always full-resolution — the preview
  * is scaled, the output is not.
+ *
+ * v1.13.0 (Image Studio R4): the geometry lives in the engine at
+ * src/lib/crop-straighten.ts — the same code the 300-case property test
+ * imports — and the encode rides the shared pipeline (encodeCanvas,
+ * outputFilename). The component keeps only the interface: pointer
+ * drags, panels, feedback.
  */
-
-type Rotation = 0 | 90 | 180 | 270;
-
-interface CropRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 
 const ASPECTS: { label: string; value: number | null }[] = [
   { label: "Free", value: null },
@@ -64,45 +77,33 @@ const ASPECTS: { label: string; value: number | null }[] = [
   { label: "2:3", value: 2 / 3 },
 ];
 
-/** iOS Safari refuses canvases above ~16.7M pixels */
-const MAX_OUTPUT_PIXELS = 16_777_216;
-const MIN_CROP = 16;
 const PREVIEW_MAX_EDGE = 1100;
-
-/**
- * Largest centred, axis-aligned rectangle that stays fully inside a bw×bh
- * rectangle tilted by thetaDeg (|θ| ≤ 15° here). This is what makes the
- * straighten slider honest: the working area is pre-cropped to the tilted
- * image, so there are no empty corners to export by accident.
- * Three regimes: very wide images (height binds), very tall ones (width
- * binds), everything in between (both constraints bind).
- */
-function inscribedRect(bw: number, bh: number, thetaDeg: number) {
-  const a = (thetaDeg * Math.PI) / 180;
-  const s = Math.abs(Math.sin(a));
-  const c = Math.cos(a);
-  if (s === 0) return { w: bw, h: bh };
-  if (2 * s * c >= bh / bw) {
-    return { w: bh / (2 * s), h: bh / (2 * c) };
-  }
-  if (2 * s * c >= bw / bh) {
-    return { w: bw / (2 * c), h: bw / (2 * s) };
-  }
-  const denom = c * c - s * s;
-  return { w: (bw * c - bh * s) / denom, h: (bh * c - bw * s) / denom };
-}
 
 interface LoadedImageState {
   file: File;
   img: HTMLImageElement;
   width: number;
   height: number;
-  url: string;
 }
 
 type DragMode = "move" | "nw" | "ne" | "sw" | "se";
 
-export function ImageCropper() {
+/**
+ * v1.13.0 (Image Studio R4): the tool runs in two hosts — its own page
+ * (/tools/crop-image, unchanged) and the Studio workspace, which hands
+ * the session photo in via `sessionFile` and asks for the intake back
+ * via `onSessionEmpty` when the photo is dropped ("Start over") or can't
+ * be decoded. `embedded` swaps the dropzone hero for a slim loading
+ * card, because in the workspace the intake belongs to the Studio
+ * section, not the tool.
+ */
+interface ImageCropperProps {
+  sessionFile?: File | null;
+  onSessionEmpty?: () => void;
+  embedded?: boolean;
+}
+
+export function ImageCropper({ sessionFile, onSessionEmpty, embedded }: ImageCropperProps) {
   const [loaded, setLoaded] = useState<LoadedImageState | null>(null);
   const [rotation, setRotation] = useState<Rotation>(0);
   const [flipH, setFlipH] = useState(false);
@@ -127,8 +128,9 @@ export function ImageCropper() {
 
   /* the straightened working area — dims of the tilted image's inscribed
      rectangle; the crop box lives entirely inside real image pixels */
-  const baseW = loaded ? (rotation === 90 || rotation === 270 ? loaded.height : loaded.width) : 0;
-  const baseH = loaded ? (rotation === 90 || rotation === 270 ? loaded.width : loaded.height) : 0;
+  const base = loaded ? baseDimsAfterRotation(loaded.width, loaded.height, rotation) : { w: 0, h: 0 };
+  const baseW = base.w;
+  const baseH = base.h;
   const insc = baseW > 0 ? inscribedRect(baseW, baseH, straighten) : { w: 0, h: 0 };
   const rw = Math.floor(insc.w);
   const rh = Math.floor(insc.h);
@@ -143,7 +145,7 @@ export function ImageCropper() {
     }
     try {
       const res = await loadImageFile(file);
-      setLoaded({ file, img: res.img, width: res.width, height: res.height, url: "" });
+      setLoaded({ file, img: res.img, width: res.width, height: res.height });
       setRotation(0);
       setFlipH(false);
       setFlipV(false);
@@ -154,8 +156,21 @@ export function ImageCropper() {
       toast.error(`Couldn't read “${file.name}”`, {
         description: imageErrorMessage(err),
       });
+      /* embedded (Studio workspace): a photo that cannot be decoded
+         returns the session to the intake instead of a dead end */
+      if (embedded) onSessionEmpty?.();
     }
-  }, []);
+  }, [embedded, onSessionEmpty]);
+
+  /* v1.13.0: the Studio workspace hands its session photo in. The ref
+     guard keeps strict-mode double effects and re-renders from loading
+     the same file twice; a genuinely new file always loads. */
+  const sessionFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!sessionFile || sessionFileRef.current === sessionFile) return;
+    sessionFileRef.current = sessionFile;
+    void addFile([sessionFile]);
+  }, [sessionFile, addFile]);
 
   /* ---- preview: draw the rotated + flipped image on a canvas ---------- */
   useEffect(() => {
@@ -163,22 +178,21 @@ export function ImageCropper() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const scale = Math.min(1, PREVIEW_MAX_EDGE / Math.max(rw, rh));
-    canvas.width = Math.max(1, Math.round(rw * scale));
-    canvas.height = Math.max(1, Math.round(rh * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(((rotation + straighten) * Math.PI) / 180);
-    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-    ctx.drawImage(
+    /* the same engine draw the download uses — what you crop is what
+       you get */
+    const drawn = drawTransformed(
       loaded.img,
-      (-loaded.width * scale) / 2,
-      (-loaded.height * scale) / 2,
+      { rotation, straightenDeg: straighten, flipH, flipV },
+      rw * scale,
+      rh * scale,
       loaded.width * scale,
       loaded.height * scale,
     );
-    ctx.restore();
+    canvas.width = drawn.width;
+    canvas.height = drawn.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(drawn, 0, 0);
     setPreviewDims({ w: canvas.width, h: canvas.height });
   }, [loaded, rotation, straighten, flipH, flipV, rw, rh]);
 
@@ -190,19 +204,8 @@ export function ImageCropper() {
   const applyAspect = useCallback(
     (value: number | null) => {
       setAspect(value);
-      if (value == null || rw === 0) return;
-      let w = rw;
-      let h = w / value;
-      if (h > rh) {
-        h = rh;
-        w = h * value;
-      }
-      setCrop({
-        x: (rw - w) / 2,
-        y: (rh - h) / 2,
-        w,
-        h,
-      });
+      const box = aspectBox(rw, rh, value);
+      if (box) setCrop(box);
     },
     [rw, rh],
   );
@@ -213,10 +216,9 @@ export function ImageCropper() {
       if (!loaded) return;
       const nr = (((rotation + delta) % 360 + 360) % 360) as Rotation;
       setRotation(nr);
-      const nBaseW = nr === 90 || nr === 270 ? loaded.height : loaded.width;
-      const nBaseH = nr === 90 || nr === 270 ? loaded.width : loaded.height;
-      const ni = inscribedRect(nBaseW, nBaseH, straighten);
-      setCrop({ x: 0, y: 0, w: Math.floor(ni.w), h: Math.floor(ni.h) });
+      const nb = baseDimsAfterRotation(loaded.width, loaded.height, nr);
+      const ni = inscribedRect(nb.w, nb.h, straighten);
+      setCrop(fullBox(Math.floor(ni.w), Math.floor(ni.h)));
     },
     [loaded, rotation, straighten],
   );
@@ -225,19 +227,7 @@ export function ImageCropper() {
   const changeStraighten = (value: number) => {
     setStraighten(value);
     const ni = inscribedRect(baseW, baseH, value);
-    const nw = Math.floor(ni.w);
-    const nh = Math.floor(ni.h);
-    setCrop((prev) => {
-      if (!prev || nw === 0 || nh === 0) return prev;
-      const w = Math.min(prev.w, nw);
-      const h = Math.min(prev.h, nh);
-      return {
-        x: Math.max(0, Math.min(prev.x, nw - w)),
-        y: Math.max(0, Math.min(prev.y, nh - h)),
-        w,
-        h,
-      };
-    });
+    setCrop((prev) => clampCrop(prev, Math.floor(ni.w), Math.floor(ni.h)));
   };
 
   /** flips don't change the dimensions — just reset the box to full */
@@ -332,59 +322,25 @@ export function ImageCropper() {
     if (!loaded || !crop || saving) return;
     setSaving(true);
     try {
-      /* 1. rotated + flipped full image (capped to a browser-safe area) */
-      const area = rw * rh;
-      const scale = area > MAX_OUTPUT_PIXELS ? Math.sqrt(MAX_OUTPUT_PIXELS / area) : 1;
-      const full = document.createElement("canvas");
-      full.width = Math.max(1, Math.round(rw * scale));
-      full.height = Math.max(1, Math.round(rh * scale));
-      const fctx = full.getContext("2d");
-      if (!fctx) throw new Error("canvas-unsupported");
-      fctx.translate(full.width / 2, full.height / 2);
-      fctx.rotate(((rotation + straighten) * Math.PI) / 180);
-      fctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-      fctx.drawImage(
-        loaded.img,
-        (-loaded.width * scale) / 2,
-        (-loaded.height * scale) / 2,
-        loaded.width * scale,
-        loaded.height * scale,
-      );
-
-      /* 2. crop the selection out of it */
-      const cx = crop.x * scale;
-      const cy = crop.y * scale;
-      const cw = Math.max(1, Math.round(crop.w * scale));
-      const ch = Math.max(1, Math.round(crop.h * scale));
-      const out = document.createElement("canvas");
-      out.width = cw;
-      out.height = ch;
-      const octx = out.getContext("2d");
-      if (!octx) throw new Error("canvas-unsupported");
+      const t: TransformParams = { rotation, straightenDeg: straighten, flipH, flipV };
       const mime = resolveMime(loaded.file.type, format);
-      if (mime === "image/jpeg") {
-        octx.fillStyle = "#ffffff";
-        octx.fillRect(0, 0, cw, ch);
-      }
-      octx.drawImage(full, cx, cy, crop.w * scale, crop.h * scale, 0, 0, cw, ch);
+      /* the engine draws the transform and cuts the selection out — at
+         the browser-safe scale when the area exceeds the canvas cap */
+      const { canvas: out, scale } = renderCropOutput(loaded.img, t, crop, rw, rh, {
+        matte: mime === "image/jpeg" ? "#ffffff" : undefined,
+      });
 
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        out.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error("encode-failed"))),
-          mime,
-          mime === "image/png" ? 1 : qualityPct / 100,
-        ),
-      );
+      const enc = await encodeCanvas(out, {
+        mime,
+        quality: mime === "image/png" ? 1 : qualityPct / 100,
+      });
+      const blob = enc.blob;
 
-      const cropped =
-        crop.w < rw - 0.5 || crop.h < rh - 0.5 || crop.x > 0.5 || crop.y > 0.5;
-      const transformed = rotation !== 0 || straighten !== 0 || flipH || flipV;
-      const suffix = cropped ? "-cropped" : transformed ? "-rotated" : "-edited";
-      const base = loaded.file.name.replace(/\.[^.]+$/, "") || "image";
-      downloadBlob(blob, `${base}${suffix}.${extForMime(mime)}`);
+      const suffix = cropSuffix(crop, rw, rh, t);
+      downloadBlob(blob, outputFilename(loaded.file.name, `-${suffix}`, mime));
       toast.success("Saved to your device", {
         description:
-          `${cw} × ${ch} px · ${formatBytes(blob.size)} — processed on your device.` +
+          `${out.width} × ${out.height} px · ${formatBytes(blob.size)} — processed on your device.` +
           (scale < 1
             ? ` Scaled to the browser's ~${Math.round(MAX_OUTPUT_PIXELS / 1_000_000)} MP canvas cap — the selection above it can't be delivered at full size.`
             : ""),
@@ -413,7 +369,19 @@ export function ImageCropper() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ImageDropZone onFiles={addFile} compact={!!loaded} />
+      {embedded && !loaded ? (
+        <div
+          className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-14 text-center"
+          data-testid="studio-embedded-loading"
+        >
+          <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
+          <p className="text-[13px] font-semibold text-muted-foreground">
+            Reading your photo from the workspace…
+          </p>
+        </div>
+      ) : (
+        <ImageDropZone onFiles={addFile} compact={!!loaded} />
+      )}
 
       {loaded && crop && dispBox && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
@@ -517,6 +485,10 @@ export function ImageCropper() {
               onClick={() => {
                 setLoaded(null);
                 setCrop(null);
+                /* Studio workspace: the session ends with the photo, so
+                   the workspace returns to its intake surface */
+                sessionFileRef.current = null;
+                if (embedded) onSessionEmpty?.();
               }}
               className="ml-auto gap-1.5 text-muted-foreground"
             >

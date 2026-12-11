@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ImageDropZone } from "./image-drop";
+import { useObjectUrls } from "@/components/studio/use-object-urls";
 import {
   downloadBlob,
   encodeImage,
@@ -100,14 +101,31 @@ interface QueueItem {
   error?: string;
 }
 
-export function ImageConverter() {
+/**
+ * v1.11.0 (Image Studio R2): the tool runs in two hosts — its own page
+ * (/tools/convert-image, unchanged) and the Studio workspace, which
+ * hands the session photo in via `sessionFile` and asks for the intake
+ * back via `onSessionEmpty` when the queue empties or the photo cannot
+ * be decoded. `embedded` swaps the full dropzone hero for a slim
+ * loading card, because in the workspace the intake belongs to the
+ * Studio section, not the tool.
+ */
+interface ImageConverterProps {
+  sessionFile?: File | null;
+  onSessionEmpty?: () => void;
+  embedded?: boolean;
+}
+
+export function ImageConverter({ sessionFile, onSessionEmpty, embedded }: ImageConverterProps) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [zipping, setZipping] = useState(false);
   const [format, setFormat] = useState<TargetMime>("image/webp");
   const [qualityPct, setQualityPct] = useState(90);
   const [avifSupported, setAvifSupported] = useState(false);
-  const previewsRef = useRef<string[]>([]);
+  /* v1.12.0: the previewsRef array is gone — the shared preview
+     lifecycle owns every URL and sweeps them on unmount */
+  const { create: createUrl, revoke: revokeUrl } = useObjectUrls();
   const nextIdRef = useRef(1);
 
   /** format or quality changed → finished results are stale, requeue them */
@@ -118,23 +136,16 @@ export function ImageConverter() {
         /* passthrough results share the queue thumbnail's URL — only
            revoke result URLs this tool created itself */
         if (item.result.previewUrl !== item.previewUrl) {
-          URL.revokeObjectURL(item.result.previewUrl);
+          revokeUrl(item.result.previewUrl);
         }
         return { ...item, status: "queued" as const, result: undefined };
       }),
     );
-  }, []);
+  }, [revokeUrl]);
 
   useEffect(() => {
     detectAvifEncode().then(setAvifSupported);
   }, []);
-
-  useEffect(
-    () => () => {
-      previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    },
-    [],
-  );
 
   const updateItem = useCallback((id: number, patch: Partial<QueueItem>) => {
     setItems((prev) =>
@@ -155,8 +166,7 @@ export function ImageConverter() {
       for (const file of images) {
         try {
           const loaded = await loadImageFile(file);
-          const previewUrl = URL.createObjectURL(file);
-          previewsRef.current.push(previewUrl);
+          const previewUrl = createUrl(file);
           added.push({
             id: nextIdRef.current++,
             file,
@@ -172,19 +182,46 @@ export function ImageConverter() {
         }
       }
       if (added.length > 0) setItems((prev) => [...prev, ...added]);
+      /* hosted mode: a photo that cannot be decoded returns the visitor
+         to the workspace intake instead of a dead end */
+      else if (embedded) onSessionEmpty?.();
     },
-    [],
+    [embedded, onSessionEmpty, createUrl],
   );
 
   const clearAll = useCallback(() => {
+    /* revocations ride the shared hook's Set guard, so React's strict
+       mode may run this updater twice without any double-revoke */
     setItems((prev) => {
       prev.forEach((item) => {
-        URL.revokeObjectURL(item.previewUrl);
-        if (item.result) URL.revokeObjectURL(item.result.previewUrl);
+        revokeUrl(item.previewUrl);
+        if (item.result) revokeUrl(item.result.previewUrl);
       });
       return [];
     });
-  }, []);
+  }, [revokeUrl]);
+
+  /* v1.11.0: the Studio workspace hands its session photo in. The ref
+     guard keeps strict-mode double effects and re-renders from adding
+     the same file twice; a genuinely new file always joins the queue. */
+  const sessionFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!sessionFile || sessionFileRef.current === sessionFile) return;
+    sessionFileRef.current = sessionFile;
+    void addFiles([sessionFile]);
+  }, [sessionFile, addFiles]);
+
+  /* hosted mode: an emptied queue ends the session — the workspace
+     returns to its intake. The flag makes the first render (before the
+     session photo joins the queue) not count as "emptied". */
+  const hadItemsRef = useRef(false);
+  useEffect(() => {
+    if (items.length > 0) {
+      hadItemsRef.current = true;
+      return;
+    }
+    if (embedded && hadItemsRef.current) onSessionEmpty?.();
+  }, [items.length, embedded, onSessionEmpty]);
 
   const convertAll = useCallback(async () => {
     const pending = items.filter((item) => item.status !== "done");
@@ -232,8 +269,7 @@ export function ImageConverter() {
            report the format that actually came out */
         const swapped = encoded.mime !== format;
         const name = outputFilename(item.file.name, "", encoded.mime);
-        const previewUrl = URL.createObjectURL(encoded.blob);
-        previewsRef.current.push(previewUrl);
+        const previewUrl = createUrl(encoded.blob);
         updateItem(item.id, {
           status: "done",
           result: {
@@ -275,7 +311,19 @@ export function ImageConverter() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
+      {embedded && items.length === 0 ? (
+        <div
+          className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-14 text-center"
+          data-testid="studio-embedded-loading"
+        >
+          <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
+          <p className="text-[13px] font-semibold text-muted-foreground">
+            Reading your photo from the workspace…
+          </p>
+        </div>
+      ) : (
+        <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
+      )}
 
       {items.length > 0 && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
@@ -443,8 +491,8 @@ export function ImageConverter() {
                   className="size-7"
                   aria-label={`Remove ${item.file.name}`}
                   onClick={() => {
-                    URL.revokeObjectURL(item.previewUrl);
-                    if (item.result) URL.revokeObjectURL(item.result.previewUrl);
+                    revokeUrl(item.previewUrl);
+                    if (item.result) revokeUrl(item.result.previewUrl);
                     setItems((prev) => prev.filter((i) => i.id !== item.id));
                   }}
                 >

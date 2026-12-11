@@ -74,14 +74,14 @@ export interface ToolDef {
 export const CATEGORIES: { id: CategoryId | "all"; label: string }[] = [
   { id: "all", label: "All" },
   { id: "pdf", label: "PDF Tools" },
-  { id: "image", label: "Image Tools" },
+  { id: "image", label: "Image Studio" },
   { id: "calc", label: "Calculators" },
   { id: "prod", label: "Productivity & Business" },
 ];
 
 export const CATEGORY_LABEL: Record<CategoryId, string> = {
   pdf: "PDF Tools",
-  image: "Image Tools",
+  image: "Image Studio",
   calc: "Calculators",
   prod: "Productivity & Business",
 };
@@ -108,7 +108,7 @@ export const CATEGORY_SLUG: Record<CategoryId, string> = {
  */
 export const CATEGORY_BLURB: Record<CategoryId, string> = {
   pdf: "Edit text, merge, split, organise, watermark, compress and sign PDFs — the complete suite, all in your browser.",
-  image: "Compress to an exact size, resize, sharpen, convert, crop and rotate — even build the full favicon pack. Your photos never leave this tab.",
+  image: "The image workspace: compress to an exact size, resize, sharpen and upscale inside the Studio, convert formats, crop and rotate — even build the full favicon pack. Your photos never leave this tab.",
   calc: "Percentages, exact ages, and the bilingual Punjab Registry cost estimator — English & اردو.",
   prod: "Word counting, branded QR codes and the everyday utilities that save real time.",
 };
@@ -177,14 +177,18 @@ export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
     ],
   },
   image: {
-    heading: "Free Image Tools",
+    heading: "Image Studio",
     intro:
-      "Six image tools that compress, resize, enhance, convert, crop and turn a logo into a favicon — all in your browser, with your photos never leaving your device. Compress Image can hit an exact target like 100 KB for upload portals; Resize Image nails pixel-perfect dimensions for social platforms; Enhance Image rescues dull or blurry photos with a one-click Auto-tune; Image Converter switches between JPG, PNG, WebP and AVIF; Crop & Rotate handles ratios, straightening and flips; and the Favicon Generator builds the complete 15-file pack from one picture.",
+      "The Image Studio gathers six image tools that compress, resize, enhance, convert, crop and turn a logo into a favicon — one workspace in your browser, with your photos never leaving your device. Compress Image can hit an exact target like 100 KB for upload portals; Resize Image nails pixel-perfect dimensions for social platforms; Enhance Image rescues dull or blurry photos with a one-click Auto-tune; Image Converter switches between JPG, PNG, WebP and AVIF; Crop & Rotate handles ratios, straightening and flips; and the Favicon Generator builds the complete 15-file pack from one picture. Enhance, Compress, Resize and Convert open directly in the Studio workspace on this page — drop a photo once and switch tools without re-uploading.",
     detail:
-      "Phone photos are first-class citizens here: HEIC — the iPhone format — is welcome in every tool, EXIF rotation is applied so pictures import upright, and every download is produced at full resolution on your device, with batch jobs arriving as a single zip. There are no file-size quotas, no sign-up walls and no watermarks on the results.",
+      "Phone photos are first-class citizens here: HEIC — the iPhone format — is welcome in every tool, EXIF rotation is applied so pictures import upright, and every download is produced at full resolution on your device, with batch jobs arriving as a single zip. There are no file-size quotas, no sign-up walls and no watermarks on the results. The Studio itself is the workspace further down this page: drop a photo once and Enhance, Compress, Resize or Convert takes over — Enhance brings undo history and a before/after compare view, the queue tools add their own honest result notes — while Crop & Rotate and the Favicon Generator stay one click away on their own pages.",
     whyPrivate:
       "Photo libraries are the most personal files most people own, which is exactly why none of these tools ever uploads one. The decoding, resizing, enhancement and re-encoding all happen in your browser's own memory; close the tab and every trace is gone, because nothing was ever anywhere else.",
     faqs: [
+      {
+        q: "What is the Image Studio?",
+        a: "It is this page — a shared workspace for the image tools. Enhance, Compress, Resize and Convert run inside the Studio workspace with one intake: drop a photo once and switch between them without re-uploading. The other two tools open on their own pages exactly as before.",
+      },
       {
         q: "How do I compress a photo to exactly 100 KB?",
         a: "Open Compress Image, switch to Target size, type 100, and press Compress. The tool searches quality levels automatically and returns the highest quality that fits — or the closest possible size, with an honest note instead of an error.",

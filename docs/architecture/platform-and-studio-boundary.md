@@ -85,6 +85,43 @@ Such helpers stay in the foundation; the engines hold the specialised
 processing (enhancement, resizing, compression for images; document
 assembly, annotation, recognition for PDF).
 
+## The image pipeline, history, export and preview layers (v1.12.0)
+
+Since Release 3 the "shared media primitives" of the image group are
+PLATFORM code at `src/lib/image-pipeline.ts` — the canonical four-stage
+pipeline every image engine and tool shares:
+
+1. **prepare** — decode a file upright (`decodeFile`: createImageBitmap →
+   `<img>` → HEIC wasm fallback) with the EXIF JPEG and HEIC-container
+   orientation parsers; canvas primitives (`canvas2d`, `drawImageData`,
+   `scaleImageData`) promoted out of the enhance engine.
+2. **transform** — the tool's OWN engine (never the pipeline, never a
+   component): enhance ops, resize maths, target-size search.
+3. **encode** — `encodeImage` (from an `<img>`), `encodeCanvas` (from
+   pixels — engine outputs, previews, clipboard), `canvasToObjectUrl`.
+4. **export** — `outputFilename`, `brandFilename`, `downloadBlob`,
+   `loadJsZip`, `zipAndDownload`.
+
+`src/lib/history.ts` is the shared undo/redo layer (`OpHistory` for
+non-destructive replay — the Enhance tool rides it — and `ValueHistory`
+for snapshot state), with React bindings in
+`src/components/studio/use-history.ts`. `src/components/studio/
+use-object-urls.ts` is the shared preview-URL lifecycle: every blob URL
+a tool creates is Set-guarded and swept on unmount (before v1.12.0 no
+workspace tool cleaned up on unmount — a real leak). Since v1.13.0 the
+crop/straighten geometry is an engine at `src/lib/crop-straighten.ts`
+(the 300-case property test imports the real code — the M4-B
+"test re-implements it" gap is closed), and Crop & Rotate is the fifth
+workspace provider.
+
+**The layer-direction rule is enforced, not aspirational:** no module in
+`src/lib` may import from `src/components` (the R3 promotion removed the
+one historical violation — the engine importing the UI-layer image
+helpers). The rule is scanned by `scripts/test-image-pipeline.ts` and by
+`scripts/release-sync.mjs` in CI; a violation is a red build. New tools
+get prepare/encode/export/history/preview-lifecycle for free and write
+only their transform.
+
 ## Migration strategy (M4-B plans the details)
 
 Extraction without rewriting — existing, working code moves into the

@@ -10,17 +10,22 @@ import { CategoryPage } from "@/components/site/category-page";
  * record (CATEGORY_COPY in lib/tools) — this route now only carries its
  * metadata and renders the shared CategoryPage, which a future Studio
  * landing page will extend at this same address.
+ *
+ * v1.10.0 (Image Studio R1): that extension ships — the page is the
+ * Image Studio (one catalogue label flip, decision R5), with the Enhance
+ * workspace mounted on it. The ranking-safe <title> keeps its keyword
+ * lead; the descriptions name the Studio.
  */
 
 export const metadata: Metadata = {
   title: "Free Image Tools — Compress, Resize, Enhance",
   description:
-    "6 free image tools: compress to an exact 100 KB, resize to exact pixels, enhance blurry photos, convert JPG/PNG/WebP/AVIF, crop & straighten, generate favicons — nothing uploaded.",
+    "The Image Studio: 6 free image tools — enhance, compress, resize and convert in one workspace, plus crop and favicons. Nothing ever uploaded.",
   alternates: { canonical: "/image-tools" },
   openGraph: {
-    title: "Free Image Tools — Compress, Resize & Enhance | FreeSeak",
+    title: "Image Studio — 6 Free Image Tools | FreeSeak",
     description:
-      "Six free image tools that never upload your photos: compress, resize, enhance, convert, crop and generate favicons — all in your browser.",
+      "Six free image tools in the Image Studio — enhance, compress, resize and convert in one workspace; crop and favicons one click away. Nothing ever uploaded.",
     url: "/image-tools",
     type: "website",
     images: [
@@ -34,9 +39,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Free Image Tools — Compress, Resize & Enhance | FreeSeak",
+    title: "Image Studio — 6 Free Image Tools | FreeSeak",
     description:
-      "Six free image tools that never upload your photos — all in your browser.",
+      "Six free image tools in the Image Studio — one workspace, zero uploads, your photos never leave the tab.",
   },
 };
 

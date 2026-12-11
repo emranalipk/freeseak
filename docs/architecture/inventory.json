@@ -8,10 +8,19 @@
       "lines": 366,
       "react_or_next": false
     },
-    "enhance-image.ts": {
+    "crop-straighten.ts": {
       "browser_interfaces": [
         "document",
-        "canvas2d",
+        "canvas2d"
+      ],
+      "client_component": false,
+      "file": "src/lib/crop-straighten.ts",
+      "imports": [],
+      "lines": 200,
+      "react_or_next": false
+    },
+    "enhance-image.ts": {
+      "browser_interfaces": [
         "Blob/File",
         "ImageData",
         "Worker",
@@ -20,9 +29,9 @@
       "client_component": false,
       "file": "src/lib/enhance-image.ts",
       "imports": [
-        "image-utils"
+        "image-pipeline"
       ],
-      "lines": 389,
+      "lines": 329,
       "react_or_next": false
     },
     "file-handoff.ts": {
@@ -39,6 +48,14 @@
       "lines": 63,
       "react_or_next": true
     },
+    "history.ts": {
+      "browser_interfaces": [],
+      "client_component": false,
+      "file": "src/lib/history.ts",
+      "imports": [],
+      "lines": 117,
+      "react_or_next": false
+    },
     "home-variant.ts": {
       "browser_interfaces": [
         "Worker"
@@ -47,6 +64,23 @@
       "file": "src/lib/home-variant.ts",
       "imports": [],
       "lines": 131,
+      "react_or_next": false
+    },
+    "image-pipeline.ts": {
+      "browser_interfaces": [
+        "document",
+        "canvas2d",
+        "Blob/File",
+        "ImageData",
+        "URL.createObjectURL"
+      ],
+      "client_component": false,
+      "file": "src/lib/image-pipeline.ts",
+      "imports": [
+        "heic-decode",
+        "jszip"
+      ],
+      "lines": 802,
       "react_or_next": false
     },
     "punjab-rates.ts": {
@@ -193,6 +227,30 @@
       "lines": 1109,
       "react_or_next": false
     },
+    "studio-session.ts": {
+      "browser_interfaces": [
+        "Blob/File"
+      ],
+      "client_component": true,
+      "file": "src/lib/studio-session.ts",
+      "imports": [
+        "zustand"
+      ],
+      "lines": 29,
+      "react_or_next": false
+    },
+    "studio.ts": {
+      "browser_interfaces": [
+        "Blob/File"
+      ],
+      "client_component": false,
+      "file": "src/lib/studio.ts",
+      "imports": [
+        "tools"
+      ],
+      "lines": 159,
+      "react_or_next": false
+    },
     "tool-store.ts": {
       "browser_interfaces": [
         "window",
@@ -215,7 +273,7 @@
       "client_component": false,
       "file": "src/lib/tools.ts",
       "imports": [],
-      "lines": 1287,
+      "lines": 1291,
       "react_or_next": false
     },
     "utils.ts": {
@@ -267,10 +325,15 @@
   "tests": [
     "scripts/test-camera-session.ts",
     "scripts/test-crop-straighten.ts",
+    "scripts/test-enhance-geometry.ts",
+    "scripts/test-history.ts",
+    "scripts/test-image-pipeline.ts",
     "scripts/test-qr-animation.ts",
     "scripts/test-qr-payloads.ts",
     "scripts/test-registry-v100.ts",
     "scripts/test-rotation-burn.ts",
+    "scripts/test-studio-contracts.ts",
+    "scripts/test-studio-landing.ts",
     "scripts/test-worker-edge.ts",
     "scripts/test-worker-region.ts"
   ],
@@ -322,8 +385,7 @@
     "convert-image.tsx": {
       "browser_interfaces": [
         "document",
-        "Blob/File",
-        "URL.createObjectURL"
+        "Blob/File"
       ],
       "client_component": true,
       "file": "src/components/tools/convert-image.tsx",
@@ -332,27 +394,29 @@
         "image-utils",
         "lucide-react",
         "react",
-        "sonner"
+        "sonner",
+        "use-object-urls"
       ],
-      "lines": 513,
+      "lines": 561,
       "react_or_next": true
     },
     "crop-image.tsx": {
       "browser_interfaces": [
-        "document",
         "canvas2d",
         "Blob/File"
       ],
       "client_component": true,
       "file": "src/components/tools/crop-image.tsx",
       "imports": [
+        "crop-straighten",
         "image-drop",
+        "image-pipeline",
         "image-utils",
         "lucide-react",
         "react",
         "sonner"
       ],
-      "lines": 657,
+      "lines": 629,
       "react_or_next": true
     },
     "edit-pdf-metadata.tsx": {
@@ -381,7 +445,7 @@
         "lucide-react",
         "react"
       ],
-      "lines": 134,
+      "lines": 164,
       "react_or_next": true
     },
     "enhance-image/enhance-tool.tsx": {
@@ -390,7 +454,6 @@
         "canvas2d",
         "Blob/File",
         "ImageData",
-        "URL.createObjectURL",
         "localStorage",
         "navigator"
       ],
@@ -400,11 +463,15 @@
         "compare-slider",
         "enhance-image",
         "file-handoff",
+        "history",
+        "image-pipeline",
         "image-utils",
         "lucide-react",
-        "react"
+        "react",
+        "use-history",
+        "use-object-urls"
       ],
-      "lines": 768,
+      "lines": 929,
       "react_or_next": true
     },
     "extract-pdf-text.tsx": {
@@ -449,8 +516,7 @@
     },
     "image-compressor.tsx": {
       "browser_interfaces": [
-        "Blob/File",
-        "URL.createObjectURL"
+        "Blob/File"
       ],
       "client_component": true,
       "file": "src/components/tools/image-compressor.tsx",
@@ -459,9 +525,10 @@
         "image-utils",
         "lucide-react",
         "react",
-        "sonner"
+        "sonner",
+        "use-object-urls"
       ],
-      "lines": 742,
+      "lines": 792,
       "react_or_next": true
     },
     "image-drop.tsx": {
@@ -476,13 +543,12 @@
         "lucide-react",
         "react"
       ],
-      "lines": 95,
+      "lines": 97,
       "react_or_next": true
     },
     "image-resizer.tsx": {
       "browser_interfaces": [
-        "Blob/File",
-        "URL.createObjectURL"
+        "Blob/File"
       ],
       "client_component": true,
       "file": "src/components/tools/image-resizer.tsx",
@@ -491,26 +557,22 @@
         "image-utils",
         "lucide-react",
         "react",
-        "sonner"
+        "sonner",
+        "use-object-urls"
       ],
-      "lines": 913,
+      "lines": 963,
       "react_or_next": true
     },
     "image-utils.ts": {
       "browser_interfaces": [
-        "document",
-        "canvas2d",
-        "Blob/File",
-        "ImageData",
-        "URL.createObjectURL"
+        "Blob/File"
       ],
       "client_component": false,
       "file": "src/components/tools/image-utils.ts",
       "imports": [
-        "heic-decode",
-        "jszip"
+        "image-pipeline"
       ],
-      "lines": 643,
+      "lines": 42,
       "react_or_next": false
     },
     "images-to-pdf.tsx": {
@@ -897,5 +959,5 @@
       "react_or_next": true
     }
   },
-  "version": "1.9.2 tree"
+  "version": "1.13.0 tree"
 }

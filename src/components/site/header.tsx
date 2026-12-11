@@ -26,7 +26,10 @@ export function SiteHeader() {
       <div className="mx-auto flex h-[62px] w-full max-w-[1120px] items-center gap-3 px-4 sm:px-6">
         <Link
           href="/"
-          aria-label="FreeSeak — home"
+          /* v1.11.0: no aria-label override — the visible content
+             ("freeseak Seek & Done") is the accessible name. A label that
+             does not contain the visible text fails axe's
+             label-content-name-mismatch (WCAG 2.5.3). */
           className="flex items-center gap-3"
         >
           <LogoSlot />

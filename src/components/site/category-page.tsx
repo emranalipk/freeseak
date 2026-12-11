@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageSection, StaticPage } from "./static-page";
 import { ToolIcon } from "./tool-icon";
+import { StudioWorkspace } from "@/components/studio/studio-workspace";
 import {
   CATEGORY_COPY,
   CATEGORY_LABEL,
@@ -8,6 +9,7 @@ import {
   TOOLS,
   type CategoryId,
 } from "@/lib/tools";
+import { IMAGE_STUDIO, studioImageTools } from "@/lib/studio";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -41,6 +43,32 @@ export function CategoryPage({ category }: { category: CategoryId }) {
   const siblings = (Object.keys(CATEGORY_SLUG) as CategoryId[]).filter(
     (c) => c !== category,
   );
+  /* v1.10.0 (Image Studio R1): the image group grows the Studio surface —
+     the grid joins the Studio contracts (per-tool status + workspace
+     anchor) and the workspace section mounts below the grid. Every other
+     category renders exactly as before. */
+  const isStudio = category === IMAGE_STUDIO.id;
+  const studioTools = isStudio ? studioImageTools() : [];
+  /* one shaped card list for both paths, so the JSX below stays union-free */
+  const cards = (
+    isStudio
+      ? studioTools.map((t) => ({
+          id: t.id,
+          name: t.name,
+          icon: t.icon,
+          href: t.status === "studio" ? "#image-studio-workspace" : `/tools/${t.id}`,
+          line: t.status === "studio" ? t.studioLine : (t.tagline ?? t.short),
+          studio: t.status === "studio",
+        }))
+      : tools.map((t) => ({
+          id: t.id,
+          name: t.name,
+          icon: t.icon,
+          href: `/tools/${t.id}`,
+          line: t.tagline ?? t.short,
+          studio: false,
+        }))
+  );
 
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
@@ -59,34 +87,65 @@ export function CategoryPage({ category }: { category: CategoryId }) {
   return (
     <>
       <StaticPage title={copy.heading} intro={copy.intro} breadcrumb={CATEGORY_LABEL[category]}>
-        <PageSection heading="The tools in this category">
+        <PageSection heading={isStudio ? "The tools in the Studio" : "The tools in this category"}>
           <p>{copy.detail}</p>
           <ul className="mt-1 grid gap-2.5 sm:grid-cols-2">
-            {tools.map((t) => (
+            {cards.map((c) => (
               <li
-                key={t.id}
+                key={c.id}
                 className="rounded-xl border border-border bg-background px-4 py-3 transition-colors hover:border-primary/40"
               >
                 <Link
-                  href={`/tools/${t.id}`}
+                  href={c.href}
                   className="flex items-start gap-3"
                 >
                   <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-secondary">
-                    <ToolIcon icon={t.icon} className="size-[18px] text-primary" />
+                    <ToolIcon icon={c.icon} className="size-[18px] text-primary" />
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[14px] font-bold text-primary underline-offset-2 hover:underline">
-                      {t.name}
+                      {c.name}
                     </span>
                     <span className="mt-0.5 block text-[13px] leading-relaxed">
-                      {t.tagline ?? t.short}
+                      {c.line}
                     </span>
+                    {c.studio && (
+                      <span className="mt-1.5 inline-block rounded-full border border-primary/30 bg-secondary px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-secondary-foreground">
+                        Opens in the workspace below
+                      </span>
+                    )}
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         </PageSection>
+
+        {isStudio && (
+          <>
+            <StudioWorkspace />
+            <PageSection heading="Prefer the classic pages?">
+              <p>
+                The workspace is optional:{" "}
+                {studioTools
+                  .filter((t) => t.status === "studio")
+                  .map((t, i, all) => (
+                    <span key={t.id}>
+                      <Link
+                        href={`/tools/${t.id}`}
+                        className="text-primary underline-offset-2 hover:underline"
+                      >
+                        {t.name}
+                      </Link>
+                      {i < all.length - 2 ? ", " : i === all.length - 2 ? " and " : ""}
+                    </span>
+                  ))}{" "}
+                also open on their own pages, exactly as before — the Studio simply
+                brings them to you.
+              </p>
+            </PageSection>
+          </>
+        )}
 
         <PageSection heading="Why these tools run privately">
           <p>{copy.whyPrivate}</p>

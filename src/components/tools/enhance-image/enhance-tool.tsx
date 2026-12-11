@@ -10,6 +10,7 @@ import {
   FlipHorizontal,
   ImagePlus,
   Loader2,
+  Redo2,
   RotateCcw,
   RotateCw,
   ScanLine,
@@ -17,9 +18,14 @@ import {
   Sparkles,
   Trash2,
   TriangleAlert,
+  Undo2,
   X,
 } from 'lucide-react';
 import { downloadBlob, imageErrorMessage } from '../image-utils';
+import { canvasToObjectUrl, encodeCanvas, formatBytes, imageDataToCanvas, imageDataToObjectUrl, scaleImageData, toImageData } from '@/lib/image-pipeline';
+import { pushOp, redoOp, undoOp, type OpHistory } from '@/lib/history';
+import { useOpHistory } from '@/components/studio/use-history';
+import { useObjectUrls } from '@/components/studio/use-object-urls';
 import {
   EnhanceClient,
   FORMAT_META,
@@ -28,19 +34,14 @@ import {
   PRESETS,
   PREVIEW_MAX_DIM,
   type EnhanceSettings,
+  type GeometryOp,
   type OutputFormat,
   type PreparedImage,
   type PresetKey,
   type Scale,
+  applyGeometryStack,
   autoSettingsFromMetrics,
-  flipImageData,
-  formatBytes,
-  imageDataToCanvas,
-  imageDataToObjectUrl,
   prepareImage,
-  rotateImageData,
-  scaleImageData,
-  toImageData,
 } from '@/lib/enhance-image';
 import { useHandoff } from '@/lib/file-handoff';
 import { CompareSlider } from './compare-slider';
@@ -152,8 +153,29 @@ function SliderRow({
   );
 }
 
-export function EnhanceTool() {
+/**
+ * v1.10.0 (Image Studio R1): the tool runs in two hosts — its own page
+ * (/tools/enhance-image, unchanged) and the Studio workspace on the
+ * landing page, which passes the session photo in through `sessionFile`
+ * and asks for the intake back via `onSessionEmpty`. `embedded` swaps
+ * the tool's own dropzone hero for a slim loading card, because in the
+ * workspace the intake belongs to the Studio section, not the tool.
+ */
+interface EnhanceToolProps {
+  sessionFile?: File | null;
+  onSessionEmpty?: () => void;
+  embedded?: boolean;
+}
+
+export function EnhanceTool({ sessionFile, onSessionEmpty, embedded }: EnhanceToolProps) {
   const [loaded, setLoaded] = useState<LoadedState | null>(null);
+  /* v1.10.0: geometry history — the pristine pixels plus the op stack;
+     v1.12.0: the stack lives in the shared history infrastructure
+     (src/lib/history.ts + useOpHistory) — the same non-destructive
+     replay, on the platform primitive instead of hand-rolled refs */
+  const pristineRef = useRef<ImageData | null>(null);
+  const geo = useOpHistory<GeometryOp>();
+  const [zoomMode, setZoomMode] = useState<'fit' | 'full'>('fit');
   const [settings, setSettings] = useState<EnhanceSettings>(PRESETS.auto);
   const [presetKey, setPresetKey] = useState<PresetKey>('auto');
   const [format, setFormat] = useState<OutputFormat>('jpeg');
@@ -172,6 +194,9 @@ export function EnhanceTool() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const afterUrlRef = useRef<string | null>(null);
   const srcUrlRef = useRef<string | null>(null);
+  /* v1.12.0: the preview/src URLs live in the shared lifecycle hook —
+     revocation is Set-guarded and unmount revokes everything left */
+  const { track: trackUrl, revoke: revokeUrl } = useObjectUrls();
   const runIdRef = useRef(0);
   const presetKeyRef = useRef<PresetKey>('auto');
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -194,11 +219,9 @@ export function EnhanceTool() {
   };
 
   const revokeAfter = useCallback(() => {
-    if (afterUrlRef.current) {
-      URL.revokeObjectURL(afterUrlRef.current);
-      afterUrlRef.current = null;
-    }
-  }, []);
+    revokeUrl(afterUrlRef.current);
+    afterUrlRef.current = null;
+  }, [revokeUrl]);
 
   /* Restore last-used settings (stored only on this device).
      The read happens in a task, so the effect body itself stays
@@ -244,13 +267,11 @@ export function EnhanceTool() {
         if (id !== runIdRef.current) return;
         const ctx = imageDataToCanvas(toImageData(res.data, res.width, res.height)).getContext('2d');
         if (!ctx) throw new Error('Canvas 2D is not available.');
-        const canvas = ctx.canvas;
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-        if (!blob) throw new Error('Could not encode the preview.');
         if (id !== runIdRef.current) return;
         revokeAfter();
-        const url = URL.createObjectURL(blob);
-        afterUrlRef.current = url;
+        const url = await canvasToObjectUrl(ctx.canvas, 'image/png');
+        if (id !== runIdRef.current) return;
+        afterUrlRef.current = trackUrl(url);
         setAfterUrl(url);
       } catch (err) {
         if (id === runIdRef.current) {
@@ -283,13 +304,11 @@ export function EnhanceTool() {
     return () => window.removeEventListener('paste', onPaste);
   }, []);
 
-  /* Cleanup on unmount */
+  /* Cleanup on unmount — preview/src URLs are the shared hook's job */
   useEffect(() => {
     return () => {
       runIdRef.current++;
       clientRef.current?.dispose();
-      if (afterUrlRef.current) URL.revokeObjectURL(afterUrlRef.current);
-      if (srcUrlRef.current) URL.revokeObjectURL(srcUrlRef.current);
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
     };
   }, []);
@@ -309,12 +328,15 @@ export function EnhanceTool() {
       try {
         const prep = await prepareImage(file);
         if (srcUrlRef.current) URL.revokeObjectURL(srcUrlRef.current);
-        srcUrlRef.current = prep.srcUrl;
+        srcUrlRef.current = trackUrl(prep.srcUrl);
         revokeAfter();
         setAfterUrl(null);
         setPeek(false);
         const { fullData, previewData, ...info } = prep;
         setLoaded({ info, fullData, previewData });
+        /* a fresh load resets the geometry history */
+        pristineRef.current = fullData;
+        geo.reset();
         // Fresh "Auto" state gets a one-click analysis pass; user-tuned settings are kept.
         void getClient()
           .analyze({ data: previewData.data, width: previewData.width, height: previewData.height })
@@ -333,11 +355,14 @@ export function EnhanceTool() {
         );
       } catch (err) {
         showNotice('error', `Could not read this image: ${imageErrorMessage(err)}`);
+        /* embedded (Studio workspace): a photo that cannot be decoded
+           returns the visitor to the intake instead of a dead end */
+        if (embedded) onSessionEmpty?.();
       } finally {
         setLoadingFile(false);
       }
     },
-    [revokeAfter, showNotice]
+    [revokeAfter, showNotice, embedded, onSessionEmpty]
   );
 
   /* Keep the paste handler's ref current without touching refs during render */
@@ -350,6 +375,16 @@ export function EnhanceTool() {
   useHandoff((f) => {
     void loadFileRef.current(f);
   });
+
+  /* v1.10.0: the Studio workspace hands its session photo in. The ref
+     guard keeps strict-mode double effects and unrelated re-renders from
+     loading the same file twice; a genuinely new file always opens. */
+  const sessionFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!sessionFile || sessionFileRef.current === sessionFile) return;
+    sessionFileRef.current = sessionFile;
+    void loadFileRef.current(sessionFile);
+  }, [sessionFile]);
 
   const handleAutoTune = async () => {
     if (!loaded) return;
@@ -381,33 +416,84 @@ export function EnhanceTool() {
     setPresetKey('custom');
   };
 
+  /* v1.10.0: every geometry change replays the op stack on the pristine
+     pixels (never on the already-transformed image), so undo/redo stays
+     exact and one commit path serves do, undo and redo alike. */
+  const commitGeometry = async (current: LoadedState, hist: OpHistory<GeometryOp>) => {
+    const pristine = pristineRef.current;
+    if (!pristine) return;
+    const full = applyGeometryStack(pristine, hist.past);
+    const preview = scaleImageData(full, PREVIEW_MAX_DIM);
+    revokeUrl(srcUrlRef.current);
+    const url = await imageDataToObjectUrl(full);
+    srcUrlRef.current = trackUrl(url);
+    geo.setHistory(hist);
+    setLoaded({
+      info: { ...current.info, srcUrl: url, origW: full.width, origH: full.height },
+      fullData: full,
+      previewData: preview,
+    });
+  };
+
   const transform = async (kind: 'rotate-left' | 'rotate-right' | 'flip') => {
     const current = loaded;
-    if (!current) return;
+    if (!current || !pristineRef.current) return;
+    const op: GeometryOp =
+      kind === 'flip' ? { kind: 'flip' } : { kind: 'rotate', dir: kind === 'rotate-right' ? 1 : -1 };
     try {
-      let full: ImageData;
-      if (kind === 'flip') full = flipImageData(current.fullData);
-      else full = rotateImageData(current.fullData, kind === 'rotate-right' ? 1 : -1);
-      const preview = scaleImageData(full, PREVIEW_MAX_DIM);
-      if (srcUrlRef.current) URL.revokeObjectURL(srcUrlRef.current);
-      const url = await imageDataToObjectUrl(full);
-      srcUrlRef.current = url;
-      setLoaded({
-        info: { ...current.info, srcUrl: url, origW: full.width, origH: full.height },
-        fullData: full,
-        previewData: preview,
-      });
+      await commitGeometry(current, pushOp(geo.history, op));
     } catch (err) {
       showNotice('error', `Transformation failed: ${err instanceof Error ? err.message : 'unknown error'}`);
     }
   };
 
+  const undoGeometry = useCallback(async () => {
+    const current = loaded;
+    const step = undoOp(geo.history);
+    if (!current || !step) return;
+    try {
+      await commitGeometry(current, step.history);
+    } catch (err) {
+      showNotice('error', `Undo failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    }
+  }, [loaded, showNotice, geo.history]);
+
+  const redoGeometry = useCallback(async () => {
+    const current = loaded;
+    const step = redoOp(geo.history);
+    if (!current || !step) return;
+    try {
+      await commitGeometry(current, step.history);
+    } catch (err) {
+      showNotice('error', `Redo failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+    }
+  }, [loaded, showNotice, geo.history]);
+
+  /* a11y parity with the toolbar: Ctrl/Cmd+Z undoes, Ctrl+Shift+Z and
+     Ctrl+Y redo — only while an image is loaded */
+  useEffect(() => {
+    if (!loaded) return;
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) void redoGeometry();
+        else void undoGeometry();
+      } else if (key === 'y') {
+        e.preventDefault();
+        void redoGeometry();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [loaded, undoGeometry, redoGeometry]);
+
   const removeImage = () => {
     runIdRef.current++;
-    if (srcUrlRef.current) {
-      URL.revokeObjectURL(srcUrlRef.current);
-      srcUrlRef.current = null;
-    }
+    revokeUrl(srcUrlRef.current);
+    srcUrlRef.current = null;
     revokeAfter();
     setLoaded(null);
     setAfterUrl(null);
@@ -415,6 +501,13 @@ export function EnhanceTool() {
     setSettings(PRESETS.auto);
     setPresetKey('auto');
     setNotice(null);
+    /* Studio workspace host: the session ends with the photo, so the
+       workspace returns to its intake surface */
+    pristineRef.current = null;
+    geo.reset();
+    setZoomMode('fit');
+    sessionFileRef.current = null;
+    onSessionEmpty?.();
   };
 
   const encodeResult = async (res: { data: Uint8ClampedArray; width: number; height: number }) => {
@@ -430,17 +523,22 @@ export function EnhanceTool() {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.globalCompositeOperation = 'source-over';
     }
-    const blob = await new Promise<Blob | null>((resolve) =>
-      ctx.canvas.toBlob(resolve, meta.mime, meta.lossy ? quality / 100 : undefined)
-    );
-    if (!blob) {
+    try {
+      /* v1.12.0: the encode stage is the shared pipeline primitive — the
+         engine's pixels go out through the same encodeCanvas every other
+         tool uses (the matte was painted above for formats without alpha) */
+      const enc = await encodeCanvas(ctx.canvas, {
+        mime: meta.mime,
+        quality: meta.lossy ? quality / 100 : 1,
+      });
+      return enc.blob;
+    } catch {
       throw new Error(
         format === 'webp'
           ? 'WebP is not supported by this browser — try JPG or PNG instead.'
           : 'Could not encode the result.'
       );
     }
-    return blob;
   };
 
   const handleDownload = async () => {
@@ -488,8 +586,7 @@ export function EnhanceTool() {
       );
       const ctx = imageDataToCanvas(toImageData(res.data, res.width, res.height)).getContext('2d');
       if (!ctx) throw new Error('Canvas 2D is not available.');
-      const blob = await new Promise<Blob | null>((resolve) => ctx.canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('Could not encode the image.');
+      const { blob } = await encodeCanvas(ctx.canvas, { mime: 'image/png' });
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       showNotice('ok', `Copied to clipboard — ${res.width} × ${res.height} px PNG, paste it anywhere.`);
     } catch (err) {
@@ -526,10 +623,26 @@ export function EnhanceTool() {
       />
 
       {!loaded ? (
+        embedded ? (
+          <div
+            className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-16 text-center"
+            data-testid="enhance-embedded-loading"
+          >
+            {loadingFile ? (
+              <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
+            ) : (
+              <ImagePlus className="size-6 text-primary" aria-hidden />
+            )}
+            <p className="text-[13px] font-semibold text-muted-foreground">
+              {loadingFile ? 'Reading your image…' : 'Ready — change the photo with “Change image” above.'}
+            </p>
+          </div>
+        ) : (
         <div
           role="button"
           tabIndex={0}
-          aria-label="Add an image"
+          /* v1.11.0: no aria-label override — the visible dropzone text is
+             the accessible name (axe label-content-name-mismatch, 2.5.3) */
           onClick={() => fileInputRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -567,6 +680,7 @@ export function EnhanceTool() {
             </p>
           </div>
         </div>
+        )
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="enhance-workspace">
           {/* Viewer */}
@@ -578,9 +692,31 @@ export function EnhanceTool() {
               height={loaded.previewData.height}
               busy={busy}
               peek={peek}
+              zoom={zoomMode}
+              fullW={loaded.fullData.width}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className={ICON_BTN}
+                  title="Undo last rotate/flip (Ctrl+Z)"
+                  aria-label="Undo last rotation or flip"
+                  disabled={!geo.canUndo}
+                  onClick={() => void undoGeometry()}
+                >
+                  <Undo2 className="size-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={ICON_BTN}
+                  title="Redo rotate/flip (Ctrl+Shift+Z)"
+                  aria-label="Redo rotation or flip"
+                  disabled={!geo.canRedo}
+                  onClick={() => void redoGeometry()}
+                >
+                  <Redo2 className="size-4" aria-hidden />
+                </button>
                 <button type="button" className={ICON_BTN} title="Rotate left" aria-label="Rotate left" onClick={() => void transform('rotate-left')}>
                   <RotateCcw className="size-4" aria-hidden />
                 </button>
@@ -599,6 +735,31 @@ export function EnhanceTool() {
                   onClick={() => setPeek((p) => !p)}
                 >
                   <Eye className="size-4" aria-hidden />
+                </button>
+                <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+                <button
+                  type="button"
+                  className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                    zoomMode === 'fit' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  title="Fit image to the viewer"
+                  aria-label="Fit image to the viewer"
+                  aria-pressed={zoomMode === 'fit'}
+                  onClick={() => setZoomMode('fit')}
+                >
+                  Fit
+                </button>
+                <button
+                  type="button"
+                  className={`rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                    zoomMode === 'full' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  title="View at 100% — full resolution, scroll to pan"
+                  aria-label="View image at 100 percent"
+                  aria-pressed={zoomMode === 'full'}
+                  onClick={() => setZoomMode('full')}
+                >
+                  1:1
                 </button>
               </div>
               <div className="flex items-center gap-1">

@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ImageDropZone } from "./image-drop";
+import { useObjectUrls } from "@/components/studio/use-object-urls";
 import {
   detectWebpEncode,
   downloadBlob,
@@ -101,7 +102,21 @@ interface TargetDims {
   skip: boolean;
 }
 
-export function ImageResizer() {
+/**
+ * v1.11.0 (Image Studio R2): the tool runs in two hosts — its own page
+ * (/tools/resize-image, unchanged) and the Studio workspace, which hands
+ * the session photo in via `sessionFile` and asks for the intake back
+ * via `onSessionEmpty` when the queue empties. `embedded` swaps the full
+ * dropzone hero for a slim loading card, because in the workspace the
+ * intake belongs to the Studio section, not the tool.
+ */
+interface ImageResizerProps {
+  sessionFile?: File | null;
+  onSessionEmpty?: () => void;
+  embedded?: boolean;
+}
+
+export function ImageResizer({ sessionFile, onSessionEmpty, embedded }: ImageResizerProps) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [zipping, setZipping] = useState(false);
@@ -121,6 +136,9 @@ export function ImageResizer() {
   const [allowEnlarging, setAllowEnlarging] = useState(false);
   const [webpOk, setWebpOk] = useState(true);
   const idRef = useRef(0);
+  /* v1.12.0: every thumbnail/result URL is owned by the shared preview
+     lifecycle — revoked on removal and swept on unmount */
+  const { create: createUrl, revoke: revokeUrl } = useObjectUrls();
 
   useEffect(() => {
     void detectWebpEncode().then(setWebpOk);
@@ -139,7 +157,7 @@ export function ImageResizer() {
       prev.map((item) => {
         if (item.status !== "done" || !item.result) return item;
         if (item.result.previewUrl !== item.previewUrl) {
-          URL.revokeObjectURL(item.result.previewUrl);
+          revokeUrl(item.result.previewUrl);
         }
         return { ...item, status: "queued" as const, result: undefined };
       }),
@@ -158,17 +176,15 @@ export function ImageResizer() {
       if (images.length === 0) return;
       const startId = idRef.current;
       idRef.current += images.length;
-      setItems((prev) => [
-        ...prev,
-        ...images.map((file, i) => ({
-          id: startId + i,
-          file,
-          previewUrl: URL.createObjectURL(file),
-          width: 0,
-          height: 0,
-          status: "queued" as const,
-        })),
-      ]);
+      const added = images.map((file, i) => ({
+        id: startId + i,
+        file,
+        previewUrl: createUrl(file),
+        width: 0,
+        height: 0,
+        status: "queued" as const,
+      }));
+      setItems((prev) => [...prev, ...added]);
       images.forEach((file, i) => {
         void loadImageFile(file).then(
           ({ width, height }) => updateItem(startId + i, { width, height }),
@@ -183,25 +199,47 @@ export function ImageResizer() {
         );
       });
     },
-    [updateItem],
+    [updateItem, createUrl],
   );
 
   const removeItem = (id: number) => {
     const target = items.find((i) => i.id === id);
     if (target) {
-      URL.revokeObjectURL(target.previewUrl);
-      if (target.result) URL.revokeObjectURL(target.result.previewUrl);
+      revokeUrl(target.previewUrl);
+      if (target.result) revokeUrl(target.result.previewUrl);
     }
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
   const clearAll = () => {
     items.forEach((i) => {
-      URL.revokeObjectURL(i.previewUrl);
-      if (i.result) URL.revokeObjectURL(i.result.previewUrl);
+      revokeUrl(i.previewUrl);
+      if (i.result) revokeUrl(i.result.previewUrl);
     });
     setItems([]);
   };
+
+  /* v1.11.0: the Studio workspace hands its session photo in. The ref
+     guard keeps strict-mode double effects and re-renders from adding
+     the same file twice; a genuinely new file always joins the queue. */
+  const sessionFileRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!sessionFile || sessionFileRef.current === sessionFile) return;
+    sessionFileRef.current = sessionFile;
+    addFiles([sessionFile]);
+  }, [sessionFile, addFiles]);
+
+  /* hosted mode: an emptied queue ends the session — the workspace
+     returns to its intake. The flag makes the first render (before the
+     session photo joins the queue) not count as "emptied". */
+  const hadItemsRef = useRef(false);
+  useEffect(() => {
+    if (items.length > 0) {
+      hadItemsRef.current = true;
+      return;
+    }
+    if (embedded && hadItemsRef.current) onSessionEmpty?.();
+  }, [items.length, embedded, onSessionEmpty]);
 
   /* ── settings validation + per-image target maths ── */
 
@@ -377,7 +415,7 @@ export function ImageResizer() {
               }
             : {
                 blob: encoded.blob,
-                previewUrl: URL.createObjectURL(encoded.blob),
+                previewUrl: createUrl(encoded.blob),
                 size: encoded.blob.size,
                 width: encoded.width,
                 height: encoded.height,
@@ -425,7 +463,19 @@ export function ImageResizer() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
+      {embedded && items.length === 0 ? (
+        <div
+          className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-14 text-center"
+          data-testid="studio-embedded-loading"
+        >
+          <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
+          <p className="text-[13px] font-semibold text-muted-foreground">
+            Reading your photo from the workspace…
+          </p>
+        </div>
+      ) : (
+        <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
+      )}
 
       {items.length > 0 && (
         <ul className="flex flex-col gap-2">

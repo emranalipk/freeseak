@@ -41,7 +41,9 @@ export function ImageDropZone({
     <div
       role="button"
       tabIndex={0}
-      aria-label="Add images"
+      /* v1.11.0: no aria-label override — the visible text ("Drop images
+         here, or click to browse") is the accessible name; an override
+         that omits it fails axe's label-content-name-mismatch (2.5.3). */
       onClick={openPicker}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") openPicker();

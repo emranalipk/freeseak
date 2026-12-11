@@ -15,7 +15,7 @@ export const ROUTE_DATES: Record<string, string> = {
   // v1.1.0: the four category landing pages
   // v1.8.0 (M3): copy moved into the catalogue group records + restyle
   "pdf-tools": "2026-12-10",
-  "image-tools": "2026-12-10",
+  "image-tools": "2026-12-11", // v1.10.0 Image Studio R1: the category page grows the Studio surface (landing + workspace)
   calculators: "2026-12-10",
   "productivity-tools": "2026-12-10",
   "punjab-registry-costs": "2026-12-10", // v1.8.0 M3: shared-shell restyle + hex literal → token

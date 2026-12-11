@@ -74,6 +74,36 @@ image per tool.
    card and page show the tools that exist today. No placeholder cards
    for Studios that do not exist (M0 decision 4).
 
+## Adding a tool to the Studio workspace (v1.11.0)
+
+The workspace is a generic provider host (`src/components/studio/
+studio-workspace.tsx`) over two declarations and one component
+convention. Expanding it — as Release 2 did for Compress, Resize and
+Convert — changes **no foundation code**:
+
+1. **Flip the contract:** in `src/lib/studio.ts`, set the tool's
+   `status: "studio"` in `STUDIO_TOOL_CONTRACTS`. That single flip puts
+   it on the workspace switcher, the landing-grid badge and the
+   standalone-pages section, because all three render from the
+   contracts.
+2. **Register the body:** one line in
+   `src/components/studio/workspace-registry.tsx` mapping the catalogue
+   id to a lazy `workspaceTool(...)` loader (the tool-registry pattern).
+3. **Satisfy the provider contract:** the tool component accepts the
+   optional props of `WorkspaceToolProps` (`sessionFile`,
+   `onSessionEmpty`, `embedded`) — `sessionFile` joins the tool's own
+   intake once per mount (ref-guarded for strict mode), an emptied
+   queue calls `onSessionEmpty`, and `embedded` swaps the tool's own
+   dropzone hero for a slim loading card because the workspace owns
+   intake.
+
+Three suites enforce the agreement mechanically:
+`scripts/test-studio-contracts.ts` (registry keys == studio-status
+contracts, fail-loud drift), `scripts/test-studio-landing.ts`
+(per-provider checks), and `scripts/release-sync.mjs` in CI (the
+node-side mirror). The landing page, switcher, badges and links update
+themselves from the contract flip — that is the extensibility proof.
+
 ## Conventions a Studio must follow
 
 - **Storage keys** of a Studio use one namespace per Studio in

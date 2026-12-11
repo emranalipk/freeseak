@@ -1,0 +1,72 @@
+# FreeSeak CI — the Rule-1 gate, expanded: lint (dead code = error), every
+# engine/platform test suite (auto-discovered), the audit regression suite,
+# the release-synchronization guard, and both build modes with their SEO
+# preflight. Runs on every push and pull request. A red X here means the
+# update cannot ship: fix the code, do not weaken the rules.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Lint (dead code = error)
+        run: bun run lint
+
+      - name: Engine + platform suites (auto-discovers scripts/test-*.ts)
+        run: |
+          fail=0
+          for t in scripts/test-*.ts; do
+            echo "── running $t"
+            bun "$t" || fail=1
+          done
+          exit $fail
+
+      - name: Audit regression suite
+        run: npm run test:audit
+
+      - name: Release synchronization guard
+        run: node scripts/release-sync.mjs
+
+      - name: Build + SEO preflight (preview mode)
+        run: bun run build
+
+      - name: Build + SEO preflight (production mode)
+        run: SITE_MODE=production bun run build
+
+  browser-a11y:
+    # the axe-core accessibility sweep + theme / reduced-motion /
+    # responsive / perf checks over the built site — the same evidence
+    # run the release handoff carries. Needs `verify` so a broken build
+    # never audits.
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build (preview output for the audit)
+        run: bun run build
+
+      - name: Install Playwright browser
+        run: bunx playwright install --with-deps chromium
+
+      - name: Browser + accessibility audit (14 pages × both themes)
+        run: node scripts/browser-audit.mjs --axe node_modules/axe-core/axe.min.js

@@ -5,10 +5,11 @@ your files never leave your device.
 
 **23 tools live:** PDF suite (Edit PDF · Merge · Split · Images to PDF ·
 PDF to Images · Organize Pages · Page Numbers · Watermark · Extract Text ·
-Metadata · Compress) · Image tools (Compress · Resize · Enhance · Convert ·
-Crop & Rotate · Favicon) · Calculators (Percentage · Age · Punjab Registry
-Estimator, English & اردو) · Productivity (QR Code Generator · QR Scanner ·
-Word Counter)
+Metadata · Compress) · Image Studio (Compress · Resize · Enhance · Convert ·
+Crop & Rotate · Favicon — Enhance, Compress, Resize and Convert open in the
+Studio workspace on the Image Studio page) · Calculators (Percentage · Age ·
+Punjab Registry Estimator, English & اردو) · Productivity (QR Code Generator ·
+QR Scanner · Word Counter)
 
 Built with Next.js (static export), Tailwind CSS and shadcn/ui, deployed on
 Cloudflare Workers. See [CHANGELOG.md](CHANGELOG.md) for what shipped and
@@ -45,14 +46,14 @@ cd fs-repo
 # 2. replace the working tree with the delivery's contents
 #    (everything EXCEPT the delivery's .git — keep the repo's own history)
 #    macOS/Linux:
-rsync -a --exclude '.git' --delete /path/to/FreeSeak-V1.9.0/ .
+rsync -a --exclude '.git' --delete /path/to/FreeSeak-V1.10.0/ .
 #    Windows (PowerShell), run inside fs-repo after copying the files over by hand:
 #    git add -A
 
 # 3. review, commit, push
 git add -A
 git status        # ← read it: modified + added + DELETED files, all listed
-git commit -m "v1.9.0 — QR camera fix, Pakistan homepage, counts + inventory"
+git commit -m "v1.10.0 — Image Studio Release 1: Studio landing + workspace, Enhance undo/redo"
 git push origin main
 ```
 
@@ -62,15 +63,16 @@ pushing — the delivery reports every removed file in its handoff.
 ### Option B — GitHub web upload (no git installed)
 
 GitHub's upload dialog accepts **100 files per drag**, and this project is
-389 files — so upload in four batches, dragging whole FOLDERS so the paths
+411 files — so upload in four batches, dragging whole FOLDERS so the paths
 are preserved (drag `src/`, not its contents, etc.):
 
 1. **Batch 1 — root files:** all dotfiles (`.gitignore`, `.node-version`) and
    every top-level file (`package.json`, `package-lock.json`, `bun.lock`,
    `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`,
    `eslint.config.mjs`, `components.json`, `wrangler.json`,
-   `github-workflow-ci.yml.txt`, `README.md`, `CHANGELOG.md`,
-   `PROJECT_RULES.md`, …).
+   `README.md`, `CHANGELOG.md`,
+   `PROJECT_RULES.md`, …), plus the hidden **`.github/`** folder (see the
+   CI note below).
 2. **Batch 2 — `src/`** (drag the folder itself).
 3. **Batch 3 — `scripts/` + `docs/`** (drag both folders).
 4. **Batch 4 — `public/`** (drag the folder; it is the biggest — if a single
@@ -84,26 +86,29 @@ files (a `DELETE-LIST-*.md` or the handoff report), delete each one in the
 web UI first (open the file → trash icon → commit) — Rule 1 keeps the
 repository free of dead files.
 
-### Enabling CI (one-time — it is NOT active until you do this)
+### Continuous integration (ships active)
 
-The repository ships the workflow inside the helper file
-`github-workflow-ci.yml.txt`, because GitHub's upload dialog cannot create
-the hidden `.github/workflows/` folder. **Until you complete the five steps
-below, no CI is running** — do not assume the green check exists:
+The workflow lives in the repository at `.github/workflows/ci.yml` and
+runs on every push and pull request — no manual activation step is left.
+One caveat for **web uploads**: `.github` is a hidden folder, so enable
+"show hidden files" in your file manager before dragging it in Batch 1
+(or upload the file via **Add file → Upload** into a created
+`.github/workflows/` path). Every run executes, in order:
 
-1. In the GitHub repository: **Add file → Create new file**.
-2. Type the path exactly `.github/workflows/ci.yml` (typing the slashes
-   creates the folders automatically).
-3. Open `github-workflow-ci.yml.txt`, copy everything BELOW the
-   "Paste everything below this line" marker, and paste it into the new
-   file (the helper's first line, "HOW TO ENABLE CI", must NOT go in).
-4. **Commit changes** — the workflow now exists in the correct location and
-   runs on the next push (check the **Actions** tab for the run).
-5. Delete the helper file `github-workflow-ci.yml.txt` (open it → trash
-   icon → commit), so no dead file remains (Rule 1).
+1. `bun install --frozen-lockfile`
+2. `bun run lint` — dead code and unused exports are errors (Rule 1)
+3. every `scripts/test-*.ts` suite (auto-discovered: new suites join CI
+   with no workflow edit) — engine suites + the Studio platform suites
+4. `npm run test:audit` — the audit regression suite
+5. `node scripts/release-sync.mjs` — the delivery-synchronization guard
+   (version trio, CHANGELOG row, workspace-registry ↔ contract
+   agreement, workflow presence)
+6. `bun run build` — preview mode with its SEO preflight
+7. `SITE_MODE=production bun run build` — production mode with the
+   strict preflight set
 
-If the **Actions** tab is empty after a push, the workflow file is not at
-`.github/workflows/ci.yml` — that is the only path GitHub runs.
+A red ✗ means the update cannot ship — fix the code, never weaken the
+rules.
 
 ## Deploying
 
