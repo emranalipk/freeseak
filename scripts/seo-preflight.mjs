@@ -42,7 +42,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { canonicalMatchesPage, normalizeRoutePath, routeFromHtmlPath, sitemapRoute } from "./seo-audit-utils.mjs";
+import { canonicalMatchesPage, isApplicationStateFragment, normalizeRoutePath, routeFromHtmlPath, sitemapRoute } from "./seo-audit-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "out");
@@ -500,7 +500,7 @@ const routeForHtml = (file) => routeFromHtmlPath(relative(out, file));
         broken.push(`${rel} → ${raw}`);
         continue;
       }
-      if (fragment && !ASSET_RE.test(clean)) {
+      if (fragment && !isApplicationStateFragment(fragment) && !ASSET_RE.test(clean)) {
         let decoded;
         try {
           decoded = decodeURIComponent(fragment);
