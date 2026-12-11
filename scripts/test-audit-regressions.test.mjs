@@ -88,6 +88,12 @@ test("SEO preflight runs sitemap validation in preview and production", () => {
   assert.doesNotMatch(source, /if \(mode === "production"\)\s*\{\s*try\s*\{\s*const xml = read\(sitemapPath\)/);
 });
 
+test("SEO preflight checks quoted internal links and target fragments", () => {
+  const source = readFileSync(join(root, "scripts/seo-preflight.mjs"), "utf8");
+  assert.match(source, /html\.matchAll\(\/\\\\bhref\\\\s\*=\\\\s\*\(\["'\]\)\(\\/\[\^"'\]\*\|#\[\^"'\]\*\)\1\/gi\)/);
+  assert.match(source, /missing target fragment/);
+});
+
 test("the full contrast audit exits successfully on the current repository palette", () => {
   const result = spawnSync(process.execPath, [join(root, "scripts/contrast-audit.mjs")], { encoding: "utf8" });
   assert.equal(result.status, 0, `contrast audit failed:\\n${result.stdout}\\n${result.stderr}`);
