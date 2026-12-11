@@ -16,7 +16,7 @@ test("HTML output paths map to their public routes", () => {
   assert.equal(routeFromHtmlPath("index.html"), "/");
   assert.equal(routeFromHtmlPath("tools/enhance-image.html"), "/tools/enhance-image");
   assert.equal(routeFromHtmlPath("guides/compress/index.html"), "/guides/compress");
-  assert.equal(routeFromHtmlPath("guides\\\\compress\\\\index.html"), "/guides/compress");
+  assert.equal(routeFromHtmlPath("guides\\compress\\index.html"), "/guides/compress");
   assert.equal(routeFromHtmlPath("asset.js"), null);
 });
 
