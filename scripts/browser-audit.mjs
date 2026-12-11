@@ -25,8 +25,8 @@
  *
  * Usage: node scripts/browser-audit.mjs [--axe PATH] [--json OUT]
  * Expects ./out to exist (run the production build first).
- * Exit 0 unless a hard assertion fails (CLS > 0.1, reduced-motion still
- * running, horizontal overflow, or an axe serious/critical violation).
+ * Exit 0 only when every required check runs and passes. Missing axe-core,
+ * failed theme interaction, or any hard assertion makes the audit fail.
  */
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -172,13 +172,37 @@ async function perfRun(browser, { mobile, throttle }) {
   const c = await scenario("systemDark_storedLight", { colorScheme: "dark", stored: "light" });
   const d = await scenario("systemLight_storedDark", { colorScheme: "light", stored: "dark" });
   const e = await scenario("systemLight_storedDark_secondPage", { colorScheme: "light", stored: "dark", navigate: "tools" });
-  /* toggle: click the theme button (cycles system→light→dark), then reload */
+  /* Exercise the actual accessible theme control, not the first icon button
+     (which is Search). In a light system context, system→light is visually
+     unchanged; the second click must switch to dark. */
   const page = a.page;
-  await page.click("header button:has(svg)");
-  await page.waitForTimeout(150);
-  results.theme.afterToggle = await readState(page);
+  const themeButton = page.locator('header button[aria-label^="Theme:"]');
+  const themeButtonCount = await themeButton.count();
+  if (themeButtonCount !== 1) {
+    hardFail(`theme control: expected exactly one accessible Theme button, found ${themeButtonCount}`);
+  } else {
+    const initialLabel = await themeButton.getAttribute("aria-label");
+    await themeButton.click();
+    await page.waitForTimeout(150);
+    const afterFirstClick = await readState(page);
+    const secondLabel = await themeButton.getAttribute("aria-label");
+    await themeButton.click();
+    await page.waitForTimeout(150);
+    results.theme.afterToggle = await readState(page);
+    const thirdLabel = await themeButton.getAttribute("aria-label");
+    results.theme.interaction = { initialLabel, secondLabel, thirdLabel, afterFirstClick };
+    if (!results.theme.afterToggle.cls.includes("dark")) {
+      hardFail(`theme interaction: two clicks from system/light should select dark; got "${results.theme.afterToggle.cls}"`);
+    }
+    if (!secondLabel?.includes("light") || !thirdLabel?.includes("dark")) {
+      hardFail(`theme interaction: accessible label did not advance system→light→dark (${initialLabel} → ${secondLabel} → ${thirdLabel})`);
+    }
+  }
   await page.reload({ waitUntil: "load" });
   results.theme.afterReload = await readState(page);
+  if (results.theme.afterToggle?.cls && results.theme.afterReload.cls !== results.theme.afterToggle.cls) {
+    hardFail(`theme persistence: reload changed class from "${results.theme.afterToggle.cls}" to "${results.theme.afterReload.cls}"`);
+  }
   /* no-flash: with a stored dark theme, the first painted frame must already be dark */
   const noFlashOk = (d.state.firstPaint ?? "").includes("dark") && (e.state.firstPaint ?? "").includes("dark");
   const persistenceOk =
@@ -188,7 +212,7 @@ async function perfRun(browser, { mobile, throttle }) {
     d.state.cls.includes("dark") &&
     e.state.cls.includes("dark") &&
     results.theme.afterReload.cls === results.theme.afterToggle.cls;
-  console.log(`theme: matrix complete — persistence ${persistenceOk ? "OK" : "BROKEN"}, no-flash pre-paint ${noFlashOk ? "OK" : "CHECK"} (stored dark first paint: "${d.state.firstPaint}")`);
+  console.log(`theme: matrix complete — persistence ${persistenceOk ? "OK" : "BROKEN"}, interaction ${results.theme.interaction ? "EXERCISED" : "NOT EXERCISED"}, no-flash pre-paint ${noFlashOk ? "OK" : "CHECK"} (stored dark first paint: "${d.state.firstPaint}")`);
   console.log(`theme: scenarios: ${JSON.stringify(Object.fromEntries(Object.entries(results.theme).map(([k, v]) => [k, v.cls])))}`);
   if (!persistenceOk) hardFail("theme persistence matrix broken");
   if (!noFlashOk) hardFail(`theme flash: stored-dark first painted frame class "${d.state.firstPaint}"`);
@@ -276,8 +300,9 @@ if (AXE_SRC) {
   if (Object.keys(agg).length === 0) console.log("axe: zero violations across 14 pages × 2 themes");
   await browser.close();
 } else {
-  console.log("axe: SKIPPED — vendored axe.min.js not found (pass --axe PATH); mark as NOT RUN in the report");
+  console.error("axe: REQUIRED CHECK NOT RUN — vendored axe.min.js not found (pass --axe PATH)");
   results.axe = "NOT RUN — axe.min.js not found";
+  hardFail("axe-core accessibility audit did not run; provide axe.min.js with --axe PATH");
 }
 
 /* ---------- 5. responsive overflow (the eight §7 viewports) ---------- */
@@ -324,5 +349,13 @@ if (jsonOut) {
   writeFileSync(jsonOut, JSON.stringify(results, null, 2));
   console.log(`json written to ${jsonOut}`);
 }
+const requiredChecksComplete =
+  results.theme.interaction !== undefined &&
+  Array.isArray(results.axe) &&
+  results.axe.length === AXE_PAGES.length * 2 &&
+  results.responsive?.widths?.length === 8 &&
+  results.perf?.mobileSlow4gCpu4x?.runs?.length === 3 &&
+  results.reducedMotion?.runningInfinite_reduce !== undefined;
+if (!requiredChecksComplete) hardFail("one or more required browser-audit sections did not complete");
 console.log(results.hardFailures.length === 0 ? "browser-audit: PASS" : `browser-audit: FAIL (${results.hardFailures.length} hard failure(s))`);
 process.exit(results.hardFailures.length === 0 ? 0 : 1);
