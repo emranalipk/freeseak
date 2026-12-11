@@ -1,11 +1,12 @@
 /** Pure route/canonical helpers shared by SEO preflight and regression tests. */
 export function normalizeRoutePath(pathname) {
-  const clean = String(pathname).replace(/\\/+$/, "");
+  let clean = String(pathname);
+  while (clean.length > 1 && clean.endsWith("/")) clean = clean.slice(0, -1);
   return clean || "/";
 }
 
 export function routeFromHtmlPath(relativePath) {
-  const rel = String(relativePath).replace(/\\\\/g, "/");
+  const rel = String(relativePath).split(String.fromCharCode(92)).join("/");
   if (rel === "index.html") return "/";
   if (rel.endsWith("/index.html")) return `/${rel.slice(0, -"index.html".length - 1)}`;
   if (rel.endsWith(".html")) return `/${rel.slice(0, -".html".length)}`;
