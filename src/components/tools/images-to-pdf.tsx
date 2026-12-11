@@ -297,7 +297,7 @@ export function ImagesToPdf() {
                   <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
                 )}
                 {item.status === "ready" && (
-                  <CheckCircle2 className="size-4 shrink-0 text-mint" aria-hidden="true" />
+                  <CheckCircle2 className="size-4 shrink-0 text-mint-deep dark:text-mint" aria-hidden="true" />
                 )}
                 <div className="flex shrink-0 items-center">
                   <button type="button" onClick={() => move(item.id, -1)} disabled={index === 0}

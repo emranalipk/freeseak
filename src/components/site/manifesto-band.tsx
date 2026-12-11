@@ -116,9 +116,9 @@ export function ManifestoBand() {
           role="img"
           aria-label="A receipt showing the true cost of using FreeSeak: zero dollars, zero uploads, zero accounts."
         >
-          <h4 className="text-center text-[13px] font-extrabold tracking-[0.2em]">
+          <p className="text-center text-[13px] font-extrabold tracking-[0.2em]">
             FREESEAK
-          </h4>
+          </p>
           <p className="mb-4 mt-1 text-center text-[10.5px] tracking-[0.08em] text-band-note">
             ORDER #0000 · PAID IN FULL
           </p>

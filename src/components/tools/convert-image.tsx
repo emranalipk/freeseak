@@ -400,12 +400,12 @@ export function ImageConverter() {
                       </>
                     )}
                     {item.status === "error" && item.error && (
-                      <span className="text-red-600 dark:text-red-400">
+                      <span className="text-destructive">
                         {" "}{item.error}
                       </span>
                     )}
                     {item.result?.note && (
-                      <span className="text-amber-600 dark:text-amber-400">
+                      <span className="text-status-warning">
                         {" "}{item.result.note}
                       </span>
                     )}

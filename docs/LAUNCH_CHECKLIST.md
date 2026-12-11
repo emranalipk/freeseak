@@ -122,6 +122,27 @@ curl -s https://freeseak.com/punjab-registry-costs/ | grep -c FAQPage # → 0
 - The workers.dev address keeps serving noindexed + redirecting forever —
   it never needs de-indexing (nothing was ever indexed there).
 
+## 9. Analytics — what the repository controls vs what Cloudflare injects
+
+Two different analytics layers exist. Keep them distinct in any privacy
+claim or report:
+
+- **Repository-controlled (off by default):** the optional GA4 tag in
+  `src/app/layout.tsx` renders ONLY when the `GOOGLE_TAG_ID` build
+  variable is set. It is not set for normal builds, so the repo ships
+  zero analytics by default. Never enable it silently; never send tool
+  content, filenames or the QR design payload (`#d=` fragment) to it.
+- **Cloudflare-managed injection (owner-side, external):** during the M0
+  audit the Cloudflare account had **Web Analytics automatic installation
+  enabled** for the zone. That is why the live site could load the
+  `beacon.min.js` script even though no repository source renders it.
+  The repository does NOT control this beacon and must not claim that
+  "the site ships no analytics" while the dashboard setting is on.
+  Owner decision only (dashboard → Analytics → Web Analytics): keep it
+  and disclose it in the privacy policy, or turn automatic installation
+  off and rely solely on the optional repo tag. No repository change
+  can alter this setting.
+
 ## Deferred (nothing to do today)
 
 - Lighthouse re-run after launch (mobile, homepage + 3 tool pages).

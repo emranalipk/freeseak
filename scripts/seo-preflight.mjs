@@ -24,6 +24,16 @@
  *      AND README/docs (v1.9.0, Priority 4; runs in BOTH modes)
  *   9. camera policy is exactly camera=(self) in the generated _headers
  *      (v1.9.1, Correction B-G — the V1.9.0 camera=() root cause guard)
+ *  10. every content page: unique sane title + description, exactly one
+ *      canonical on the production host, OG title/description, html lang
+ *      (v1.9.2, completion §11 — `--report` prints the per-page table)
+ *  11. sitemap integrity: no duplicate URLs, no phantom routes (every
+ *      sitemap URL resolves to an emitted page), no noindex page listed
+ *      (v1.9.2, completion §12.3/§16)
+ *  12. internal links: every href="/…" on a content page resolves to the
+ *      build output (v1.9.2, completion §14/§16)
+ *  13. canonical↔sitemap agreement: every content-page canonical is in
+ *      the sitemap (v1.9.2, completion §12.3)
  *
  * Rule 3: SITE_URL is parsed from src/lib/site.ts, never hardcoded here.
  */
@@ -322,6 +332,148 @@ try {
   }
 } catch (e) {
   bad(`camera policy: check failed to run — ${String(e).slice(0, 80)}`);
+}
+
+/* v1.9.2 — checks 10–13 (completion instructions §11/§12.3/§14/§16):
+   metadata validation, sitemap integrity, broken internal links, and
+   canonical↔sitemap agreement. `--report` additionally prints the
+   page-by-page metadata table the instructions ask for. */
+
+const REPORT = process.argv.includes("--report");
+const contentPages = walk(out).filter((p) => p.endsWith(".html") && !isAllowedNoindex(p));
+const pathToOutFile = (path) => {
+  /* "/pdf-tools" → out/pdf-tools.html | out/pdf-tools/index.html; "" → out/index.html */
+  if (path === "" || path === "/") return join(out, "index.html");
+  const a = join(out, `${path}.html`);
+  if (statSync(a, { throwIfNoEntry: false })) return a;
+  const b = join(out, path.replace(/^\//, ""), "index.html");
+  if (statSync(b, { throwIfNoEntry: false })) return b;
+  const c = join(out, path.replace(/^\//, ""));
+  if (statSync(c, { throwIfNoEntry: false })) return c;
+  return null;
+};
+
+/* 10 — metadata: every content page carries a unique, sane title and
+   description, exactly one canonical on the production host, OG data and
+   a document language. Runs in both modes (preview and production emit
+   the same metadata layer). */
+{
+  const seenTitles = new Map();
+  const seenDescs = new Map();
+  const metaBad = [];
+  for (const p of contentPages) {
+    const html = read(p);
+    const rel = relative(out, p);
+    const title = (html.match(/<title>([\s\S]*?)<\/title>/) || [])[1];
+    const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1];
+    const canonicals = [...html.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((mm) => mm[1]);
+    const ogTitle = /<meta property="og:title" content="[^"]+"/.test(html);
+    const ogDesc = /<meta property="og:description" content="[^"]+"/.test(html);
+    const lang = (html.match(/<html[^>]*\slang="([^"]*)"/) || [])[1];
+    const issues = [];
+    if (!title || !title.trim()) issues.push("missing title");
+    else if (title.trim().length > 160) issues.push(`overlong title (${title.trim().length} chars)`);
+    if (!desc || !desc.trim()) issues.push("missing description");
+    else if (desc.trim().length > 320) issues.push(`overlong description (${desc.trim().length} chars)`);
+    if (canonicals.length !== 1) issues.push(`canonical count ${canonicals.length}`);
+    else if (canonicals[0] !== SITE_URL && !canonicals[0].startsWith(`${SITE_URL}/`)) issues.push(`canonical host ${canonicals[0]}`);
+    if (!ogTitle) issues.push("missing og:title");
+    if (!ogDesc) issues.push("missing og:description");
+    if (!lang) issues.push("missing html lang");
+    if (title && title.trim()) {
+      const key = title.trim();
+      if (seenTitles.has(key)) issues.push(`duplicate title (also ${seenTitles.get(key)})`);
+      else seenTitles.set(key, rel);
+    }
+    if (desc && desc.trim()) {
+      const key = desc.trim();
+      if (seenDescs.has(key)) issues.push(`duplicate description (also ${seenDescs.get(key)})`);
+      else seenDescs.set(key, rel);
+    }
+    if (issues.length) metaBad.push(`${rel}: ${issues.join("; ")}`);
+    if (REPORT) {
+      console.log(
+        `    ${rel.padEnd(40)} title=${String(title ? title.trim().length : 0).padStart(3)} desc=${String(desc ? desc.trim().length : 0).padStart(3)} canonical=${canonicals[0] ? canonicals[0].replace(SITE_URL, "") || "/" : "MISSING"}${issues.length ? `  ISSUES: ${issues.join("; ")}` : ""}`,
+      );
+    }
+  }
+  if (REPORT) console.log("    (end of metadata report)\n");
+  if (metaBad.length === 0) ok(`metadata: ${contentPages.length} content pages — unique titles/descriptions, one canonical each, OG + lang present`);
+  else bad(`metadata problems on ${metaBad.length} page(s) — first: ${metaBad.slice(0, 4).join(" | ")}`);
+}
+
+/* 11+13 — sitemap integrity and canonical↔sitemap agreement (production).
+   The validator must not silently pass when a tool route is missing from
+   the sitemap, a sitemap URL has no emitted page, or a page's canonical
+   is not in the sitemap. */
+if (mode === "production") {
+  try {
+    const xml = read(sitemapPath);
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((mm) => mm[1]);
+    const dup = locs.filter((u, i) => locs.indexOf(u) !== i);
+    if (dup.length === 0) ok(`sitemap integrity: no duplicate URLs among ${locs.length}`);
+    else bad(`sitemap integrity: ${dup.length} duplicate URL(s): ${dup.slice(0, 3).join(", ")}`);
+
+    const phantom = [];
+    for (const u of locs) {
+      const path = u === SITE_URL ? "" : u.slice(SITE_URL.length).replace(/\/$/, "");
+      if (!pathToOutFile(path)) phantom.push(u);
+    }
+    if (phantom.length === 0) ok(`sitemap integrity: every sitemap URL resolves to an emitted page (${locs.length} checked)`);
+    else bad(`sitemap integrity: ${phantom.length} sitemap URL(s) with NO emitted page (phantom routes): ${phantom.slice(0, 3).join(", ")}`);
+
+    const noindexListed = locs
+      .map((u) => (u === SITE_URL ? "" : u.slice(SITE_URL.length).replace(/\/$/, "")))
+      .filter((path) => {
+        const f = pathToOutFile(path);
+        return f && isAllowedNoindex(f);
+      });
+    if (noindexListed.length === 0) ok("sitemap integrity: no noindex page (pk/404) listed in the sitemap");
+    else bad(`sitemap integrity: noindex pages listed in sitemap: ${noindexListed.join(", ")}`);
+
+    /* 13 — every content page's canonical must be in the sitemap */
+    const locSet = new Set(
+      locs.map((u) => (u === SITE_URL ? "" : u.slice(SITE_URL.length).replace(/\/$/, ""))),
+    );
+    const notListed = [];
+    for (const p of contentPages) {
+      const html = read(p);
+      const canonical = (html.match(/<link rel="canonical" href="([^"]*)"/) || [])[1];
+      if (!canonical) continue;
+      const path = canonical === `${SITE_URL}/` ? "" : canonical.slice(SITE_URL.length).replace(/\/$/, "");
+      if (!locSet.has(path)) notListed.push(`${relative(out, p)} → ${canonical}`);
+    }
+    if (notListed.length === 0) ok(`canonical agreement: all ${contentPages.length} content-page canonicals are in the sitemap`);
+    else bad(`canonical agreement: ${notListed.length} canonical(s) missing from the sitemap — ${notListed.slice(0, 3).join("; ")}`);
+  } catch {
+    bad("sitemap integrity: sitemap.xml missing from ./out");
+  }
+}
+
+/* 12 — broken internal links. Every href="/…" anchor on a content page
+   must resolve to an emitted page or an emitted asset. External links,
+   fragment-only hrefs and protocol-relative URLs are out of scope. */
+{
+  const ASSET_RE = /\.(png|jpe?g|webp|gif|svg|ico|woff2?|ttf|css|js|mjs|json|txt|xml|webmanifest)$/i;
+  const broken = [];
+  for (const p of contentPages) {
+    const html = read(p);
+    const rel = relative(out, p);
+    for (const m of html.matchAll(/href="(\/[^"]*)"/g)) {
+      const raw = m[1];
+      if (/^\/\//.test(raw)) continue; /* protocol-relative = external */
+      const clean = raw.split("#")[0].split("?")[0];
+      if (clean === "/" || clean === "") continue; /* homepage resolves */
+      if (!pathToOutFile(clean)) {
+        broken.push(`${rel} → ${raw}`);
+      } else if (ASSET_RE.test(clean) === false && /\.[a-z0-9]+$/i.test(clean)) {
+        /* some other extension we do not emit — treat as broken too */
+        broken.push(`${rel} → ${raw}`);
+      }
+    }
+  }
+  if (broken.length === 0) ok(`internal links: every href="/…" on ${contentPages.length} pages resolves to the build output`);
+  else bad(`internal links: ${broken.length} broken href(s) — first: ${broken.slice(0, 5).join(" | ")}`);
 }
 
 console.log(

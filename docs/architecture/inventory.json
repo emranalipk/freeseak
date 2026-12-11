@@ -263,7 +263,7 @@
     "watermark-pdf": "./watermark-pdf",
     "word-counter": "./word-counter"
   },
-  "scanned_at": "2026-12-10",
+  "scanned_at": "2026-12-11",
   "tests": [
     "scripts/test-camera-session.ts",
     "scripts/test-crop-straighten.ts",
@@ -897,5 +897,5 @@
       "react_or_next": true
     }
   },
-  "version": "1.9.0 tree"
+  "version": "1.9.2 tree"
 }

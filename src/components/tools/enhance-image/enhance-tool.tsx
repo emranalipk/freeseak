@@ -738,7 +738,7 @@ export function EnhanceTool() {
                     className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px] font-medium ${
                       notice.kind === 'ok'
                         ? 'border-mint/45 bg-mint/10 text-mint-deep dark:text-mint'
-                        : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400'
+                        : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400'
                     }`}
                     role={notice.kind === 'error' ? 'alert' : 'status'}
                   >
