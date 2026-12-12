@@ -1,0 +1,235 @@
+/**
+ * FreeSeak Image Studio — the tool registry (v1.14.0, foundation phase).
+ *
+ * The directive's section 10: the workspace discovers tools through
+ * this registry — navigation, panels and the document engine never
+ * hard-code the six names. A future tool (Background Remover, Text,
+ * Watermark, an AI tool behind a provider seam…) registers a definition
+ * here and, if it renders a panel, one component line in the UI map
+ * (src/components/image-studio/workspace/tool-settings-host.tsx). No
+ * workspace rewrite.
+ *
+ * Three capability classes (the directive's section 12 — mandatory):
+ *   A. "layer"      — visual editing operations → typed document layers.
+ *   B. "output"     — export configuration → document.exportSettings.
+ *   C. "generator"  — additional deliverables → outputs beside the
+ *                     document, never replacing or re-rendering it.
+ * Keep tool METADATA here, engine implementation in the engines and the
+ * platform pipeline — this file must stay importable without React.
+ */
+
+import type { LayerType } from "@/image-studio/document/document-types";
+
+export type ToolCategory =
+  | "adjust"
+  | "transform"
+  | "optimize"
+  | "privacy"
+  | "generate";
+
+export type ToolOutputKind = "layer" | "output" | "generator";
+
+export interface ToolCapabilities {
+  /** the tool reads the current document (all six do) */
+  acceptsDocument: boolean;
+  /** committing creates or edits a typed layer */
+  createsLayer: boolean;
+  /** committing changes document state (layers or export settings) */
+  modifiesDocument: boolean;
+  /** the tool produces file outputs (compress/convert/favicon) */
+  producesOutput: boolean;
+  /** the tool renders a live preview while its settings move */
+  supportsLivePreview: boolean;
+}
+
+export interface ImageToolDefinition {
+  id: string;
+  name: string;
+  description: string;
+  /** the catalogue icon name (ToolIcon renders it) */
+  icon: string;
+  category: ToolCategory;
+  /** navigation order inside the initial flat navigation */
+  order: number;
+  capabilities: ToolCapabilities;
+  outputKind: ToolOutputKind;
+  /** the layer type a "layer" tool commits to */
+  layerType?: LayerType;
+}
+
+const layerCaps = (live: boolean): ToolCapabilities => ({
+  acceptsDocument: true,
+  createsLayer: true,
+  modifiesDocument: true,
+  producesOutput: false,
+  supportsLivePreview: live,
+});
+
+export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
+  {
+    id: "enhance-image",
+    name: "Enhance",
+    description:
+      "Auto levels, denoise, sharpening, colour and upscaling — committed as a reversible Enhance layer over the original pixels.",
+    icon: "sparkles",
+    category: "adjust",
+    order: 1,
+    capabilities: layerCaps(true),
+    outputKind: "layer",
+    layerType: "enhance",
+  },
+  {
+    id: "tone-image",
+    name: "Curves & Levels",
+    description:
+      "The histogram-driven tonal map: black and white points, gamma and a per-channel curve editor — committed as a reversible Tone layer.",
+    icon: "activity",
+    category: "adjust",
+    order: 2,
+    capabilities: layerCaps(true),
+    outputKind: "layer",
+    layerType: "tone",
+  },
+  {
+    id: "crop-image",
+    name: "Crop",
+    description:
+      "Straighten, flip, rotate and drag a crop box in document space — composition changes become reversible Crop and Transform layers.",
+    icon: "crop",
+    category: "transform",
+    order: 3,
+    capabilities: layerCaps(true),
+    outputKind: "layer",
+    layerType: "crop",
+  },
+  {
+    id: "retouch-image",
+    name: "Retouch",
+    description:
+      "Brush away flaws: blur, sharpen, desaturate or clone along a stroke — a marquee selection can scope every brush move.",
+    icon: "brush",
+    category: "adjust",
+    order: 4,
+    capabilities: layerCaps(true),
+    outputKind: "layer",
+    layerType: "retouch",
+  },
+  {
+    id: "privacy-guard",
+    name: "Privacy Guard",
+    description:
+      "Inspect the metadata a photo reveals, then blur, pixelate or blackout faces, plates and documents — redaction baked into the export pixels.",
+    icon: "shield",
+    category: "privacy",
+    order: 5,
+    capabilities: layerCaps(true),
+    outputKind: "layer",
+    layerType: "privacy",
+  },
+  {
+    id: "resize-image",
+    name: "Resize",
+    description:
+      "Percentage, exact size, one-side, fit-within and social-platform presets — the single output-dimension layer, powered by the shared resize engine.",
+    icon: "scaling",
+    category: "transform",
+    order: 6,
+    capabilities: layerCaps(false),
+    outputKind: "layer",
+    layerType: "resize",
+  },
+  {
+    id: "compress-image",
+    name: "Compress",
+    description:
+      "Quality and exact-KB targets with honest size estimates — an export configuration, never a visual layer.",
+    icon: "image-down",
+    category: "optimize",
+    order: 7,
+    capabilities: {
+      acceptsDocument: true,
+      createsLayer: false,
+      modifiesDocument: true,
+      producesOutput: true,
+      supportsLivePreview: false,
+    },
+    outputKind: "output",
+  },
+  {
+    id: "convert-image",
+    name: "Convert",
+    description:
+      "JPG, PNG, WebP and AVIF output with transparency handling — the shared encode pipeline through export settings.",
+    icon: "repeat",
+    category: "optimize",
+    order: 8,
+    capabilities: {
+      acceptsDocument: true,
+      createsLayer: false,
+      modifiesDocument: true,
+      producesOutput: true,
+      supportsLivePreview: false,
+    },
+    outputKind: "output",
+  },
+  {
+    id: "favicon-generator",
+    name: "Favicon",
+    description:
+      "The complete favicon pack from the current document — a generator that adds deliverables without touching the editing document.",
+    icon: "globe",
+    category: "generate",
+    order: 9,
+    capabilities: {
+      acceptsDocument: true,
+      createsLayer: false,
+      modifiesDocument: false,
+      producesOutput: true,
+      supportsLivePreview: false,
+    },
+    outputKind: "generator",
+  },
+  {
+    id: "passport-photo",
+    name: "Passport Photo",
+    description:
+      "Official photo sizes with a print sheet: crop to the spec at 300 DPI and lay out copies on a 4 × 6 sheet — composed on your device.",
+    icon: "contact",
+    category: "generate",
+    order: 10,
+    capabilities: {
+      acceptsDocument: true,
+      createsLayer: false,
+      modifiesDocument: false,
+      producesOutput: true,
+      supportsLivePreview: false,
+    },
+    outputKind: "generator",
+  },
+  {
+    id: "batch-image",
+    name: "Batch",
+    description:
+      "Drop a folder of photos and apply one recipe — size, format, quality — to every file, downloaded as a single zip. Progress is a real job.",
+    icon: "package",
+    category: "optimize",
+    order: 11,
+    capabilities: {
+      acceptsDocument: false,
+      createsLayer: false,
+      modifiesDocument: false,
+      producesOutput: true,
+      supportsLivePreview: false,
+    },
+    outputKind: "generator",
+  },
+];
+
+export function imageToolById(id: string): ImageToolDefinition | undefined {
+  return IMAGE_TOOL_DEFINITIONS.find((t) => t.id === id);
+}
+
+/** navigation order = definition order */
+export function imageToolsInNavOrder(): ImageToolDefinition[] {
+  return [...IMAGE_TOOL_DEFINITIONS].sort((a, b) => a.order - b.order);
+}

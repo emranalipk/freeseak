@@ -53,6 +53,21 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "favicon-generator": tool(() =>
     import("./favicon-generator").then((m) => ({ default: m.FaviconGenerator })),
   ),
+  "tone-image": tool(() =>
+    import("./curves-levels").then((m) => ({ default: m.CurvesLevelsTool })),
+  ),
+  "retouch-image": tool(() =>
+    import("./retouch-photo").then((m) => ({ default: m.RetouchPhotoTool })),
+  ),
+  "privacy-guard": tool(() =>
+    import("./privacy-guard").then((m) => ({ default: m.PrivacyGuardTool })),
+  ),
+  "passport-photo": tool(() =>
+    import("./passport-photo").then((m) => ({ default: m.PassportPhotoTool })),
+  ),
+  "batch-image": tool(() =>
+    import("./batch-image").then((m) => ({ default: m.BatchImageTool })),
+  ),
   "merge-pdf": tool(() =>
     import("./merge-pdf").then((m) => ({ default: m.MergePdf })),
   ),

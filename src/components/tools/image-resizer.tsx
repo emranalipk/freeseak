@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ImageDropZone } from "./image-drop";
+import { computeResizeTarget } from "@/image-studio/engines/resize-engine";
 import { useObjectUrls } from "@/components/studio/use-object-urls";
 import {
   detectWebpEncode,
@@ -103,20 +104,11 @@ interface TargetDims {
 }
 
 /**
- * v1.11.0 (Image Studio R2): the tool runs in two hosts — its own page
- * (/tools/resize-image, unchanged) and the Studio workspace, which hands
- * the session photo in via `sessionFile` and asks for the intake back
- * via `onSessionEmpty` when the queue empties. `embedded` swaps the full
- * dropzone hero for a slim loading card, because in the workspace the
- * intake belongs to the Studio section, not the tool.
+ * v1.14.0: the tool is a standalone page again — the Studio workspace
+ * has its own document engine (src/image-studio/) and drives the same
+ * engines through the document model instead of tool components.
  */
-interface ImageResizerProps {
-  sessionFile?: File | null;
-  onSessionEmpty?: () => void;
-  embedded?: boolean;
-}
-
-export function ImageResizer({ sessionFile, onSessionEmpty, embedded }: ImageResizerProps) {
+export function ImageResizer() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [zipping, setZipping] = useState(false);
@@ -222,25 +214,6 @@ export function ImageResizer({ sessionFile, onSessionEmpty, embedded }: ImageRes
   /* v1.11.0: the Studio workspace hands its session photo in. The ref
      guard keeps strict-mode double effects and re-renders from adding
      the same file twice; a genuinely new file always joins the queue. */
-  const sessionFileRef = useRef<File | null>(null);
-  useEffect(() => {
-    if (!sessionFile || sessionFileRef.current === sessionFile) return;
-    sessionFileRef.current = sessionFile;
-    addFiles([sessionFile]);
-  }, [sessionFile, addFiles]);
-
-  /* hosted mode: an emptied queue ends the session — the workspace
-     returns to its intake. The flag makes the first render (before the
-     session photo joins the queue) not count as "emptied". */
-  const hadItemsRef = useRef(false);
-  useEffect(() => {
-    if (items.length > 0) {
-      hadItemsRef.current = true;
-      return;
-    }
-    if (embedded && hadItemsRef.current) onSessionEmpty?.();
-  }, [items.length, embedded, onSessionEmpty]);
-
   /* ── settings validation + per-image target maths ── */
 
   const toPx = (value: string): number => {
@@ -259,96 +232,25 @@ export function ImageResizer({ sessionFile, onSessionEmpty, embedded }: ImageRes
             ? toPx(fitW) > 0 && toPx(fitH) > 0
             : presetKey !== null;
 
+  /* v1.14.0: the dimension/fit maths live in the shared resize engine
+     (src/image-studio/engines/resize-engine.ts) — the same code the
+     Studio's Resize layer evaluates; this component only parses its
+     string inputs and renders the honest notes. */
   function computeTarget(w: number, h: number): TargetDims {
-    if (mode === "percentage") {
-      const tw = Math.max(1, Math.round((w * percent) / 100));
-      const th = Math.max(1, Math.round((h * percent) / 100));
-      const enlarged = tw > w || th > h;
-      return {
-        width: tw,
-        height: th,
-        fit: "stretch",
-        suffix: `-${percent}pct`,
-        skip: enlarged && !allowEnlarging,
-        note: enlarged
-          ? allowEnlarging
-            ? "Enlarged — small images may soften when scaled up."
-            : `Already ${w} × ${h} — growing it to ${percent}% needs “Allow enlarging”. Kept the original.`
-          : undefined,
-      };
-    }
-    if (mode === "oneSide") {
-      const value = toPx(sidePx);
-      const tw =
-        side === "w" ? value : Math.max(1, Math.round((w * value) / h));
-      const th =
-        side === "h" ? value : Math.max(1, Math.round((h * value) / w));
-      const enlarged = tw > w || th > h;
-      return {
-        width: tw,
-        height: th,
-        fit: "stretch",
-        suffix: `-${tw}x${th}`,
-        skip: enlarged && !allowEnlarging,
-        note: enlarged
-          ? allowEnlarging
-            ? "Enlarged — small images may soften when scaled up."
-            : `Already ${w} × ${h} — reaching ${tw} × ${th} needs “Allow enlarging”. Kept the original.`
-          : undefined,
-      };
-    }
-    if (mode === "exact") {
-      const tw = toPx(exactW);
-      const th = toPx(exactH);
-      const enlarged = tw > w || th > h;
-      return {
-        width: tw,
-        height: th,
-        fit: keepAspect ? "cover" : "stretch",
-        suffix: `-${tw}x${th}`,
-        skip: enlarged && !allowEnlarging,
-        note: enlarged
-          ? allowEnlarging
-            ? "Enlarged to reach the exact size — quality may soften."
-            : `Already ${w} × ${h} — reaching ${tw} × ${th} needs “Allow enlarging”. Kept the original.`
-          : keepAspect
-            ? "Centred crop — the edge is trimmed to hit the exact size."
-            : "Stretched to the exact size — proportions may look distorted.",
-      };
-    }
-    if (mode === "fit") {
-      const boxW = toPx(fitW);
-      const boxH = toPx(fitH);
-      const scale = Math.min(boxW / w, boxH / h);
-      const tw = Math.max(1, Math.round(w * scale));
-      const th = Math.max(1, Math.round(h * scale));
-      const enlarged = tw > w || th > h;
-      return {
-        width: tw,
-        height: th,
-        fit: "stretch",
-        suffix: `-${tw}x${th}`,
-        skip: enlarged && !allowEnlarging,
-        note: enlarged
-          ? `Already fits inside ${boxW} × ${boxH} — kept the original size.`
-          : undefined,
-      };
-    }
-    /* preset: exact social size, centred crop — honour Allow enlarging */
-    const preset = SOCIAL_PRESETS.find((p) => p.key === presetKey)!;
-    const presetEnlarged = preset.w > w || preset.h > h;
-    return {
-      width: preset.w,
-      height: preset.h,
-      fit: "cover",
-      suffix: `-${preset.w}x${preset.h}`,
-      skip: presetEnlarged && !allowEnlarging,
-      note: presetEnlarged
-        ? allowEnlarging
-          ? "Enlarged to reach the exact size — quality may soften."
-          : `Already ${w} × ${h} — reaching ${preset.w} × ${preset.h} needs “Allow enlarging”. Kept the original.`
-        : "Centred crop — the edge is trimmed to hit the exact size.",
-    };
+    return computeResizeTarget(w, h, {
+      mode,
+      percent,
+      side: side as "w" | "h",
+      sidePx: toPx(sidePx),
+      exactW: toPx(exactW),
+      exactH: toPx(exactH),
+      keepAspect,
+      fitW: toPx(fitW),
+      fitH: toPx(fitH),
+      presetW: presetKey ? SOCIAL_PRESETS.find((p) => p.key === presetKey)!.w : 0,
+      presetH: presetKey ? SOCIAL_PRESETS.find((p) => p.key === presetKey)!.h : 0,
+      allowEnlarging,
+    });
   }
 
   const queued = items.filter((i) => i.status === "queued");
@@ -463,19 +365,7 @@ export function ImageResizer({ sessionFile, onSessionEmpty, embedded }: ImageRes
 
   return (
     <div className="flex flex-col gap-4">
-      {embedded && items.length === 0 ? (
-        <div
-          className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-14 text-center"
-          data-testid="studio-embedded-loading"
-        >
-          <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
-          <p className="text-[13px] font-semibold text-muted-foreground">
-            Reading your photo from the workspace…
-          </p>
-        </div>
-      ) : (
-        <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
-      )}
+      <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
 
       {items.length > 0 && (
         <ul className="flex flex-col gap-2">

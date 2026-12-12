@@ -117,7 +117,7 @@ export function clampCrop(
  * you crop is what you download.
  */
 export function drawTransformed(
-  img: HTMLImageElement,
+  img: CanvasImageSource,
   t: TransformParams,
   outW: number,
   outH: number,

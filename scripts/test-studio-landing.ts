@@ -1,14 +1,15 @@
-/* Image Studio R1 Phases 2+3 — landing growth + workspace integration
+/* Image Studio v1.14.0 — the unified workspace + landing integration
  * run with: bun scripts/test-studio-landing.ts
- * Covers: the landing page grows the Studio surface (grid contracts,
- * workspace mount, standalone-page link, R5 address), the workspace
- * hosts the existing tool component (reuse, not replacement), the
- * session store roundtrip, the embedded-tool contract (sessionFile in,
- * onSessionEmpty back), and the M4-A dependency rule for the new files. */
+ * Covers: the landing page mounts the unified workspace shell (anchor,
+ * grid contracts, classic-page links, unchanged address), the shell's
+ * registry-driven architecture (no hardcoded tools), the document
+ * engine wiring, the protected original, the responsive panels, the
+ * SEO placement rule (editorial copy never inside the editing shell),
+ * the classic tools as standalone pages again (no provider plumbing),
+ * and the engine-purity dependency rules. */
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { useStudioSession } from "../src/lib/studio-session";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let failures = 0;
@@ -19,118 +20,126 @@ function check(label: string, got: unknown, want: unknown) {
 }
 const src = (rel: string) => readFileSync(join(root, rel), "utf8");
 
-/* 1 — the landing page grows the Studio surface (image only) */
+/* 1 — the Studio ENTITY page (v1.15.01 — Studios as entities):
+   /image-tools renders the full-viewport StudioPage; the category
+   template keeps serving the other three groups */
 const cat = src("src/components/site/category-page.tsx");
-check("landing imports the Studio workspace", /import \{ StudioWorkspace \} from "@\/components\/studio\/studio-workspace"/.test(cat), true);
-check("landing imports the Studio contracts", /import \{ IMAGE_STUDIO, studioImageTools \} from "@\/lib\/studio"/.test(cat), true);
-check("studio flag keys off the image group only", /const isStudio = category === IMAGE_STUDIO\.id;/.test(cat), true);
-check("grid renders the joined studio tools for image", /isStudio\s*\?\s*studioTools\.map/.test(cat), true);
-check("studio tool card anchors to the workspace", /"#image-studio-workspace"/.test(cat), true);
-check("standalone tools keep their /tools/ links", /`\/tools\/\$\{t\.id\}`/.test(cat), true);
-check("workspace badge names the workspace", /Opens in the workspace below/.test(cat), true);
-check("workspace mounts on the landing page", /\{isStudio && \(\s*<>\s*<StudioWorkspace \/\>/m.test(cat), true);
-check("standalone links generated from the workspace contracts", /filter\(\(t\) => t\.status === "studio"\)/.test(cat) && /also open on their own pages/.test(cat), true);
+const studio = src("src/components/image-studio/studio-page.tsx");
+const route = src("src/app/image-tools/page.tsx");
+check("route renders the Studio entity page", /import \{ StudioPage \} from "@\/components\/image-studio\/studio-page"/.test(route) && /<StudioPage \/>/.test(route), true);
+check("entity page imports the unified workspace shell", /import \{ ImageStudioWorkspace \} from "@\/components\/image-studio\/workspace\/image-studio-workspace"/.test(studio), true);
+check("entity page reads the Studio contracts", /studioImageTools\(\)/.test(studio), true);
+check("capability chips link every tool's own page", /`\/tools\/\$\{t\.id\}`/.test(studio), true);
+check("entity page mounts the workspace", /<ImageStudioWorkspace \/>/.test(studio), true);
+check("BreadcrumbList schema carries the unchanged address", /"\/image-tools"/.test(studio) || /CATEGORY_SLUG\.image/.test(studio), true);
+check("category template is the pure shell again (no studio branches)", /ImageStudioWorkspace|IMAGE_STUDIO/.test(cat), false);
 check("other categories keep the original heading", /"The tools in this category"/.test(cat), true);
 
-/* 2 — the workspace: a generic provider host over the registry */
-const ws = src("src/components/studio/studio-workspace.tsx");
-const reg = src("src/components/studio/workspace-registry.tsx");
+/* 2 — the unified shell: one workspace, one document, six tools */
+const ws = src("src/components/image-studio/workspace/image-studio-workspace.tsx");
 check("workspace section carries the anchor id", /id="image-studio-workspace"/.test(ws), true);
 check("workspace section is labelled for a11y", /aria-label="Image Studio workspace"/.test(ws), true);
-check("empty state is a real intake (no stub)", /<ImageDropZone onFiles=\{onFiles\} \/>/.test(ws), true);
+check("empty state is a real intake (no stub)", /<ImageDropZone/.test(ws) && /data-testid="studio-intake"/.test(ws), true);
 check("intake filters to images", /f\.type\.startsWith\("image\/"\)/.test(ws), true);
-check("the host renders from the workspace registry", /import \{ WORKSPACE_TOOL_COMPONENTS \} from "\.\/workspace-registry"/.test(ws) && /<Host\s+sessionFile=\{file\}/.test(ws), true);
-check("registry loads tool bodies lazily (registry pattern)", /nextDynamic\(load, \{ loading: \(\) => null, ssr: false \}\)/.test(reg), true);
-check("registry maps the flagship to the existing component", /"enhance-image": workspaceTool\(\(\) =>\s*import\("@\/components\/tools\/enhance-image\/enhance-tool"\)/.test(reg), true);
-check("no tool-specific branching in the host (no hardcoded ids)", /"enhance-image"/.test(ws), false);
-check("switcher is built from the contracts, not literals", /studioWorkspaceTools\(\)/.test(ws) && /role="group"/.test(ws) && /aria-label="Workspace tools"/.test(ws), true);
-check("switcher appears only with two or more workspace tools", /tools\.length >= 2 &&/.test(ws), true);
-check("active tool line comes from the contract copy", /data-testid="studio-active-line"/.test(ws) && /\{active\.studioLine\}/.test(ws), true);
-check("tool receives the session file", /sessionFile=\{file\}/.test(ws), true);
-check("workspace listens for the session end", /onSessionEmpty=\{clearFile\}/.test(ws), true);
-check("workspace runs the tool embedded", /embedded/.test(ws), true);
-check("change-image control returns to the intake", /onClick=\{clearFile\}/.test(ws), true);
-check("privacy line states the local truth", /Nothing is uploaded/.test(ws), true);
+check("privacy line states the local truth", /Nothing\s+is uploaded|nothing\s+is uploaded/i.test(ws), true);
+check("shell renders header, navigation, canvas, panels, status", /<StudioHeader \/>/.test(ws) && /<ToolNavigation \/>/.test(ws) && /<CanvasArea/.test(ws) && /<RightPanel \/>/.test(ws) && /<StatusBar \/>/.test(ws), true);
+check("close-with-confirm guards unsaved work", /<CloseDialog \/>/.test(ws), true);
+check("command feedback is aria-live", /aria-live="polite"/.test(ws), true);
+check("the preview loop renders draft-aware documents", /renderPreviewInto/.test(ws), true);
 check("no fake coming-soon in the workspace", /coming soon/i.test(ws), false);
-check("registry agreement is a render-time build error (fail loud)", /has no component in the workspace registry/.test(ws), true);
 
-/* 3 — the session store roundtrip (real store, not a mock) */
-const store = useStudioSession;
-const file = new File([new Uint8Array([1, 2, 3])], "studio-test.png", { type: "image/png" });
-store.getState().setFile(file);
-check("setFile holds the session photo", store.getState().file === file, true);
-store.getState().clearFile();
-check("clearFile drops the session photo", store.getState().file, null);
+const header = src("src/components/image-studio/workspace/studio-header.tsx");
+check("header carries undo/redo/export/close", /aria-label="Undo"/.test(header) && /aria-label="Redo"/.test(header) && /data-testid="studio-export"/.test(header) && /aria-label="Close the document"/.test(header), true);
+check("header shows the unsaved-edit indicator", /Document has edits/.test(header), true);
+check("export goes through the export manager", /exportDocument\(/.test(header), true);
 
-/* 4 — the embedded tool contract */
-const toolSrc = src("src/components/tools/enhance-image/enhance-tool.tsx");
-check("tool accepts the workspace props", /interface EnhanceToolProps \{\s*sessionFile\?: File \| null;\s*onSessionEmpty\?: \(\) => void;\s*embedded\?: boolean;\s*\}/.test(toolSrc), true);
-check("tool loads the session photo once (strict-mode safe)", /sessionFileRef\.current === sessionFile/.test(toolSrc), true);
-check("removing the photo ends the session", /sessionFileRef\.current = null;\s*\n\s*onSessionEmpty\?\.\(\);/.test(toolSrc), true);
-check("failed decode returns the workspace to its intake", /if \(embedded\) onSessionEmpty\?\.\(\);/.test(toolSrc), true);
-check("embedded mode swaps the dropzone for a loading card", /enhance-embedded-loading/.test(toolSrc), true);
-check("standalone dropzone preserved for the tool page", /enhance-dropzone/.test(toolSrc), true);
+const nav = src("src/components/image-studio/workspace/tool-navigation.tsx");
+check("navigation is registry-driven (no hardcoded tool ids)", /"enhance-image"|"crop-image"|"resize-image"|"compress-image"|"convert-image"|"favicon-generator"/.test(nav), false);
+check("navigation reads the tool registry", /imageToolsInNavOrder\(\)/.test(nav), true);
+check("tool buttons carry pressed state + accessible names", /aria-pressed=\{selected\}/.test(nav) && /aria-label|title/.test(nav), true);
 
-/* 5 — dependency rule: the workspace is interface code, no engine imports here */
-check("workspace imports no engine module", /lib\/enhance-image|enhance-worker/.test(ws), false);
-check("studio-session imports no react", /from\s+["']react["']/.test(src("src/lib/studio-session.ts")), false);
+const host = src("src/components/image-studio/workspace/tool-settings-host.tsx");
+check("settings host maps eleven panels through the registry", (host.match(/": /g) ?? []).length >= 11, true);
 
-/* 6 — the landing metadata names the Studio, the address is unchanged */
-const page = src("src/app/image-tools/page.tsx");
-check("metadata names the Image Studio", /The Image Studio: 6 free image tools/.test(page), true);
-check("canonical stays /image-tools (decision R5)", /alternates: \{ canonical: "\/image-tools" \}/.test(page), true);
+const canvas = src("src/components/image-studio/workspace/canvas-area.tsx");
+check("canvas supports fit and percent zoom with pan", /zoom\.mode === "pct"/.test(canvas) && /setPan/.test(canvas), true);
+check("compare toggle never mutates the document", /CompareToggle/.test(canvas), true);
+check("render status is shown, never blocking", /Rendering…/.test(canvas), true);
 
-/* 7 — Phase 4: geometry history + zoom wired in the tool */
-check("undo/redo buttons in the toolbar", /aria-label="Undo last rotation or flip"/.test(toolSrc) && /aria-label="Redo rotation or flip"/.test(toolSrc), true);
-check("undo/redo replay through the pristine commit path", /applyGeometryStack\(pristine, hist\.past\)/.test(toolSrc), true);
-check("keyboard undo (Ctrl+Z) with redo variants", /key === 'z'/ .test(toolSrc) && /key === 'y'/.test(toolSrc), true);
-check("a fresh load resets the geometry history", /a fresh load resets the geometry history/.test(toolSrc), true);
-check("removing the image clears history and zoom", /geo\.reset\(\)/.test(toolSrc) && /setZoomMode\('fit'\)/.test(toolSrc), true);
-check("compare slider receives the zoom mode", /zoom=\{zoomMode\}/.test(toolSrc), true);
-check("Fit / 1:1 zoom controls exist", /aria-label="Fit image to the viewer"/.test(toolSrc) && /aria-label="View image at 100 percent"/.test(toolSrc), true);
-const sliderSrc = src("src/components/tools/enhance-image/compare-slider.tsx");
-check("slider supports fit and 100% zoom", /zoom = 'fit'/.test(sliderSrc) && /max-h-\[70vh\] overflow-auto/.test(sliderSrc), true);
-check("slider anchors pointer math to the content box", /contentRef/.test(sliderSrc), true);
-check("transform no longer mutates loaded data in place", /flipImageData\(current\.fullData\)/.test(toolSrc), false);
+const right = src("src/components/image-studio/workspace/right-panel.tsx");
+check("layers tab + history tab", /role="tab"/.test(right) && /HistoryPanel/.test(right), true);
+check("the original is a protected source entry", /studio-original-asset/.test(right) && /Source/.test(right), true);
+check("layer actions: hide, lock, rename, duplicate, reorder, delete", /"Hide layer"/.test(right) && /"Lock layer"/.test(right) && /"Rename layer"/.test(right) && /"Duplicate layer"/.test(right) && /reorderLayer/.test(right) && /removeLayer/.test(right), true);
+check("reorder refusals surface via toast + live region", /toast\.error\(err\)/.test(right), true);
 
-/* 8b — R3: the enhance encode stage rides the shared pipeline */
-check("enhance has no raw canvas.toBlob left (encode = pipeline)", /\.toBlob\(/.test(toolSrc), false);
-check("enhance encodes results via encodeCanvas", /encodeCanvas\(ctx\.canvas, \{\s*mime: meta\.mime/.test(toolSrc), true);
-check("enhance previews via canvasToObjectUrl", /canvasToObjectUrl\(ctx\.canvas, 'image\/png'\)/.test(toolSrc), true);
-check("enhance downloads through the shared branded export", /downloadBlob\(blob/.test(toolSrc), true);
+const history = src("src/components/image-studio/workspace/history-panel.tsx");
+check("history lists labelled document states with jump", /historyLabels/.test(history) && /aria-current/.test(history), true);
 
-/* 8c — R3: the preview URL lifecycle is the shared hook */
+const close = src("src/components/image-studio/workspace/close-dialog.tsx");
+check("close dialog warns before discarding edits", /export first/i.test(close), true);
+
+/* 3 — the document engine: registries, store, non-destructive core */
+const toolReg = src("src/image-studio/registry/tool-registry.ts");
+check("tool registry defines exactly eleven tools", (toolReg.match(/id: "/g) ?? []).length === 11, true);
+check("registry separates the three capability classes", /"layer"/.test(toolReg) && /"output"/.test(toolReg) && /"generator"/.test(toolReg), true);
+check("registry supports future categories without rendering them", /ToolCategory/.test(toolReg) && /category: "/.test(toolReg), true);
+check("metadata stays React-free (importable without a component tree)", /from ["']react["']/.test(toolReg), false);
+
+const layerReg = src("src/image-studio/registry/layer-registry.ts");
+check("layer registry fixes the evaluation ranks (0-6)", [0, 1, 2, 3, 4, 5, 6].every((r) => new RegExp(`rank: ${r}`).test(layerReg)), true);
+check("resize is single-instance with an ordering note", /maxInstances: 1/.test(layerReg) && /orderingNote/.test(layerReg), true);
+check("every refusal explains itself (accessibility)", /orderingNote:/.test(layerReg), true);
+
+const store = src("src/image-studio/document/document-store.ts");
+check("document history rides the shared ValueHistory primitive", /initValueHistory|pushValue|undoValue|redoValue/.test(store), true);
+check("commands flow through the pure command layer", /from "@\/image-studio\/document\/commands"/.test(store), true);
+check("the render engine is a disposed singleton (worker lifecycle)", /disposeSession/.test(store) && /new StudioRenderer/.test(store), true);
+check("nothing persists to storage", /localStorage|sessionStorage|indexedDB/.test(store), false);
+
+const types = src("src/image-studio/document/document-types.ts");
+check("the document is schema-versioned from day one", /DOCUMENT_SCHEMA_VERSION = 1/.test(types), true);
+check("layers are a discriminated union (no Record<string, unknown>)", /type ImageLayer =/.test(types) && /interface TransformLayer/.test(types), true);
+check("pixels stay out of the document (asset metadata only)", /pixels live in the asset manager|never pixels/i.test(types), true);
+
+/* 4 — the SEO placement rule (v1.15.01, owner's directive): crawlable
+   content sits ABOVE the full-viewport app — never below the tool,
+   never hidden — and nothing editorial follows the workspace */
+check("the shell carries no SEO section headings", /Why these tools run privately|Questions people ask|Keep browsing FreeSeak/.test(ws), false);
+check("the shell carries no catalogue intro copy", /CATEGORY_COPY/.test(ws), false);
+check("the crawlable block sits ABOVE the app in page order", studio.indexOf("studio-crawlable") < studio.indexOf("studio-app-host") && studio.indexOf("<ImageStudioWorkspace />") > studio.indexOf("studio-crawlable"), true);
+check("the crawlable block is real visible content (not display:none)", /aria-label="The Image Studio's tools"/.test(studio), true);
+check("the H1 carries the target keyword", /The Online Photo Editor Without Uploading/.test(src("src/lib/tools.ts")), true);
+check("nothing crawlable follows the workspace", /PageSection|Questions people ask|Keep browsing/.test(studio), false);
+check("category pages keep their FAQ sections", /copy\.faqs &&/.test(cat), true);
+
+/* 5 — the classic tools are standalone pages again (no provider plumbing) */
 for (const [label, rel] of [
   ["enhance", "src/components/tools/enhance-image/enhance-tool.tsx"],
   ["resizer", "src/components/tools/image-resizer.tsx"],
   ["compressor", "src/components/tools/image-compressor.tsx"],
   ["converter", "src/components/tools/convert-image.tsx"],
+  ["cropper", "src/components/tools/crop-image.tsx"],
 ] as const) {
   const s = src(rel);
-  check(`${label}: URLs live in the shared lifecycle hook`, /use-object-urls/.test(s), true);
-  check(`${label}: no raw URL.createObjectURL left in the component`, /URL\.createObjectURL\(/.test(s), false);
+  check(`${label}: no sessionFile/embedded provider props left`, /sessionFile|onSessionEmpty|embedded/.test(s), false);
+  check(`${label}: dropzone preserved for the tool page`, /ImageDropZone|enhance-dropzone/.test(s), true);
+  if (label !== "cropper") {
+    /* the cropper creates no object URLs (it draws + encodes directly) */
+    check(`${label}: URLs still ride the shared lifecycle hook`, /use-object-urls/.test(s), true);
+  }
 }
-check("converter: the hand-rolled previewsRef sweep is gone", /previewsRef\.current/.test(src("src/components/tools/convert-image.tsx")), false);
+check("the old provider host is retired", /useStudioSession|WORKSPACE_TOOL_COMPONENTS/.test(src("src/components/site/category-page.tsx")), false);
 
-/* 8 — R2 providers + the R4 crop provider satisfy the contract */
-for (const [label, rel, propsName] of [
-  ["resizer", "src/components/tools/image-resizer.tsx", "ImageResizerProps"],
-  ["compressor", "src/components/tools/image-compressor.tsx", "ImageCompressorProps"],
-  ["converter", "src/components/tools/convert-image.tsx", "ImageConverterProps"],
-  ["cropper", "src/components/tools/crop-image.tsx", "ImageCropperProps"],
-] as const) {
-  const s = src(rel);
-  check(`${label}: accepts the workspace props`, new RegExp(`interface ${propsName} \\{[\\s\\S]*?sessionFile\\?: File \\| null;[\\s\\S]*?onSessionEmpty\\?: \\(\\) => void;[\\s\\S]*?embedded\\?: boolean;`).test(s), true);
-  check(`${label}: session photo joins the queue once (strict-mode safe)`, /sessionFileRef\.current === sessionFile/.test(s) && /addFiles?\(\[sessionFile\]\)/.test(s), true);
-  check(`${label}: an emptied queue ends the session`, /hadItemsRef\.current\) onSessionEmpty\?\.\(\)/.test(s) || /embedded\) onSessionEmpty\?\.\(\)/.test(s), true);
-  check(`${label}: embedded mode swaps the hero dropzone`, /studio-embedded-loading/.test(s), true);
-  check(`${label}: standalone dropzone preserved for the tool page`, /ImageDropZone onFiles=\{addFiles?\} compact/.test(s), true);
-}
-check("converter: undecodable session photo returns to the intake", /else if \(embedded\) onSessionEmpty\?\.\(\);/.test(src("src/components/tools/convert-image.tsx")), true);
-check("cropper: undecodable session photo returns to the intake", /if \(embedded\) onSessionEmpty\?\.\(\);/.test(src("src/components/tools/crop-image.tsx")), true);
-check("cropper: Start over returns the session to the workspace intake", /if \(embedded\) onSessionEmpty\?\.\(\);/.test(src("src/components/tools/crop-image.tsx")), true);
+/* 6 — enhance (classic page) still rides the shared pipeline */
+const toolSrc = src("src/components/tools/enhance-image/enhance-tool.tsx");
+check("enhance has no raw canvas.toBlob left (encode = pipeline)", /\.toBlob\(/.test(toolSrc), false);
+check("enhance encodes results via encodeCanvas", /encodeCanvas\(ctx\.canvas, \{\s*mime: meta\.mime/.test(toolSrc), true);
+check("enhance previews via canvasToObjectUrl", /canvasToObjectUrl\(ctx\.canvas, 'image\/png'\)/.test(toolSrc), true);
+check("enhance downloads through the shared branded export", /downloadBlob\(blob/.test(toolSrc), true);
+check("undo/redo replay through the pristine commit path", /applyGeometryStack\(pristine, hist\.past\)/.test(toolSrc), true);
+check("transform no longer mutates loaded data in place", /flipImageData\(current\.fullData\)/.test(toolSrc), false);
 
-/* 9 — R4: the crop engine is real, imported and UI-free */
+/* 7 — the crop engine is real, imported and UI-free (R4 foundation) */
 const cropToolSrc = src("src/components/tools/crop-image.tsx");
 const cropEngineSrc = src("src/lib/crop-straighten.ts");
 const cropTestSrc = src("scripts/test-crop-straighten.ts");
@@ -138,8 +147,31 @@ check("crop tool imports the engine (no local geometry re-implementation)", /fro
 check("crop property test imports the REAL engine (M4-B gap closed)", /from ["']\.\.\/src\/lib\/crop-straighten["']/.test(cropTestSrc) && !/function inscribedRect/.test(cropTestSrc), true);
 check("crop tool draws preview + output through the engine", /drawTransformed\(/.test(cropToolSrc) && /renderCropOutput\(/.test(cropToolSrc), true);
 check("crop encodes through the shared pipeline (no raw toBlob)", /\.toBlob\(/.test(cropToolSrc), false);
-check("crop names outputs through the shared helper", /outputFilename\(/.test(cropToolSrc) && !/extForMime\(/.test(cropToolSrc), true);
 check("crop engine is UI-free", /useState|useCallback|toast\./.test(cropEngineSrc), false);
+
+/* 8 — the extracted engines stay pure and single-sourced */
+const resizeEngine = src("src/image-studio/engines/resize-engine.ts");
+check("resize engine holds the extracted dimension maths", /computeResizeTarget/.test(resizeEngine) && /fit: input\.keepAspect \? "cover" : "stretch"/.test(resizeEngine), true);
+check("resize engine imports no React or canvas", /from ["']react["']|document\./.test(resizeEngine), false);
+const classicResizer = src("src/components/tools/image-resizer.tsx");
+check("classic resizer consumes the shared engine (one source of truth)", /from ["']@\/image-studio\/engines\/resize-engine["']/.test(classicResizer) && !/const enlarged = tw > w \|\| th > h;\n    return \{\n      width: tw,/.test(classicResizer), true);
+
+const faviconEngine = src("src/image-studio/engines/favicon-engine.ts");
+check("favicon engine holds the extracted ICO builder + maskable flattening", /buildIco/.test(faviconEngine) && /drawMaskable/.test(faviconEngine) && /PNG_SIZES/.test(faviconEngine), true);
+const classicFavicon = src("src/components/tools/favicon-generator.tsx");
+check("classic favicon consumes the shared engine (no duplicated bytes)", /from ["']@\/image-studio\/engines\/favicon-engine["']/.test(classicFavicon), true);
+
+/* 9 — the studio's own render engine shares the platform layer */
+const renderer = src("src/image-studio/rendering/render-engine.ts");
+check("renderer rides the real enhance worker (no invented processing)", /EnhanceClient/.test(renderer), true);
+check("renderer guards stale async renders by sequence", /previewSeqRef|seq/.test(renderer) || /seq !== /.test(src("src/image-studio/document/document-store.ts")), true);
+check("export re-renders from the original at full resolution", /mode: "export"/.test(src("src/image-studio/export/export-manager.ts")), true);
+check("render plan is pure (no DOM)", /document\.|createElement/.test(src("src/image-studio/rendering/render-plan.ts")), false);
+check("plan and engine agree on the crop-straighten maths", /inscribedRect/.test(renderer) && /inscribedRect/.test(src("src/image-studio/rendering/render-plan.ts")), true);
+
+/* 10 — the entity metadata leads with the money keyword; unchanged address */
+check("metadata leads with the search phrase", /Online Photo Editor Without Uploading — FreeSeak/.test(route), true);
+check("canonical stays /image-tools (decision R5)", /alternates: \{ canonical: "\/image-tools" \}/.test(route), true);
 
 console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

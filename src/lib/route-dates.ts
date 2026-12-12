@@ -15,7 +15,9 @@ export const ROUTE_DATES: Record<string, string> = {
   // v1.1.0: the four category landing pages
   // v1.8.0 (M3): copy moved into the catalogue group records + restyle
   "pdf-tools": "2026-12-10",
-  "image-tools": "2026-12-11", // v1.10.0 Image Studio R1: the category page grows the Studio surface (landing + workspace)
+  "image-tools": "2026-12-12", // v1.15.01: the Studio entity page — full-viewport app, crawlable block above
+  "guides/online-photo-editor-without-upload": "2026-12-12", // v1.15.01: the Studio's money-keyword guide
+  "guides/remove-photo-metadata-online": "2026-12-12", // v1.15.01: the privacy moat guide
   calculators: "2026-12-10",
   "productivity-tools": "2026-12-10",
   "punjab-registry-costs": "2026-12-10", // v1.8.0 M3: shared-shell restyle + hex literal → token
@@ -49,6 +51,12 @@ export const ROUTE_DATES: Record<string, string> = {
   "tools/enhance-image": "2026-12-10",
   "tools/convert-image": "2026-12-10",
   "tools/crop-image": "2026-12-10",
+  // v1.15.01: the five wave tools (tone, retouch, privacy, passport, batch)
+  "tools/tone-image": "2026-12-12",
+  "tools/retouch-image": "2026-12-12",
+  "tools/privacy-guard": "2026-12-12",
+  "tools/passport-photo": "2026-12-12",
+  "tools/batch-image": "2026-12-12",
   "tools/favicon-generator": "2026-12-10",
   "tools/percentage-calculator": "2026-12-10",
   "tools/age-calculator": "2026-12-10",

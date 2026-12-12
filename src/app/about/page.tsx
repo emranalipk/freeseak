@@ -68,7 +68,7 @@ export default function AboutPage() {
       <PageSection heading="What's live today">
         <p>
           {TOOLS.length} tools are live and working — the full PDF suite
-          (editor, merge, split, compress and more), six image tools including
+          (editor, merge, split, compress and more), eleven image tools including
           the Enhance &amp; Upscale workshop and a complete Favicon Generator,
           a bilingual Punjab Registry Estimator with English and اردو, plus
           calculators and everyday productivity tools like the QR Code

@@ -154,20 +154,11 @@ function SliderRow({
 }
 
 /**
- * v1.10.0 (Image Studio R1): the tool runs in two hosts — its own page
- * (/tools/enhance-image, unchanged) and the Studio workspace on the
- * landing page, which passes the session photo in through `sessionFile`
- * and asks for the intake back via `onSessionEmpty`. `embedded` swaps
- * the tool's own dropzone hero for a slim loading card, because in the
- * workspace the intake belongs to the Studio section, not the tool.
+ * v1.14.0: a standalone page again — the Studio workspace drives the
+ * enhance engine through the document model's Enhance layer with its
+ * own canvas and panel.
  */
-interface EnhanceToolProps {
-  sessionFile?: File | null;
-  onSessionEmpty?: () => void;
-  embedded?: boolean;
-}
-
-export function EnhanceTool({ sessionFile, onSessionEmpty, embedded }: EnhanceToolProps) {
+export function EnhanceTool() {
   const [loaded, setLoaded] = useState<LoadedState | null>(null);
   /* v1.10.0: geometry history — the pristine pixels plus the op stack;
      v1.12.0: the stack lives in the shared history infrastructure
@@ -355,14 +346,11 @@ export function EnhanceTool({ sessionFile, onSessionEmpty, embedded }: EnhanceTo
         );
       } catch (err) {
         showNotice('error', `Could not read this image: ${imageErrorMessage(err)}`);
-        /* embedded (Studio workspace): a photo that cannot be decoded
-           returns the visitor to the intake instead of a dead end */
-        if (embedded) onSessionEmpty?.();
       } finally {
         setLoadingFile(false);
       }
     },
-    [revokeAfter, showNotice, embedded, onSessionEmpty]
+    [revokeAfter, showNotice]
   );
 
   /* Keep the paste handler's ref current without touching refs during render */
@@ -375,16 +363,6 @@ export function EnhanceTool({ sessionFile, onSessionEmpty, embedded }: EnhanceTo
   useHandoff((f) => {
     void loadFileRef.current(f);
   });
-
-  /* v1.10.0: the Studio workspace hands its session photo in. The ref
-     guard keeps strict-mode double effects and unrelated re-renders from
-     loading the same file twice; a genuinely new file always opens. */
-  const sessionFileRef = useRef<File | null>(null);
-  useEffect(() => {
-    if (!sessionFile || sessionFileRef.current === sessionFile) return;
-    sessionFileRef.current = sessionFile;
-    void loadFileRef.current(sessionFile);
-  }, [sessionFile]);
 
   const handleAutoTune = async () => {
     if (!loaded) return;
@@ -501,13 +479,9 @@ export function EnhanceTool({ sessionFile, onSessionEmpty, embedded }: EnhanceTo
     setSettings(PRESETS.auto);
     setPresetKey('auto');
     setNotice(null);
-    /* Studio workspace host: the session ends with the photo, so the
-       workspace returns to its intake surface */
     pristineRef.current = null;
     geo.reset();
     setZoomMode('fit');
-    sessionFileRef.current = null;
-    onSessionEmpty?.();
   };
 
   const encodeResult = async (res: { data: Uint8ClampedArray; width: number; height: number }) => {
@@ -623,21 +597,7 @@ export function EnhanceTool({ sessionFile, onSessionEmpty, embedded }: EnhanceTo
       />
 
       {!loaded ? (
-        embedded ? (
-          <div
-            className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-16 text-center"
-            data-testid="enhance-embedded-loading"
-          >
-            {loadingFile ? (
-              <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
-            ) : (
-              <ImagePlus className="size-6 text-primary" aria-hidden />
-            )}
-            <p className="text-[13px] font-semibold text-muted-foreground">
-              {loadingFile ? 'Reading your image…' : 'Ready — change the photo with “Change image” above.'}
-            </p>
-          </div>
-        ) : (
+        (
         <div
           role="button"
           tabIndex={0}

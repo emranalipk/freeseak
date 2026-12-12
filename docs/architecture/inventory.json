@@ -227,28 +227,16 @@
       "lines": 1109,
       "react_or_next": false
     },
-    "studio-session.ts": {
-      "browser_interfaces": [
-        "Blob/File"
-      ],
-      "client_component": true,
-      "file": "src/lib/studio-session.ts",
-      "imports": [
-        "zustand"
-      ],
-      "lines": 29,
-      "react_or_next": false
-    },
     "studio.ts": {
       "browser_interfaces": [
-        "Blob/File"
+        "document"
       ],
       "client_component": false,
       "file": "src/lib/studio.ts",
       "imports": [
         "tools"
       ],
-      "lines": 159,
+      "lines": 144,
       "react_or_next": false
     },
     "tool-store.ts": {
@@ -327,12 +315,14 @@
     "scripts/test-crop-straighten.ts",
     "scripts/test-enhance-geometry.ts",
     "scripts/test-history.ts",
+    "scripts/test-image-document.ts",
     "scripts/test-image-pipeline.ts",
     "scripts/test-qr-animation.ts",
     "scripts/test-qr-payloads.ts",
     "scripts/test-registry-v100.ts",
     "scripts/test-rotation-burn.ts",
     "scripts/test-studio-contracts.ts",
+    "scripts/test-studio-engines.ts",
     "scripts/test-studio-landing.ts",
     "scripts/test-worker-edge.ts",
     "scripts/test-worker-region.ts"
@@ -397,11 +387,12 @@
         "sonner",
         "use-object-urls"
       ],
-      "lines": 561,
+      "lines": 518,
       "react_or_next": true
     },
     "crop-image.tsx": {
       "browser_interfaces": [
+        "document",
         "canvas2d",
         "Blob/File"
       ],
@@ -416,7 +407,7 @@
         "react",
         "sonner"
       ],
-      "lines": 629,
+      "lines": 590,
       "react_or_next": true
     },
     "edit-pdf-metadata.tsx": {
@@ -450,6 +441,7 @@
     },
     "enhance-image/enhance-tool.tsx": {
       "browser_interfaces": [
+        "document",
         "window",
         "canvas2d",
         "Blob/File",
@@ -471,7 +463,7 @@
         "use-history",
         "use-object-urls"
       ],
-      "lines": 929,
+      "lines": 889,
       "react_or_next": true
     },
     "extract-pdf-text.tsx": {
@@ -495,8 +487,6 @@
     },
     "favicon-generator.tsx": {
       "browser_interfaces": [
-        "document",
-        "canvas2d",
         "Blob/File",
         "FileReader",
         "URL.createObjectURL",
@@ -505,17 +495,19 @@
       "client_component": true,
       "file": "src/components/tools/favicon-generator.tsx",
       "imports": [
+        "favicon-engine",
         "image-drop",
         "image-utils",
         "lucide-react",
         "react",
         "sonner"
       ],
-      "lines": 547,
+      "lines": 467,
       "react_or_next": true
     },
     "image-compressor.tsx": {
       "browser_interfaces": [
+        "document",
         "Blob/File"
       ],
       "client_component": true,
@@ -528,7 +520,7 @@
         "sonner",
         "use-object-urls"
       ],
-      "lines": 792,
+      "lines": 751,
       "react_or_next": true
     },
     "image-drop.tsx": {
@@ -548,6 +540,7 @@
     },
     "image-resizer.tsx": {
       "browser_interfaces": [
+        "document",
         "Blob/File"
       ],
       "client_component": true,
@@ -557,10 +550,11 @@
         "image-utils",
         "lucide-react",
         "react",
+        "resize-engine",
         "sonner",
         "use-object-urls"
       ],
-      "lines": 963,
+      "lines": 853,
       "react_or_next": true
     },
     "image-utils.ts": {
@@ -959,5 +953,5 @@
       "react_or_next": true
     }
   },
-  "version": "1.13.0 tree"
+  "version": "1.14.0 tree"
 }

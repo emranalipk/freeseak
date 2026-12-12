@@ -23,7 +23,15 @@ import { TOOL_COMPONENTS } from "./tool-registry";
  * v0.9.1 — canvas-heavy tools open edge-to-edge (the old 880px cap
  * cramped the editor); every other tool gets a wider 1160px column.
  */
-const FULL_BLEED = new Set(["edit-pdf", "organize-pdf-pages", "pdf-to-images"]);
+const FULL_BLEED = new Set([
+  "edit-pdf",
+  "organize-pdf-pages",
+  "pdf-to-images",
+  /* v1.15.01: the wave tools are canvas-heavy too */
+  "tone-image",
+  "retouch-image",
+  "privacy-guard",
+]);
 
 /**
  * The full standalone page for ONE tool — the v0.2 replacement for

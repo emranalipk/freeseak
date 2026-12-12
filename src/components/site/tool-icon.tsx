@@ -1,5 +1,8 @@
 import {
+  Activity,
+  Brush,
   Cake,
+  Contact,
   Crop,
   FileArchive,
   FileImage,
@@ -10,11 +13,13 @@ import {
   LayoutGrid,
   ListOrdered,
   Merge,
+  Package,
   Percent,
   QrCode,
   Repeat,
   Scaling,
   ScanText,
+  Shield,
   Sparkles,
   Split,
   Stamp,
@@ -26,7 +31,9 @@ import {
 /* v0.4: icon keys for the 6 live tools — entries for planned tools
    were removed with their catalogue entries (Rule 1).
    v0.5: + the 10 PDF tools. v0.8: + the image suite completion.
-   v0.10: + the Punjab Registry Estimator. */
+   v0.10: + the Punjab Registry Estimator.
+   v1.15.01: + the five wave tools (tone, retouch, privacy, passport,
+   batch) — keys stay catalogue icon names, the map binds them. */
 const TOOL_ICONS: Record<string, LucideIcon> = {
   "image-down": ImageDown,
   scaling: Scaling,
@@ -49,6 +56,11 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   crop: Crop,
   globe: Globe,
   landmark: Landmark,
+  activity: Activity,
+  brush: Brush,
+  shield: Shield,
+  contact: Contact,
+  package: Package,
 };
 
 export function ToolIcon({

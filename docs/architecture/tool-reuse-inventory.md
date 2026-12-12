@@ -1,10 +1,10 @@
 # Tool reuse inventory and migration plan (M4-B)
 
 Status: approved scope, delivered 2026-12-10 · Classified at v1.8.0-M3 ·
-Regenerated 2026-12-10 against the v1.9.0 tree
+Regenerated against the v1.14.0 tree (image-family extraction items resolved)
 Companion documents: `platform-and-studio-boundary.md`, `tool-registration-and-routes.md` (M4-A)
 
-This document classifies every module of the 11 PDF tools and the 6 image
+This document classifies every module of the 11 PDF tools and the image
 tools as **engine code**, **interface code** or **mixed**, records its
 imports, its use of browser-only interfaces and the tests that exist for
 it, and gives a migration note per tool. It is the document from which a
@@ -99,12 +99,12 @@ unchanged after a migration.
 
 | Tool | Component | Class | Reusable unchanged | Move out | Proof |
 | --- | --- | --- | --- | --- | --- |
-| Compress Image | `image-compressor.tsx` (742 L) | **Mixed** | `image-utils.ts` canvas/zip | **exact-KB quality search loop lives in the component** — extract to `image-utils.ts` (mirror of Compress PDF's target mode) | sample: photo → 200 KB target, batch zip, same-format passthrough |
-| Resize Image | `image-resizer.tsx` (913 L) | **Mixed** | `image-utils.ts` | percentage/exact-size/fit maths + canvas-cap warning sit inline — extract alongside Compress | sample: exact 1080×1080 centre crop, upscale-below-512 honesty path |
+| Compress Image | `image-compressor.tsx` (742 L) | **Mixed** | `image-utils.ts` canvas/zip | already extracted (the shared pipeline's `encodeToTarget`) | sample: photo → 200 KB target, batch zip, same-format passthrough |
+| Resize Image | `image-resizer.tsx` (913 L) | **Mixed** | `image-utils.ts` | v1.14.0: the maths are extracted to `src/image-studio/engines/resize-engine.ts` and the tool delegates | sample: exact 1080×1080 centre crop, upscale-below-512 honesty path |
 | Enhance Image | `enhance-image/enhance-tool.tsx` (768 L) + `compare-slider.tsx` | Interface | `lib/enhance-image.ts` + `public/enhance-worker.js` (the whole pipeline is already a Worker engine), `image-drop.tsx` intake | nothing — this is the best-separated tool; Auto-tune analysis is engine-side | 11-point engine harness history (v0.6.0); sample: blurry photo Auto-tune, 25 MP guard, JPEG matte |
 | Convert Image | `convert-image.tsx` (513 L) | Interface | `image-utils.ts` encode, AVIF runtime probe | nothing | sample: PNG→JPG white matte, animated-GIF warning, Safari WebP fallback |
-| Crop & Rotate | `crop-image.tsx` (657 L) | **Mixed** | `image-utils.ts` export | crop-box/straighten geometry is inline in the component (the property test re-implements it rather than importing it) — extract so the test imports the real code | `scripts/test-crop-straighten.ts` (300-case property test); sample: ±15° straighten, aspect presets, 16 MP cap |
-| Favicon Generator | `favicon-generator.tsx` (547 L) | **Mixed** | `image-utils.ts` resize/zip | **byte-level ICO builder + maskable-icon flattening live in the component** — extract to `lib/` (they are pure functions over canvas exports) | sample: 15-file pack byte-compare (favicon.ico multi-size, maskable, manifest fields) |
+| Crop & Rotate | `crop-image.tsx` (657 L) | **Mixed** | `image-utils.ts` export | v1.13.0: extracted to `src/lib/crop-straighten.ts`; the property test imports the real code | `scripts/test-crop-straighten.ts` (300-case property test); sample: ±15° straighten, aspect presets, 16 MP cap |
+| Favicon Generator | `favicon-generator.tsx` (547 L) | **Mixed** | `image-utils.ts` resize/zip | v1.14.0: extracted to `src/image-studio/engines/favicon-engine.ts` and the tool delegates | sample: 15-file pack byte-compare (favicon.ico multi-size, maskable, manifest fields) |
 
 ### Shared intake / hand-off
 

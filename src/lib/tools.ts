@@ -139,7 +139,10 @@ export interface CategoryCopy {
   detail: string;
   /** the privacy-section body */
   whyPrivate: string;
-  faqs: CategoryFaq[];
+  /** v1.15.01: optional — the Image Studio entity page carries no FAQ
+      wall (the crawlable block sits above the full-viewport app); the
+      category pages keep theirs */
+  faqs?: CategoryFaq[];
   /**
    * v1.8.0 (M5) — an optional guide card on the category page: an
    * internal link to one of the guides from the category that matches
@@ -177,35 +180,13 @@ export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
     ],
   },
   image: {
-    heading: "Image Studio",
+    heading: "The Online Photo Editor Without Uploading",
     intro:
-      "The Image Studio gathers six image tools that compress, resize, enhance, convert, crop and turn a logo into a favicon — one workspace in your browser, with your photos never leaving your device. Compress Image can hit an exact target like 100 KB for upload portals; Resize Image nails pixel-perfect dimensions for social platforms; Enhance Image rescues dull or blurry photos with a one-click Auto-tune; Image Converter switches between JPG, PNG, WebP and AVIF; Crop & Rotate handles ratios, straightening and flips; and the Favicon Generator builds the complete 15-file pack from one picture. Enhance, Compress, Resize and Convert open directly in the Studio workspace on this page — drop a photo once and switch tools without re-uploading.",
+      "The Image Studio is FreeSeak's free online photo editor — and the defining part is the second half of that sentence: without uploading. Drop one photo and the full-screen workspace opens around it, where eleven tools edit it as reversible layers: enhance, curves and levels, retouch, privacy redaction, crop, resize, social presets, compress, convert, favicons, passport sheets and batch processing. Every pixel is processed by your own browser — load the page, cut the internet, and the studio keeps working.",
     detail:
-      "Phone photos are first-class citizens here: HEIC — the iPhone format — is welcome in every tool, EXIF rotation is applied so pictures import upright, and every download is produced at full resolution on your device, with batch jobs arriving as a single zip. There are no file-size quotas, no sign-up walls and no watermarks on the results. The Studio itself is the workspace further down this page: drop a photo once and Enhance, Compress, Resize or Convert takes over — Enhance brings undo history and a before/after compare view, the queue tools add their own honest result notes — while Crop & Rotate and the Favicon Generator stay one click away on their own pages.",
+      "The workspace is the app: a canvas in the middle, the current tool's controls on the left, layers and history on the right. Each edit lands as a named layer you can hide, reorder or undo, and the download is rendered fresh from the original at full resolution. Eleven tools share the one document — start with Auto-tune, shape tone with the histogram-driven curve editor, brush away flaws, redact a face, then finish with exact-KB compression or a whole print sheet of passport photos.",
     whyPrivate:
-      "Photo libraries are the most personal files most people own, which is exactly why none of these tools ever uploads one. The decoding, resizing, enhancement and re-encoding all happen in your browser's own memory; close the tab and every trace is gone, because nothing was ever anywhere else.",
-    faqs: [
-      {
-        q: "What is the Image Studio?",
-        a: "It is this page — a shared workspace for the image tools. Enhance, Compress, Resize and Convert run inside the Studio workspace with one intake: drop a photo once and switch between them without re-uploading. The other two tools open on their own pages exactly as before.",
-      },
-      {
-        q: "How do I compress a photo to exactly 100 KB?",
-        a: "Open Compress Image, switch to Target size, type 100, and press Compress. The tool searches quality levels automatically and returns the highest quality that fits — or the closest possible size, with an honest note instead of an error.",
-      },
-      {
-        q: "Which image format should I choose for the web?",
-        a: "WebP or AVIF for the smallest files at high quality, PNG when you need transparency or lossless text and logos, and JPG as the universal fallback every browser and app opens.",
-      },
-      {
-        q: "Can I fix an old blurry photo?",
-        a: "Try Enhance Image: Auto-tune scans the photo for noise, blur and exposure problems and sets every slider for you, and the 2× / 4× upscale makes small pictures big enough to print.",
-      },
-      {
-        q: "Are iPhone HEIC photos supported?",
-        a: "Yes — every image tool on this page accepts HEIC, decodes it on your device, applies the orientation from the photo's metadata, and exports in whichever format you choose.",
-      },
-    ],
+      "Photos are the most personal files most people own — which is exactly why none of this ever uploads one. The decoding, the edits and the re-encode happen in your browser's own memory; closing the tab erases every trace. The export goes further: it is rebuilt from pixels on your device, so EXIF, GPS coordinates and thumbnails do not survive it. Privacy by architecture, not by a checkbox.",
     guide: {
       href: "/guides/compress-images-without-uploading",
       label: "How to Compress Images Without Uploading Them",
@@ -939,6 +920,201 @@ export const TOOLS: ToolDef[] = [
       {
         q: "Is my logo uploaded anywhere?",
         a: "No. The icons, the .ico file, the manifest and the zip are all built inside your browser — your logo never leaves your device.",
+      },
+    ],
+  },
+  {
+    id: "tone-image",
+    name: "Curves & Levels",
+    seoTitle: "Image Curves & Levels — Histogram Tone Editor",
+    short:
+      "Fix exposure like a pro: levels with black, white and gamma points plus an RGB curve editor on a live histogram. In your browser, nothing uploaded.",
+    tagline: "Histogram-driven levels and curves — pro tonal control.",
+    category: "image",
+    icon: "activity",
+    keywords:
+      "image curves editor photo levels adjustment histogram photo editor gamma correction black point white point tone curve rgb curves exposure fix tone mapping contrast curve photo tone editor online curves tool free no upload",
+    intro:
+      "Curves and Levels are the two tools every photo editor borrows from professional darkrooms, and here they run on a live histogram in your browser. Levels sets where true black, true white and the middle gamma sit for your picture; the curve editor bends individual R, G, B or the master channel to lift shadows, mute highlights or build the faded-film looks social feeds love. The histogram redraws as you move a point, so you can see clipped channels instead of guessing. Because the engine runs on your device, a 12-megapixel photo maps in milliseconds and nothing is uploaded — the download is built locally, with every metadata payload stripped by the re-encode.",
+    howTo: [
+      "Drop a photo onto the page, click to browse, or paste it from the clipboard.",
+      "Read the histogram, then press Auto to set black and white points from the data.",
+      "Adjust levels: black point, white point and the gamma slider between them.",
+      "Switch to the Curves tab and drag points on the master or an R/G/B channel.",
+      "Download the result — JPG, PNG or WebP, at the exact pixels you see.",
+    ],
+    faq: [
+      {
+        q: "What does the histogram actually show me?",
+        a: "Four mini-charts in one: how many pixels sit at each brightness level for red, green, blue and overall luma. A spike jammed against the left edge means crushed blacks (detail lost forever), against the right edge blown highlights. Moving a curve point while watching the histogram move is the fastest way to learn tonal editing.",
+      },
+      {
+        q: "Levels or curves — which should I use?",
+        a: "Levels for the quick, safe fixes: set black and white points, nudge gamma. Curves for everything else — raising the mid-tones without touching the extremes, per-channel colour grading, or the classic S-curve for contrast. You can switch between them; both apply as one reversible step in the studio.",
+      },
+      {
+        q: "Will curves ruin my photo's colours?",
+        a: "Not if you edit the master curve only — it shifts brightness evenly across channels. Colour casts come from per-channel curves, which is exactly how you fix them: a slight blue-channel lift cools a warm photo. The preview always shows the true result before you download.",
+      },
+      {
+        q: "Is my photo uploaded to a server?",
+        a: "No. The histogram, the curves and the final encode all run inside your browser tab. You can load the page, disconnect from the internet and keep working — nothing is sent anywhere, and there is no sign-up.",
+      },
+    ],
+  },
+  {
+    id: "retouch-image",
+    name: "Retouch Photo",
+    seoTitle: "Retouch Photos Online — Blur, Clone, Smooth",
+    short:
+      "Retouch photos free in your browser: blur a stranger, smooth skin, desaturate a distracting patch or clone a clean area over a flaw. No uploads.",
+    tagline: "Brush-based blur, clone, sharpen and desaturate — locally.",
+    category: "image",
+    icon: "brush",
+    keywords:
+      "retouch photo online photo retouching brush blur part of photo clone stamp online smooth skin photo remove stranger from photo hide number plate desaturate area spot heal alternative local edit brush photo editor free no upload",
+    intro:
+      "Some fixes are local: a stranger in the corner, a house number on a wall, a shiny patch of skin. Retouch Photo gives you four brushes — blur, sharpen, desaturate and clone — driven by the same pixel engine as the studio: strokes replay deterministically, clone samples from before the stroke started so it never feeds back on itself, and a marquee selection can scope every brush move to the area you care about. Everything happens in your browser: the picture is decoded in this tab, brushed in this tab, and the download is built on your device. No account, no queue, no watermark — and no copy of your photo on anybody else's server.",
+    howTo: [
+      "Drop the photo you want to fix onto the page.",
+      "Pick a brush: Blur to soften, Sharpen to crisp, Desaturate to calm colour, Clone to copy a clean patch.",
+      "Set the size and strength sliders, then paint over the area.",
+      "For clone, pick a source spot first — the brush copies from there as you paint.",
+      "Download the retouched photo — the original pixels are never modified, so mistakes cost nothing.",
+    ],
+    faq: [
+      {
+        q: "Which brush do I use to hide a stranger or a car plate?",
+        a: "Blur with a high strength is the honest everyday choice — the detail becomes unreadable while the area still looks natural. For stronger guarantees use Privacy Guard instead: its blackout and pixelate regions are irreversible on export by design.",
+      },
+      {
+        q: "How does the clone brush work?",
+        a: "You set a source point, then paint where the content should appear — the brush copies from the offset source, like a rubber stamp that follows your stroke. It reads from the state before your stroke began, so repeated passes never smear into mush.",
+      },
+      {
+        q: "Can I fix a whole portrait's skin?",
+        a: "Yes, with restraint: desaturate or blur at low strength over the shiny areas. The brush strength slider is your friend — natural beats perfect. The marquee selection keeps the effect off eyes and mouth.",
+      },
+      {
+        q: "Does retouching upload my photo anywhere?",
+        a: "No — that is the whole point of the way this is built. The strokes are applied by a small program running in your browser tab, and the download is produced on your own device. Close the tab and every trace is gone.",
+      },
+    ],
+  },
+  {
+    id: "privacy-guard",
+    name: "Privacy Guard",
+    seoTitle: "Photo Privacy Guard — Remove GPS & Blur Faces",
+    short:
+      "See what your photo reveals — GPS, camera, dates — then blur, pixelate or blackout faces and documents. Metadata stripped on every export.",
+    tagline: "Metadata inspector + irreversible redaction — the privacy moat.",
+    category: "image",
+    icon: "shield",
+    keywords:
+      "remove gps from photo photo metadata remover exif remover online blur face in photo pixelate image redact document photo privacy checker what data does a photo contain scrub photo metadata hide location photo blur number plate anonymize photo free no upload",
+    intro:
+      "Every photo quietly carries a dossier: GPS coordinates, the camera make and model, timestamps, sometimes the software that edited it — and images of documents carry exactly what a fraudster wants. Privacy Guard reads that dossier straight from the bytes, in your browser, and shows you the honest list. Then it does something most online tools cannot: it alters the pixels themselves. Blur or pixelate a face, blackout a name or a plate — the redaction is baked into the exported file, not a reversible layer somebody could peel off. And because the export re-encodes the picture on your device, the download carries no EXIF, no GPS, no thumbnail: the metadata stays behind, by architecture.",
+    howTo: [
+      "Drop the photo onto the page — the inspector reads its metadata from the bytes, locally.",
+      "Read the report: GPS presence, camera make and model, dates, software tags.",
+      "Choose a redaction — Blur for a natural look, Pixelate for unmistakable cover, Blackout for documents.",
+      "Drag a region over each face, plate or field; strength stays adjustable per region.",
+      "Download — the export bakes the redaction into the pixels and strips every metadata payload.",
+    ],
+    faq: [
+      {
+        q: "What does my phone photo really reveal?",
+        a: "Usually: GPS coordinates of where you stood, the phone model, the exact timestamp, sometimes the editing app. For ID documents, the image itself is the sensitive part — names, numbers, faces. The inspector lists what it finds in your specific file; you see the truth, not a generic warning.",
+      },
+      {
+        q: "Is a blurred face really irreversible?",
+        a: "In this tool, yes — and that is the point. The blur, pixelate or blackout is evaluated as part of the picture and baked into the exported pixels: there is no layer to switch off and no 'undo' data hidden in the file. Compare that with social platforms' own blur stickers, which famously leave the original recoverable in some cases.",
+      },
+      {
+        q: "Blur, pixelate or blackout — when is each right?",
+        a: "Blur for people and backgrounds where natural looks matter, pixelate when you want the cover to be obvious and unmistakable, blackout for text: names, addresses, account numbers on documents. Strength is adjustable per region, and you can stack all three.",
+      },
+      {
+        q: "Does the export really strip the metadata?",
+        a: "Yes — by architecture, not by an option. FreeSeak decodes your photo to raw pixels and re-encodes it on your device; EXIF, GPS and thumbnails simply do not exist in the output file. That is also why nothing is uploaded: the whole pipeline runs in this tab.",
+      },
+    ],
+  },
+  {
+    id: "passport-photo",
+    name: "Passport Photo Maker",
+    seoTitle: "Passport Photo Maker — Official Sizes, Print Sheet",
+    short:
+      "Crop a selfie to official passport and visa sizes at 300 DPI and print a ready 4 × 6 sheet of copies. Runs in your browser — no uploads.",
+    tagline: "Official specs, 300 DPI crops, 4 × 6 print sheets.",
+    category: "image",
+    icon: "contact",
+    keywords:
+      "passport photo maker passport photo size 35x45 2x2 inch visa photo tool id photo crop passport photo print sheet 600x600 dv lottery photo schengen photo resize official photo dimensions free passport photo online no upload",
+    intro:
+      "Every passport and visa application wants the photo in its own exact millimetre size — 35 × 45 for Schengen, 2 × 2 inches for the US, 50 × 70 for Canada — and print labs charge for the privilege. Passport Photo Maker holds the published specs at 300 DPI, centres a cover-crop you can nudge, and composes a print sheet on 4 × 6 inch photo paper with cut guides: the exact count of copies the sheet fits, laid out and downloadable as PNG. The crop and the sheet are computed entirely in your browser — your face never reaches a server, which is exactly the kind of biometric data that should never float through somebody else's queue. Size compliance is what this tool promises; lighting and head-pose rules stay with the official guide, and the panel links you to it honestly.",
+    howTo: [
+      "Drop a front-facing photo — even lighting, plain background, eyes level.",
+      "Pick the official spec: US 2 × 2 in, Schengen 35 × 45 mm, UK, Canada, India and more.",
+      "Nudge the crop frame so the head sits right; the spec's aspect is locked.",
+      "Press Print sheet — the tool lays out every copy that fits a 4 × 6 sheet at 300 DPI.",
+      "Download the single photo or the sheet, and print at exactly 100% scale.",
+    ],
+    faq: [
+      {
+        q: "Which sizes are included?",
+        a: "The published specs for US (2 × 2 in, plus the 600 × 600 px digital variant), UK and Schengen (35 × 45 mm), India (35 × 45 mm), Canada (50 × 70 mm), Australia (35 × 45 mm) and China (33 × 48 mm). Each carries its pixel size at 300 DPI — the number a print lab asks for.",
+      },
+      {
+        q: "How do I print the sheet correctly?",
+        a: "Download the 4 × 6 sheet and print it on 4 × 6 photo paper at exactly 100% scale — no 'fit to page'. The cut guides show where to trim. One sheet typically holds 4–8 copies depending on the spec, exactly what most applications ask for.",
+      },
+      {
+        q: "Will the photo be accepted?",
+        a: "The size and print layout are exact to the published millimetre specs — that is what this tool guarantees. Acceptance also depends on things a size tool cannot check: lighting, head height, expression and background rules. Read the official guide for your country before shooting, and use the linked notes in the panel.",
+      },
+      {
+        q: "Is my face uploaded anywhere?",
+        a: "No. The crop, the pixel sizing and the sheet layout all run inside your browser tab. A passport photo is the most identity-revealing image most people own — it is exactly the file that should never be uploaded to a random web service.",
+      },
+    ],
+  },
+  {
+    id: "batch-image",
+    name: "Batch Image Tools",
+    seoTitle: "Batch Image Resize & Convert — One Recipe, One Zip",
+    short:
+      "Resize, convert or compress a whole folder of photos with one recipe — every file processed locally, results downloaded as a single zip.",
+    tagline: "One recipe, many files, one zip — all in your browser.",
+    category: "image",
+    icon: "package",
+    keywords:
+      "batch image resize batch photo converter resize multiple images at once bulk image compressor convert images to webp batch bulk resize photos for web batch format converter multiple photos one zip bulk photo editor free no upload",
+    intro:
+      "Fifty photos that all need to become 1600-pixel WebP thumbnails. Twenty scans that must be JPGs under 500 KB. A portfolio that resizes to every social platform at once. Batch Image Tools takes one recipe — size, format, quality — and applies it to every file you drop, with a real progress job (not a spinner and hope), per-file result notes, and one zip download at the end. Each photo is decoded, resized and re-encoded in your browser: the folder never leaves your device, which matters twice over — for privacy, and because there is no upload time for the hundred megabytes you are processing. The recipe is exactly the Resize and Convert tools' shared engine, so 'what the batch does' is never a mystery.",
+    howTo: [
+      "Drop as many images as you need — or pick a folder where your browser supports it.",
+      "Build the recipe: a size preset or custom dimensions, the output format, the quality.",
+      "Press Run — the job bar shows real per-file progress you can watch or cancel.",
+      "Read the result table: every file's output name, size and honest notes.",
+      "Download everything as one zip, named cleanly per file.",
+    ],
+    faq: [
+      {
+        q: "How many files can I process at once?",
+        a: "As many as your browser's memory allows — the files are processed one at a time and the finished blobs accumulate for the zip. A few hundred phone photos is realistic on a laptop; the job service shows live progress and the budget guard warns before memory gets tight.",
+      },
+      {
+        q: "What exactly does one recipe apply?",
+        a: "Size (a social preset, exact dimensions, fit-within or a percentage), format (JPG, PNG, WebP, AVIF, or keep each file's own) and quality for the lossy formats. It is the same engine the Resize and Convert tools use — applied to many files instead of one.",
+      },
+      {
+        q: "Do you upload my photos to process them?",
+        a: "No — and with a folder of personal photos, that is the whole point. Every file is decoded and re-encoded inside this tab; the zip is assembled locally. You can disconnect from the internet after the page loads and the batch still runs.",
+      },
+      {
+        q: "What happens to files that fail?",
+        a: "They are reported honestly in the result table — skipped with a reason, not silently dropped. The rest of the batch completes, and the zip contains everything that succeeded.",
       },
     ],
   },

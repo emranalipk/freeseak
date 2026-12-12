@@ -21,6 +21,20 @@ const GUIDES = [
     minutes: 4,
   },
   {
+    href: "/guides/online-photo-editor-without-upload",
+    title: "Online Photo Editor Without Uploading — How It Works",
+    description:
+      "How a browser decodes, edits and re-encodes a photo entirely on your device — the three-stage pipeline behind a genuinely private studio, and how to verify no upload happens.",
+    minutes: 5,
+  },
+  {
+    href: "/guides/remove-photo-metadata-online",
+    title: "Remove Photo Metadata Online (GPS & EXIF)",
+    description:
+      "What your photos really reveal, how to read the dossier locally, how re-encoding strips it for good — and the redaction step most guides skip.",
+    minutes: 6,
+  },
+  {
     href: "/guides/how-animated-qr-codes-work",
     title: "How Animated QR Codes Work",
     description:

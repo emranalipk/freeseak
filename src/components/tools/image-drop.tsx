@@ -84,6 +84,7 @@ export function ImageDropZone({
         type="file"
         accept="image/*"
         multiple
+        aria-label="Image file picker"
         className="hidden"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {

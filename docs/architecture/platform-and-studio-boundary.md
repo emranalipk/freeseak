@@ -111,8 +111,18 @@ a tool creates is Set-guarded and swept on unmount (before v1.12.0 no
 workspace tool cleaned up on unmount — a real leak). Since v1.13.0 the
 crop/straighten geometry is an engine at `src/lib/crop-straighten.ts`
 (the 300-case property test imports the real code — the M4-B
-"test re-implements it" gap is closed), and Crop & Rotate is the fifth
-workspace provider.
+"test re-implements it" gap is closed). v1.14.0 (the foundation
+directive) rebuilds the workspace into a document platform under
+`src/image-studio/`: a schema-versioned ImageDocument with typed layer
+operations evaluated by a pure render plan + DOM render engine, tool
+and layer registries, an asset manager, an export manager and a
+zustand document store whose history rides `src/lib/history.ts`. The
+old provider host (studio-workspace / workspace-registry /
+studio-session) is retired; the classic tools stand alone on their
+pages and the Studio consumes the same engines through the document
+model. `src/lib/studio.ts` still owns the catalogue contracts (all eleven
+image tools open in the workspace — v1.15.01); the studio registries never
+duplicate them.
 
 **The layer-direction rule is enforced, not aspirational:** no module in
 `src/lib` may import from `src/components` (the R3 promotion removed the

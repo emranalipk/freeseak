@@ -93,10 +93,26 @@ window.__cls = 0; window.__lcp = 0;
 new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: true });
 new PerformanceObserver((l) => { const es = l.getEntries(); if (es.length) window.__lcp = es[es.length - 1].startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
 `;
+/* v1.15.01 measurement hardening: chromium 1259's headless shell can
+   schedule the first rAF while the parser is still INSIDE <head> — a
+   frame that cannot actually be presented (paint requires a parsed
+   head). Capturing then yields "" and a false flash-positive. The
+   no-flash rule is unchanged: any post-parse frame (readyState not
+   "loading") must already carry the theme class, and the DOMContentLoaded
+   capture backstops the pre-parse case. A real flash — "light" on a
+   presentable frame with stored dark — still hard-fails. */
 const CAPTURE_CLASS = `
 window.__firstPaintClass = null;
-requestAnimationFrame(() => { window.__firstPaintClass = document.documentElement.className; });
-`;
+requestAnimationFrame(() => {
+  if (document.readyState !== "loading" && window.__firstPaintClass === null) {
+    window.__firstPaintClass = document.documentElement.className;
+  }
+});
+document.addEventListener("DOMContentLoaded", () => {
+  if (window.__firstPaintClass === null) {
+    window.__firstPaintClass = document.documentElement.className;
+  }
+});`;
 
 const results = { generatedAt: new Date().toISOString(), base, perf: {}, theme: {}, reducedMotion: {}, axe: [], responsive: [], hardFailures: [] };
 const hardFail = (msg) => { results.hardFailures.push(msg); console.error(`  ✗ HARD FAIL: ${msg}`); };

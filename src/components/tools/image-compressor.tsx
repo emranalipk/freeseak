@@ -123,20 +123,10 @@ function qualityHint(q: number): string {
 }
 
 /**
- * v1.11.0 (Image Studio R2): the tool runs in two hosts — its own page
- * (/tools/compress-image, unchanged) and the Studio workspace, which
- * hands the session photo in via `sessionFile` and asks for the intake
- * back via `onSessionEmpty` when the queue empties. `embedded` swaps the
- * full dropzone hero for a slim loading card, because in the workspace
- * the intake belongs to the Studio section, not the tool.
+ * v1.14.0: a standalone page again — the Studio workspace drives the
+ * shared encode pipeline through its document model's export settings.
  */
-interface ImageCompressorProps {
-  sessionFile?: File | null;
-  onSessionEmpty?: () => void;
-  embedded?: boolean;
-}
-
-export function ImageCompressor({ sessionFile, onSessionEmpty, embedded }: ImageCompressorProps) {
+export function ImageCompressor() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [zipping, setZipping] = useState(false);
@@ -237,25 +227,6 @@ export function ImageCompressor({ sessionFile, onSessionEmpty, embedded }: Image
   /* v1.11.0: the Studio workspace hands its session photo in. The ref
      guard keeps strict-mode double effects and re-renders from adding
      the same file twice; a genuinely new file always joins the queue. */
-  const sessionFileRef = useRef<File | null>(null);
-  useEffect(() => {
-    if (!sessionFile || sessionFileRef.current === sessionFile) return;
-    sessionFileRef.current = sessionFile;
-    addFiles([sessionFile]);
-  }, [sessionFile, addFiles]);
-
-  /* hosted mode: an emptied queue ends the session — the workspace
-     returns to its intake. The flag makes the first render (before the
-     session photo joins the queue) not count as "emptied". */
-  const hadItemsRef = useRef(false);
-  useEffect(() => {
-    if (items.length > 0) {
-      hadItemsRef.current = true;
-      return;
-    }
-    if (embedded && hadItemsRef.current) onSessionEmpty?.();
-  }, [items.length, embedded, onSessionEmpty]);
-
   const queued = items.filter((i) => i.status === "queued");
   const done = items.filter((i) => i.status === "done" && i.result);
   const totalBefore = done.reduce((sum, i) => sum + i.file.size, 0);
@@ -396,19 +367,7 @@ export function ImageCompressor({ sessionFile, onSessionEmpty, embedded }: Image
 
   return (
     <div className="flex flex-col gap-4">
-      {embedded && items.length === 0 ? (
-        <div
-          className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-14 text-center"
-          data-testid="studio-embedded-loading"
-        >
-          <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
-          <p className="text-[13px] font-semibold text-muted-foreground">
-            Reading your photo from the workspace…
-          </p>
-        </div>
-      ) : (
-        <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
-      )}
+      <ImageDropZone onFiles={addFiles} compact={items.length > 0} />
 
       {items.length > 0 && (
         <ul className="flex flex-col gap-2">

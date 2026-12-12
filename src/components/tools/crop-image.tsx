@@ -89,21 +89,11 @@ interface LoadedImageState {
 type DragMode = "move" | "nw" | "ne" | "sw" | "se";
 
 /**
- * v1.13.0 (Image Studio R4): the tool runs in two hosts — its own page
- * (/tools/crop-image, unchanged) and the Studio workspace, which hands
- * the session photo in via `sessionFile` and asks for the intake back
- * via `onSessionEmpty` when the photo is dropped ("Start over") or can't
- * be decoded. `embedded` swaps the dropzone hero for a slim loading
- * card, because in the workspace the intake belongs to the Studio
- * section, not the tool.
+ * v1.14.0: a standalone page again — the Studio workspace drives the
+ * crop engine through the document model's Crop/Transform layers with
+ * its own canvas overlay.
  */
-interface ImageCropperProps {
-  sessionFile?: File | null;
-  onSessionEmpty?: () => void;
-  embedded?: boolean;
-}
-
-export function ImageCropper({ sessionFile, onSessionEmpty, embedded }: ImageCropperProps) {
+export function ImageCropper() {
   const [loaded, setLoaded] = useState<LoadedImageState | null>(null);
   const [rotation, setRotation] = useState<Rotation>(0);
   const [flipH, setFlipH] = useState(false);
@@ -156,21 +146,8 @@ export function ImageCropper({ sessionFile, onSessionEmpty, embedded }: ImageCro
       toast.error(`Couldn't read “${file.name}”`, {
         description: imageErrorMessage(err),
       });
-      /* embedded (Studio workspace): a photo that cannot be decoded
-         returns the session to the intake instead of a dead end */
-      if (embedded) onSessionEmpty?.();
     }
-  }, [embedded, onSessionEmpty]);
-
-  /* v1.13.0: the Studio workspace hands its session photo in. The ref
-     guard keeps strict-mode double effects and re-renders from loading
-     the same file twice; a genuinely new file always loads. */
-  const sessionFileRef = useRef<File | null>(null);
-  useEffect(() => {
-    if (!sessionFile || sessionFileRef.current === sessionFile) return;
-    sessionFileRef.current = sessionFile;
-    void addFile([sessionFile]);
-  }, [sessionFile, addFile]);
+  }, []);
 
   /* ---- preview: draw the rotated + flipped image on a canvas ---------- */
   useEffect(() => {
@@ -369,19 +346,7 @@ export function ImageCropper({ sessionFile, onSessionEmpty, embedded }: ImageCro
 
   return (
     <div className="flex flex-col gap-4">
-      {embedded && !loaded ? (
-        <div
-          className="grid place-items-center gap-2 rounded-2xl border border-border bg-muted/40 px-6 py-14 text-center"
-          data-testid="studio-embedded-loading"
-        >
-          <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
-          <p className="text-[13px] font-semibold text-muted-foreground">
-            Reading your photo from the workspace…
-          </p>
-        </div>
-      ) : (
-        <ImageDropZone onFiles={addFile} compact={!!loaded} />
-      )}
+      <ImageDropZone onFiles={addFile} compact={!!loaded} />
 
       {loaded && crop && dispBox && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
@@ -485,10 +450,6 @@ export function ImageCropper({ sessionFile, onSessionEmpty, embedded }: ImageCro
               onClick={() => {
                 setLoaded(null);
                 setCrop(null);
-                /* Studio workspace: the session ends with the photo, so
-                   the workspace returns to its intake surface */
-                sessionFileRef.current = null;
-                if (embedded) onSessionEmpty?.();
               }}
               className="ml-auto gap-1.5 text-muted-foreground"
             >

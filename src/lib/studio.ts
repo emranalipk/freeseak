@@ -1,6 +1,12 @@
 /**
  * FreeSeak Image Studio — the Studio definition and tool contracts.
  *
+ * v1.15.01 (the platform waves): eleven image tools in the unified
+ * workspace — the V1.16–V1.20 waves (Tone, Retouch, Privacy Guard,
+ * Passport, Batch) join the original six. The contract structure is
+ * unchanged: catalogue + contracts + workspace registry + settings host
+ * must agree, and the platform suites prove it in both directions.
+ *
  * v1.10.0 (Image Studio R1, Phase 1 — data foundation): the Studio layer
  * on top of the catalogue, which stays the single source of truth: no
  * second registry and no Studio-specific routing
@@ -9,12 +15,12 @@
  * and provides the joined records the landing grid and the workspace
  * render from.
  *
- * v1.11.0 (Image Studio R2, Phase 1 — the platform layer): the contract
- * a tool component satisfies to run inside the workspace
- * (WorkspaceToolProps) is defined HERE, next to the participation
- * contracts. Adding a workspace tool is then: one contract status, one
- * entry in the workspace registry, and the standard props on the
- * component — no foundation changes (the platform suite proves it).
+ * v1.14.0 (the foundation directive): the participation contract is the
+ * whole integration — status "studio" puts the tool in the unified
+ * workspace, whose tool registry (src/image-studio/registry/
+ * tool-registry.ts) and settings host must agree with this list (the
+ * platform suite proves the agreement). The old per-component provider
+ * props are retired.
  *
  * Pure data and pure functions — no React, no browser interfaces — so the
  * module stays testable with plain bun scripts (the dependency rule in
@@ -33,22 +39,6 @@ export interface StudioToolContract {
   status: StudioToolStatus;
   /** one line shown under the tool name on the Studio landing grid */
   studioLine: string;
-}
-
-/**
- * v1.11.0 — the provider contract: the props every tool component
- * accepts to run inside the Studio workspace. Deliberately structural —
- * a tool satisfies it by accepting these optional props, not by
- * importing anything; the workspace host and the tests treat it as the
- * seam between the shared session/intake and any tool body.
- */
-export interface WorkspaceToolProps {
-  /** the session photo — the workspace hands it in once per mount */
-  sessionFile?: File | null;
-  /** the tool emptied itself; the workspace returns to its intake */
-  onSessionEmpty?: () => void;
-  /** hosted mode: the workspace owns intake, so trim the tool's own hero */
-  embedded?: boolean;
 }
 
 export const IMAGE_STUDIO = {
@@ -99,8 +89,34 @@ export const STUDIO_TOOL_CONTRACTS: StudioToolContract[] = [
   },
   {
     id: "favicon-generator",
-    status: "tool",
-    studioLine: "The complete 15-file favicon pack from one picture.",
+    status: "studio",
+    studioLine:
+      "The complete 15-file favicon pack, generated from the current document without touching it.",
+  },
+  {
+    id: "tone-image",
+    status: "studio",
+    studioLine: "Levels, gamma and a per-channel curve editor, driven by the live histogram.",
+  },
+  {
+    id: "retouch-image",
+    status: "studio",
+    studioLine: "Brush away flaws — blur, sharpen, desaturate or clone, scoped to a selection.",
+  },
+  {
+    id: "privacy-guard",
+    status: "studio",
+    studioLine: "See what your photo reveals, then blur, pixelate or blackout it — before export.",
+  },
+  {
+    id: "passport-photo",
+    status: "studio",
+    studioLine: "Official passport sizes at 300 DPI with a ready-to-print 4 × 6 sheet.",
+  },
+  {
+    id: "batch-image",
+    status: "studio",
+    studioLine: "One recipe for a whole folder of photos — sizes, formats, one zip download.",
   },
 ];
 

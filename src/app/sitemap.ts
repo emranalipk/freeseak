@@ -40,6 +40,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("guides", 0.7, "monthly"),
     page("guides/compress-images-without-uploading", 0.7, "monthly"),
     page("guides/how-animated-qr-codes-work", 0.7, "monthly"),
+    /* v1.15.01: the Studio entity's two money-keyword guides */
+    page("guides/online-photo-editor-without-upload", 0.7, "monthly"),
+    page("guides/remove-photo-metadata-online", 0.7, "monthly"),
     /* v1.2.0: contact joins the utility pages (sitemap 37 → 43 URLs) */
     ...["about", "contact", "privacy-policy", "terms", "disclaimer"].map((p) =>
       page(p, 0.3, "yearly" as const),

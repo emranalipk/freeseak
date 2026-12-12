@@ -42,19 +42,20 @@ check(
   `newest row ${newestRow} vs package.json ${pkg.version}`,
 );
 
-/* 2 — the workspace registry maps exactly the studio-status contracts */
+/* 2 — the workspace settings host maps exactly the studio-status contracts
+   (v1.14.0: the unified shell's tool-settings-host is the registry's UI half) */
 const studioTs = readFileSync(join(root, "src/lib/studio.ts"), "utf8");
 const contractIds = [...studioTs.matchAll(/id: "([a-z0-9-]+)",\s*\n\s*status: "studio"/g)]
   .map((m) => m[1])
   .sort();
-const registry = readFileSync(join(root, "src/components/studio/workspace-registry.tsx"), "utf8");
-const registryKeys = [...registry.matchAll(/"([a-z0-9-]+)":\s*workspaceTool\(/g)]
+const host = readFileSync(join(root, "src/components/image-studio/workspace/tool-settings-host.tsx"), "utf8");
+const hostKeys = [...host.matchAll(/"([a-z0-9-]+)": /g)]
   .map((m) => m[1])
   .sort();
 check(
-  "workspace registry keys == studio-status contracts",
-  JSON.stringify(registryKeys) === JSON.stringify(contractIds),
-  `registry [${registryKeys}] vs contracts [${contractIds}]`,
+  "settings host keys == studio-status contracts",
+  JSON.stringify(hostKeys) === JSON.stringify(contractIds),
+  `host [${hostKeys}] vs contracts [${contractIds}]`,
 );
 
 /* 3 — the CI workflow ships in the repo (not a helper txt) */

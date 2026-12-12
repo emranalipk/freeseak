@@ -3,13 +3,14 @@
 Free online tools that run entirely in your browser. No sign-up, no uploads —
 your files never leave your device.
 
-**23 tools live:** PDF suite (Edit PDF · Merge · Split · Images to PDF ·
+**28 tools live:** PDF suite (Edit PDF · Merge · Split · Images to PDF ·
 PDF to Images · Organize Pages · Page Numbers · Watermark · Extract Text ·
-Metadata · Compress) · Image Studio (Compress · Resize · Enhance · Convert ·
-Crop & Rotate · Favicon — Enhance, Compress, Resize and Convert open in the
-Studio workspace on the Image Studio page) · Calculators (Percentage · Age ·
-Punjab Registry Estimator, English & اردو) · Productivity (QR Code Generator ·
-QR Scanner · Word Counter)
+Metadata · Compress) · Image Studio (Compress · Resize · Enhance · Curves &
+Levels · Retouch · Privacy Guard · Convert · Crop & Rotate · Favicon ·
+Passport Photo · Batch — all eleven open in the Studio workspace on the
+Image Studio page) · Calculators (Percentage · Age · Punjab Registry
+Estimator, English & اردو) · Productivity (QR Code Generator · QR Scanner ·
+Word Counter)
 
 Built with Next.js (static export), Tailwind CSS and shadcn/ui, deployed on
 Cloudflare Workers. See [CHANGELOG.md](CHANGELOG.md) for what shipped and
@@ -63,7 +64,7 @@ pushing — the delivery reports every removed file in its handoff.
 ### Option B — GitHub web upload (no git installed)
 
 GitHub's upload dialog accepts **100 files per drag**, and this project is
-411 files — so upload in four batches, dragging whole FOLDERS so the paths
+445 files — so upload in four batches, dragging whole FOLDERS so the paths
 are preserved (drag `src/`, not its contents, etc.):
 
 1. **Batch 1 — root files:** all dotfiles (`.gitignore`, `.node-version`) and
@@ -121,6 +122,6 @@ Node 22 is pinned via `.node-version`. New npm dependencies are installed by
 the build from `package.json` / `package-lock.json`.
 
 Verify after deploy: the footer version badge matches `src/lib/version.ts`,
-and `https://freeseak.com/sitemap.xml` loads (43 URLs). For the PDF tools
+and `https://freeseak.com/sitemap.xml` loads (50 URLs). For the PDF tools
 also spot-check that `https://freeseak.com/pdf.worker.min.mjs` returns the
 worker file (it lives in `public/` and ships as a static asset).
