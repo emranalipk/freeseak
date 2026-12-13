@@ -21,12 +21,24 @@ export function SettingsPanel() {
   return (
     <aside
       aria-label={`${tool.name} settings`}
-      className="flex h-full flex-col overflow-y-auto p-4"
+      className="flex h-full flex-col overflow-y-auto px-5 pb-6 pt-5"
       data-testid="studio-settings-panel"
     >
-      <h3 className="text-[13px] font-bold text-foreground">{tool.name}</h3>
-      <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{tool.description}</p>
-      <div className="mt-3 flex-1">
+      <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-primary">
+        {tool.category === "generate" ? "Produce" : tool.category === "privacy" ? "Protect" : tool.category}
+      </p>
+      <h3 className="mt-1.5 font-serif text-[24px] font-semibold leading-[1.1] tracking-[-0.01em] text-foreground">
+        {tool.name.includes(" ") ? (
+          <>
+            {tool.name.split(" ")[0]}{" "}
+            <em className="text-primary">{tool.name.split(" ").slice(1).join(" ")}</em>
+          </>
+        ) : (
+          tool.name
+        )}
+      </h3>
+      <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">{tool.description}</p>
+      <div className="mt-3.5 flex-1">
         <ToolSettingsHost toolId={tool.id} />
       </div>
     </aside>

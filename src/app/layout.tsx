@@ -4,9 +4,6 @@ import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
-import { SiteHeader } from "@/components/site/header";
-import { SiteFooter } from "@/components/site/footer";
-import { CommandPalette } from "@/components/site/command-palette";
 import { TOOLS } from "@/lib/tools";
 import {
   CF_ANALYTICS_TOKEN,
@@ -97,7 +94,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${inter.variable} ${jakarta.variable} font-sans antialiased bg-background text-foreground min-h-screen flex flex-col`}
+        className={`${inter.variable} ${jakarta.variable} font-sans antialiased bg-background text-foreground`}
       >
         {/* v1.6.1: a design link in the old `?d=` form (v1.4.0–v1.6.0 share
             links, landing-page presets) is rewritten after the # sign before
@@ -115,14 +112,11 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {/* v0.2: header, footer and the Ctrl+K palette moved here so
-              they wrap EVERY page — tool pages included */}
-          <div id="top" className="flex min-h-screen flex-col">
-            <SiteHeader />
-            <main className="flex-1">{children}</main>
-            <SiteFooter />
-          </div>
-          <CommandPalette />
+          {/* v1.15.02: the site chrome (header/footer/palette) moved to the
+              (site) route-group layout — EVERY site page keeps it, while the
+              Image Studio (app/image-tools, outside the group) renders as a
+              chrome-free application frame that owns the full viewport */}
+          {children}
           <Toaster position="bottom-center" />
         </ThemeProvider>
 

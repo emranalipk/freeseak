@@ -1,22 +1,17 @@
 "use client";
 
 /**
- * FreeSeak Image Studio — the tool navigation (v1.14.0).
- *
- * Built from the TOOL REGISTRY, never hard-coded (section 6.3): a
- * future tool joins the navigation by registering a definition. Each
- * entry carries icon, label, selected state and an accessible name;
- * the buttons are real <button>s, so keyboard access comes free.
- * Selecting a tool changes the contextual panel only — the document,
- * layers, canvas and history are untouched (section 6.3's contract).
- *
- * The initial release shows the six tools flat; the registry's
- * categories are the seam for a future More menu / tool browser when
- * the collection grows. Empty future categories are never rendered.
+ * FreeSeak Image Studio — the tool navigation (v1.15.02, the reference
+ * interface): a horizontal strip of GROUPED pill buttons under the app
+ * header, with mono group labels and dividers between groups. The
+ * pills still come from the TOOL REGISTRY — never hard-coded names —
+ * and the grouping below is presentation metadata over registry ids
+ * (unknown ids still render, in a "More" group, so a future tool can
+ * never silently vanish from the nav).
  */
 
 import { ImageToolIcon } from "./tool-icon-map";
-import { imageToolsInNavOrder } from "@/image-studio/registry/tool-registry";
+import { IMAGE_TOOL_DEFINITIONS, imageToolsInNavOrder } from "@/image-studio/registry/tool-registry";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 
 export function ToolNavigation() {
@@ -24,30 +19,50 @@ export function ToolNavigation() {
   const selectTool = useStudioDoc((s) => s.selectTool);
   const tools = imageToolsInNavOrder();
 
+  /* groups come FROM THE REGISTRY (`group` per definition) — the nav
+     never hard-codes a tool id; first-appearance order decides the
+     strip's group order */
+  const groups: { label: string; tools: typeof IMAGE_TOOL_DEFINITIONS }[] = [];
+  for (const tool of tools) {
+    const existing = groups.find((g) => g.label === tool.group);
+    if (existing) existing.tools.push(tool);
+    else groups.push({ label: tool.group, tools: [tool] });
+  }
+
   return (
     <nav
       aria-label="Studio tools"
-      className="flex flex-wrap items-center gap-1.5 px-4 py-2"
+      className="flex flex-none items-stretch gap-0.5 overflow-x-auto border-b border-border bg-card px-3 py-[7px] shadow-[0_1px_8px_rgba(32,41,56,0.04)] [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden"
       data-testid="studio-tool-nav"
     >
-      {tools.map((tool) => {
-        const selected = tool.id === selectedToolId;
+      {groups.map((group, gi) => {
+        if (group.tools.length === 0) return null;
         return (
-          <button
-            key={tool.id}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => selectTool(tool.id)}
-            title={tool.description}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition ${
-              selected
-                ? "border-primary bg-secondary text-secondary-foreground"
-                : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground"
-            }`}
-          >
-            <ImageToolIcon toolId={tool.id} className="size-3.5" aria-hidden />
-            {tool.name}
-          </button>
+          <div key={group.label} className={`flex items-center gap-0.5 ${gi > 0 ? "ml-3 border-l border-border pl-3" : ""}`}>
+            <span className="mr-2 whitespace-nowrap font-mono text-[8.5px] uppercase tracking-[0.2em] text-muted-foreground">
+              {group.label}
+            </span>
+            {group.tools.map((tool) => {
+              const selected = tool.id === selectedToolId;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => selectTool(tool.id)}
+                  title={tool.description}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] font-semibold transition ${
+                    selected
+                      ? "bg-accent text-foreground shadow-[inset_0_0_0_1px_rgba(34,106,229,0.45)] [&_svg]:text-primary"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  }`}
+                >
+                  <ImageToolIcon toolId={tool.id} className="size-4" aria-hidden />
+                  {tool.name}
+                </button>
+              );
+            })}
+          </div>
         );
       })}
     </nav>

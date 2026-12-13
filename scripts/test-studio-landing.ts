@@ -27,6 +27,7 @@ const cat = src("src/components/site/category-page.tsx");
 const studio = src("src/components/image-studio/studio-page.tsx");
 const route = src("src/app/image-tools/page.tsx");
 check("route renders the Studio entity page", /import \{ StudioPage \} from "@\/components\/image-studio\/studio-page"/.test(route) && /<StudioPage \/>/.test(route), true);
+check("the Studio lives OUTSIDE the (site) chrome group", !/SiteHeader/.test(route) && src("src/app/(site)/layout.tsx").includes("SiteHeader"), true);
 check("entity page imports the unified workspace shell", /import \{ ImageStudioWorkspace \} from "@\/components\/image-studio\/workspace\/image-studio-workspace"/.test(studio), true);
 check("entity page reads the Studio contracts", /studioImageTools\(\)/.test(studio), true);
 check("capability chips link every tool's own page", /`\/tools\/\$\{t\.id\}`/.test(studio), true);
@@ -38,19 +39,19 @@ check("other categories keep the original heading", /"The tools in this category
 /* 2 — the unified shell: one workspace, one document, six tools */
 const ws = src("src/components/image-studio/workspace/image-studio-workspace.tsx");
 check("workspace section carries the anchor id", /id="image-studio-workspace"/.test(ws), true);
-check("workspace section is labelled for a11y", /aria-label="Image Studio workspace"/.test(ws), true);
+check("workspace section is labelled for a11y", /aria-label="Image Studio"/.test(ws), true);
 check("empty state is a real intake (no stub)", /<ImageDropZone/.test(ws) && /data-testid="studio-intake"/.test(ws), true);
 check("intake filters to images", /f\.type\.startsWith\("image\/"\)/.test(ws), true);
-check("privacy line states the local truth", /Nothing\s+is uploaded|nothing\s+is uploaded/i.test(ws), true);
-check("shell renders header, navigation, canvas, panels, status", /<StudioHeader \/>/.test(ws) && /<ToolNavigation \/>/.test(ws) && /<CanvasArea/.test(ws) && /<RightPanel \/>/.test(ws) && /<StatusBar \/>/.test(ws), true);
+check("the app chrome states the privacy truth (Nothing uploaded chip + receipt)", /Nothing uploaded/.test(src("src/components/image-studio/workspace/studio-header.tsx")) && /Uploaded to servers/.test(src("src/components/image-studio/workspace/right-panel.tsx")), true);
+check("shell renders header, navigation, stage, panels", /<StudioHeader \/>/.test(ws) && /<ToolNavigation \/>/.test(ws) && /<CanvasArea/.test(ws) && /<RightPanel \/>/.test(ws), true);
 check("close-with-confirm guards unsaved work", /<CloseDialog \/>/.test(ws), true);
 check("command feedback is aria-live", /aria-live="polite"/.test(ws), true);
 check("the preview loop renders draft-aware documents", /renderPreviewInto/.test(ws), true);
 check("no fake coming-soon in the workspace", /coming soon/i.test(ws), false);
 
 const header = src("src/components/image-studio/workspace/studio-header.tsx");
-check("header carries undo/redo/export/close", /aria-label="Undo"/.test(header) && /aria-label="Redo"/.test(header) && /data-testid="studio-export"/.test(header) && /aria-label="Close the document"/.test(header), true);
-check("header shows the unsaved-edit indicator", /Document has edits/.test(header), true);
+check("header carries undo/redo/export + open-photo", /aria-label="Undo"/.test(header) && /aria-label="Redo"/.test(header) && /data-testid="studio-export"/.test(header) && /studio-open/.test(header), true);
+check("header shows the unsaved-edit indicator", /Edits not exported yet/.test(header), true);
 check("export goes through the export manager", /exportDocument\(/.test(header), true);
 
 const nav = src("src/components/image-studio/workspace/tool-navigation.tsx");
@@ -101,15 +102,17 @@ check("the document is schema-versioned from day one", /DOCUMENT_SCHEMA_VERSION 
 check("layers are a discriminated union (no Record<string, unknown>)", /type ImageLayer =/.test(types) && /interface TransformLayer/.test(types), true);
 check("pixels stay out of the document (asset metadata only)", /pixels live in the asset manager|never pixels/i.test(types), true);
 
-/* 4 — the SEO placement rule (v1.15.01, owner's directive): crawlable
-   content sits ABOVE the full-viewport app — never below the tool,
-   never hidden — and nothing editorial follows the workspace */
-check("the shell carries no SEO section headings", /Why these tools run privately|Questions people ask|Keep browsing FreeSeak/.test(ws), false);
+/* 4 — the SEO placement rule (v1.15.02, owner's directive, restated):
+   THE TOOL COVERS THE FULL SCREEN — the app frame owns the first
+   viewport (100dvh, its own chrome), and the SEO article sits BELOW
+   it, out of the user's vision until scrolled. Real content, normal
+   flow — never hidden, never cloaked. */
+check("the app frame owns the first viewport", /h-\[100dvh\]/.test(studio), true);
+check("the SEO article sits BELOW the app", studio.indexOf("studio-app-frame") < studio.indexOf("studio-seo-article"), true);
+check("the workspace shell carries no SEO copy", /studio-seo-article|Questions people ask/.test(src("src/components/image-studio/workspace/image-studio-workspace.tsx")), false);
 check("the shell carries no catalogue intro copy", /CATEGORY_COPY/.test(ws), false);
-check("the crawlable block sits ABOVE the app in page order", studio.indexOf("studio-crawlable") < studio.indexOf("studio-app-host") && studio.indexOf("<ImageStudioWorkspace />") > studio.indexOf("studio-crawlable"), true);
-check("the crawlable block is real visible content (not display:none)", /aria-label="The Image Studio's tools"/.test(studio), true);
-check("the H1 carries the target keyword", /The Online Photo Editor Without Uploading/.test(src("src/lib/tools.ts")), true);
-check("nothing crawlable follows the workspace", /PageSection|Questions people ask|Keep browsing/.test(studio), false);
+check("the article is real visible content (an <article>, not hidden)", /<article /.test(studio), true);
+check("the H1 carries the target keyword", /The Online Photo Editor Without Uploading/.test(studio), true);
 check("category pages keep their FAQ sections", /copy\.faqs &&/.test(cat), true);
 
 /* 5 — the classic tools are standalone pages again (no provider plumbing) */

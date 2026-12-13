@@ -1,31 +1,23 @@
 "use client";
 
 /**
- * FreeSeak Image Studio — the workspace shell (v1.14.0, unified workspace).
+ * FreeSeak Image Studio — the application frame (v1.15.02, the
+ * reference interface). The studio IS the page: its own header and
+ * grouped tool strip are always on, the dark stage owns the rest of
+ * the viewport, and the settings/layers panels are side columns on
+ * desktop, slide-over sheets on phones.
  *
- * Replaces the v1.10-1.13 provider host: ONE workspace, ONE document,
- * ONE consistent experience around a registry-driven tool collection
- * (the directive's sections 5-8). Structure:
+ *   app header (brand · doc chip · privacy chip · undo/redo · open/export)
+ *   tool navigation (grouped pills from the registry)
+ *   [ settings | DARK STAGE (framed photo, floating pill) | layers/history ]
  *
- *   header (identity · filename · undo/redo · export · exit)
- *   tool navigation (from the tool registry)
- *   [ left settings panel | central canvas | right layers/history ]
- *   status bar (zoom · dims · render status · file info)
- *
- * The shell never learns a tool's name — navigation and panels come
- * from the registries. Responsive: side panels collapse on tablet and
- * become stacked sections on phones; the canvas stays the primary
- * focus and is always rendered FIRST in the DOM order.
- *
- * The shell is the FULL-VIEWPORT app (v1.15.01 — Studios as entities):
- * the section stretches to fill the viewport below the studio page's
- * compact crawlable header. SEO copy stays OUT of this shell and never
- * sits below it — the crawlable block lives ABOVE the app, nothing
- * editorial follows the workspace (the owner's placement rule).
+ * Intake shows the start-card centred on the same stage — no second
+ * layout. The SEO article lives BELOW the app (out of the user's
+ * vision — the owner's placement rule), rendered by the studio page.
  */
 
 import { useEffect, useRef } from "react";
-import { ImageOff, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ImageDropZone } from "@/components/tools/image-drop";
 import { useStudioDoc, studioRenderer } from "@/image-studio/document/document-store";
@@ -34,7 +26,6 @@ import { ToolNavigation } from "./tool-navigation";
 import { SettingsPanel } from "./settings-panel";
 import { CanvasArea } from "./canvas-area";
 import { RightPanel } from "./right-panel";
-import { StatusBar } from "./status-bar";
 import { CloseDialog } from "./close-dialog";
 
 export function ImageStudioWorkspace() {
@@ -45,6 +36,8 @@ export function ImageStudioWorkspace() {
   const compare = useStudioDoc((s) => s.compare);
   const leftOpen = useStudioDoc((s) => s.leftOpen);
   const rightOpen = useStudioDoc((s) => s.rightOpen);
+  const toggleLeft = useStudioDoc((s) => s.toggleLeft);
+  const toggleRight = useStudioDoc((s) => s.toggleRight);
   const lastCommandError = useStudioDoc((s) => s.lastCommandError);
   const renderError = useStudioDoc((s) => s.renderError);
   const openFile = useStudioDoc((s) => s.openFile);
@@ -64,87 +57,156 @@ export function ImageStudioWorkspace() {
   /* the worker dies with the session (tab close / document close) */
   useEffect(() => () => studioRenderer().dispose(), []);
 
-  if (status === "intake") {
-    return (
-      <section
-        id="image-studio-workspace"
-        aria-label="Image Studio workspace"
-        className="flex min-h-[480px] flex-1 flex-col justify-center rounded-2xl border border-border bg-background p-5 sm:p-6"
-        data-testid="studio-workspace"
-      >
-        <div data-testid="studio-intake" className="space-y-2">
-          <ImageDropZone
-            onFiles={(files) => {
-              const image = files.find((f) => f.type.startsWith("image/"));
-              if (image) void openFile(image);
-              else
-                toast.error("That file isn't an image", {
-                  description: "JPG, PNG, WebP, GIF, BMP and iPhone HEIC photos are supported.",
-                });
-            }}
-          />
-          <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-muted-foreground">
-            <ImageOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Drop one photo and the whole workspace opens around it — nothing
-            is uploaded, the picture is read straight into this tab, and
-            closing the tab erases every trace.
-          </p>
-        </div>
-      </section>
-    );
-  }
+  /* phones start with both sheets closed — the stage is the screen */
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      if (useStudioDoc.getState().leftOpen) toggleLeft();
+      if (useStudioDoc.getState().rightOpen) toggleRight();
+    }
+    // run once on mount
+  }, []);
 
-  if (status === "loading" || !document || !asset) {
-    return (
-      <section
-        id="image-studio-workspace"
-        aria-label="Image Studio workspace"
-        className="grid min-h-[480px] flex-1 place-items-center gap-2 rounded-2xl border border-border bg-background p-14"
-        data-testid="studio-workspace"
-      >
-        <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
-        <p className="text-[13px] font-semibold text-muted-foreground">
-          Reading your photo from the workspace…
-        </p>
-      </section>
-    );
-  }
+  const acceptFile = (files: File[]) => {
+    const image = files.find((f) => f.type.startsWith("image/"));
+    if (image) void openFile(image);
+    else
+      toast.error("That file isn't an image", {
+        description: "JPG, PNG, WebP, GIF, BMP and iPhone HEIC photos are supported.",
+      });
+  };
 
   return (
     <section
       id="image-studio-workspace"
-      aria-label="Image Studio workspace"
-      className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-background"
+      aria-label="Image Studio"
+      className="flex h-full flex-col overflow-hidden bg-background"
       data-testid="studio-workspace"
     >
       <StudioHeader />
       <ToolNavigation />
-      <div className="flex min-h-[420px] flex-1 items-stretch border-t border-border" data-testid="studio-stage">
-        {/* the canvas is the primary focus — it takes the remaining space */}
-        <CanvasArea canvasRef={canvasRef} renderError={renderError} />
-        {leftOpen && (
-          <div className="hidden md:block w-64 shrink-0 border-l border-border" data-testid="studio-left-panel">
+      <div className="relative flex min-h-0 flex-1 items-stretch" data-testid="studio-stage-row">
+        {/* left settings column (desktop) / slide-over sheet (phones) */}
+        {status === "ready" && leftOpen && (
+          <aside
+            aria-label="Tool settings"
+            className="absolute inset-y-0 left-0 z-30 w-[88%] max-w-[340px] overflow-y-auto border-r border-border bg-card shadow-2xl lg:static lg:z-auto lg:w-[306px] lg:max-w-none lg:shrink-0 lg:shadow-none"
+            data-testid="studio-left-panel"
+          >
+            <button
+              type="button"
+              onClick={toggleLeft}
+              aria-label="Close settings"
+              className="absolute right-2 top-2 grid size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+            >
+              ×
+            </button>
             <SettingsPanel />
-          </div>
+          </aside>
         )}
-        {rightOpen && (
-          <div className="hidden md:block w-72 shrink-0 border-l border-border" data-testid="studio-right-panel">
+
+        {/* the dark stage — intake card, loading state or the framed photo */}
+        {status === "intake" ? (
+          <div className="relative min-w-0 flex-1" data-testid="studio-intake">
+            <StartCard onFiles={acceptFile} />
+          </div>
+        ) : status === "loading" || !document || !asset ? (
+          <div className="grid min-w-0 flex-1 place-items-center" style={{ background: "#0E1626" }} data-testid="studio-loading">
+            <div className="text-center">
+              <Loader2 className="mx-auto size-6 animate-spin text-primary" aria-hidden />
+              <p className="mt-2 text-[13px] font-semibold text-slate-300">Reading your photo…</p>
+            </div>
+          </div>
+        ) : (
+          <CanvasArea canvasRef={canvasRef} renderError={renderError} />
+        )}
+
+        {/* right layers/history column (desktop) / slide-over sheet (phones) */}
+        {status === "ready" && rightOpen && (
+          <aside
+            aria-label="Layers and history"
+            className="absolute inset-y-0 right-0 z-30 flex w-[88%] max-w-[340px] flex-col overflow-y-auto border-l border-border bg-card shadow-2xl lg:static lg:z-auto lg:w-[294px] lg:max-w-none lg:shrink-0 lg:shadow-none"
+            data-testid="studio-right-panel"
+          >
+            <button
+              type="button"
+              onClick={toggleRight}
+              aria-label="Close layers"
+              className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+            >
+              ×
+            </button>
             <RightPanel />
-          </div>
+          </aside>
         )}
-      </div>
-      <StatusBar />
-      {/* phones: the side panels stack below the canvas as full sections */}
-      <div className="border-t border-border md:hidden" data-testid="studio-mobile-settings">
-        <SettingsPanel />
-      </div>
-      <div className="border-t border-border md:hidden" data-testid="studio-mobile-layers">
-        <RightPanel />
       </div>
       <CloseDialog />
       <p aria-live="polite" className="sr-only" data-testid="studio-live-region">
         {lastCommandError ?? ""}
       </p>
     </section>
+  );
+}
+
+/**
+ * the intake card on the dark stage (the reference's start state):
+ * serif headline, the drop/browse/paste surface, three honest feature
+ * rows and the format footnote. Drop anywhere on the stage works too —
+ * the stage itself is a drop target.
+ */
+function StartCard({ onFiles }: { onFiles: (_files: File[]) => void }) {
+  return (
+    <div
+      className="absolute inset-0 grid place-items-center overflow-y-auto p-5"
+      style={{
+        background:
+          "radial-gradient(900px 520px at 50% 38%, rgba(34,106,229,0.14), transparent 65%), radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1px), #0E1626",
+        backgroundSize: "auto, 26px 26px, auto",
+      }}
+      data-testid="studio-start-state"
+    >
+      <div className="my-auto w-full max-w-[640px] rounded-[22px] bg-card px-6 py-8 text-center shadow-[0_30px_80px_rgba(2,6,16,0.55)] sm:px-8">
+        <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-primary">
+          Free forever · Runs on your device
+        </p>
+        <h2 className="mt-3 font-serif text-[clamp(26px,5.5vw,38px)] font-semibold leading-[1.08] text-foreground">
+          Your photo studio,
+          <br />
+          <em className="text-primary">without the upload.</em>
+        </h2>
+        <p className="mx-auto mt-2.5 max-w-[440px] text-[13px] leading-relaxed text-muted-foreground">
+          Enhance, retouch, redact, compose and export — eleven tools around one
+          document, all processed in this tab. Nothing is ever uploaded.
+        </p>
+
+        <div className="mt-5 text-left">
+          <ImageDropZone onFiles={onFiles} />
+        </div>
+
+        <div className="mt-5 grid gap-2.5 text-left sm:grid-cols-3">
+          <div className="rounded-[13px] border border-border bg-secondary px-3.5 py-3">
+            <b className="block text-[12.5px] text-foreground">Drop or paste</b>
+            <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
+              Drag a photo anywhere on this stage, or press Ctrl+V after copying one.
+            </span>
+          </div>
+          <div className="rounded-[13px] border border-border bg-secondary px-3.5 py-3">
+            <b className="block text-[12.5px] text-foreground">Real tools</b>
+            <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
+              Curves, clone stamp, redaction, social presets — classic editing, honestly named.
+            </span>
+          </div>
+          <div className="rounded-[13px] border border-border bg-secondary px-3.5 py-3">
+            <b className="block text-[12.5px] text-foreground">Jobs done</b>
+            <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
+              Passport sheets, exact-KB compression, clean-metadata exports, batch zip runs.
+            </span>
+          </div>
+        </div>
+
+        <p className="mt-5 font-mono text-[9.5px] uppercase leading-[1.9] tracking-[0.12em] text-muted-foreground">
+          JPG · PNG · WebP · GIF · BMP · AVIF in — iPhone HEIC opens directly
+        </p>
+      </div>
+    </div>
   );
 }

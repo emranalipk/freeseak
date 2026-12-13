@@ -38,36 +38,68 @@ import { HistoryPanel } from "./history-panel";
 export function RightPanel() {
   const rightTab = useStudioDoc((s) => s.rightTab);
   const setRightTab = useStudioDoc((s) => s.setRightTab);
+  const historyDepth = useStudioDoc((s) => s.historyDepth);
+  const requestClose = useStudioDoc((s) => s.requestClose);
 
   return (
     <aside className="flex h-full flex-col overflow-y-auto" aria-label="Layers and history" data-testid="studio-right-panel-root">
-      <div className="flex gap-1 p-2" role="tablist" aria-label="Right panel tabs">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={rightTab === "layers"}
-          onClick={() => setRightTab("layers")}
-          className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition ${
-            rightTab === "layers" ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <LayersIcon className="size-3.5" aria-hidden />
-          Layers
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={rightTab === "history"}
-          onClick={() => setRightTab("history")}
-          className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition ${
-            rightTab === "history" ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <HistoryIcon className="size-3.5" aria-hidden />
-          History
-        </button>
+      <div className="flex-none px-4 pt-3.5">
+        <div className="flex gap-0.5 rounded-[11px] border border-border bg-secondary p-[3px]" role="tablist" aria-label="Right panel tabs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightTab === "layers"}
+            onClick={() => setRightTab("layers")}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-semibold transition ${
+              rightTab === "layers" ? "bg-card text-foreground shadow-[0_1px_5px_rgba(32,41,56,0.14)]" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <LayersIcon className="size-3.5" aria-hidden />
+            Layers
+            <span className="rounded-full bg-accent px-1.5 py-0.5 font-mono text-[9px] text-primary">
+              {useStudioDoc.getState().document?.layers.length ?? 0}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={rightTab === "history"}
+            onClick={() => setRightTab("history")}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-semibold transition ${
+              rightTab === "history" ? "bg-card text-foreground shadow-[0_1px_5px_rgba(32,41,56,0.14)]" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <HistoryIcon className="size-3.5" aria-hidden />
+            History
+          </button>
+        </div>
       </div>
       {rightTab === "layers" ? <LayerList /> : <HistoryPanel />}
+
+      {/* the FreeSeak receipt: the session's honest totals + the exit */}
+      <div className="mt-auto flex-none border-t border-border px-4 py-3" data-testid="studio-receipt">
+        <div className="rounded-[13px] border border-border bg-secondary px-3.5 py-3">
+          <p className="flex items-baseline justify-between font-mono text-[10px] font-bold tracking-[0.14em] text-foreground">
+            FREESEAK <span className="text-[8.5px] text-muted-foreground">PAID IN FULL</span>
+          </p>
+          <p className="mt-1.5 flex items-baseline justify-between text-[11.5px] text-muted-foreground">
+            <span>Edits this session</span>
+            <span className="font-mono font-bold text-foreground">{historyDepth.past}</span>
+          </p>
+          <p className="mt-1 flex items-baseline justify-between text-[11.5px] text-muted-foreground">
+            <span>Uploaded to servers</span>
+            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">0 files</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={requestClose}
+          className="mt-2 w-full rounded-[10px] border border-border px-3 py-2 text-[12px] font-semibold text-muted-foreground transition hover:border-destructive/40 hover:text-destructive"
+          data-testid="studio-close-doc"
+        >
+          Close this document
+        </button>
+      </div>
     </aside>
   );
 }

@@ -55,6 +55,17 @@ for (const theme of ["light", "dark"]) {
   await ctx.close();
 }
 
+/* ready state: load a real photo through the app header input */
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/image-tools`, { waitUntil: "load" });
+  await page.setInputFiles("input[type='file'][aria-label='Open a photo into the Studio']", "/tmp/studio-test-photo.png");
+  await page.waitForTimeout(1600);
+  await page.screenshot({ path: "/tmp/studio-shots/studio-ready-light.png", fullPage: false });
+  await ctx.close();
+}
+
 /* a standalone wave tool page (privacy guard) */
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });

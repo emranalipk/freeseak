@@ -49,8 +49,10 @@ export interface ImageToolDefinition {
   /** the catalogue icon name (ToolIcon renders it) */
   icon: string;
   category: ToolCategory;
-  /** navigation order inside the initial flat navigation */
+  /** navigation order */
   order: number;
+  /** the nav group label this tool renders under (v1.15.02) */
+  group: string;
   capabilities: ToolCapabilities;
   outputKind: ToolOutputKind;
   /** the layer type a "layer" tool commits to */
@@ -74,6 +76,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "sparkles",
     category: "adjust",
     order: 1,
+    group: "Enhance",
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "enhance",
@@ -86,6 +89,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "activity",
     category: "adjust",
     order: 2,
+    group: "Enhance",
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "tone",
@@ -98,6 +102,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "crop",
     category: "transform",
     order: 3,
+    group: "Frame",
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "crop",
@@ -110,6 +115,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "brush",
     category: "adjust",
     order: 4,
+    group: "Retouch",
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "retouch",
@@ -122,6 +128,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "shield",
     category: "privacy",
     order: 5,
+    group: "Protect",
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "privacy",
@@ -134,6 +141,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "scaling",
     category: "transform",
     order: 6,
+    group: "Frame",
     capabilities: layerCaps(false),
     outputKind: "layer",
     layerType: "resize",
@@ -146,6 +154,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "image-down",
     category: "optimize",
     order: 7,
+    group: "Optimize",
     capabilities: {
       acceptsDocument: true,
       createsLayer: false,
@@ -163,6 +172,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "repeat",
     category: "optimize",
     order: 8,
+    group: "Optimize",
     capabilities: {
       acceptsDocument: true,
       createsLayer: false,
@@ -180,6 +190,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "globe",
     category: "generate",
     order: 9,
+    group: "Produce",
     capabilities: {
       acceptsDocument: true,
       createsLayer: false,
@@ -197,6 +208,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "contact",
     category: "generate",
     order: 10,
+    group: "Produce",
     capabilities: {
       acceptsDocument: true,
       createsLayer: false,
@@ -214,6 +226,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     icon: "package",
     category: "optimize",
     order: 11,
+    group: "Produce",
     capabilities: {
       acceptsDocument: false,
       createsLayer: false,
