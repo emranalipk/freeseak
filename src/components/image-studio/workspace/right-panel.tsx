@@ -40,6 +40,9 @@ export function RightPanel() {
   const setRightTab = useStudioDoc((s) => s.setRightTab);
   const historyDepth = useStudioDoc((s) => s.historyDepth);
   const requestClose = useStudioDoc((s) => s.requestClose);
+  /* the badge follows the document (v1.16.0: it used to read the store
+     once, outside React, and never changed) */
+  const layerCount = useStudioDoc((s) => s.document?.layers.length ?? 0);
 
   return (
     <aside className="flex h-full flex-col overflow-y-auto" aria-label="Layers and history" data-testid="studio-right-panel-root">
@@ -56,9 +59,7 @@ export function RightPanel() {
           >
             <LayersIcon className="size-3.5" aria-hidden />
             Layers
-            <span className="rounded-full bg-accent px-1.5 py-0.5 font-mono text-[9px] text-primary">
-              {useStudioDoc.getState().document?.layers.length ?? 0}
-            </span>
+            <span className="rounded-full bg-accent px-1.5 py-0.5 font-mono text-[9px] text-primary">{layerCount}</span>
           </button>
           <button
             type="button"
@@ -162,7 +163,11 @@ function LayerList() {
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
                   onBlur={() => {
-                    act(() => runCommand((doc) => renameLayer(doc, layer.id, renameValue), `Rename layer to “${renameValue.trim()}”`));
+                    /* an empty or unchanged name leaves the layer alone */
+                    const next = renameValue.trim();
+                    if (next && next !== layer.name) {
+                      act(() => runCommand((doc) => renameLayer(doc, layer.id, next), `Rename layer to “${next}”`));
+                    }
                     setRenamingId(null);
                   }}
                   onKeyDown={(e) => {

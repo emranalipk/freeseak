@@ -25,6 +25,7 @@ import {
   type ImageLayer,
   type LayerType,
 } from "./document-types";
+import { nameProblem, validateExportSettings } from "./validate";
 
 /** rank-ordered insertion point: after the last layer of rank ≤ mine */
 function insertionIndex(doc: ImageDocument, type: LayerType): number {
@@ -113,18 +114,20 @@ export function renameLayer(
   layerId: string,
   name: string,
 ): CommandResult {
-  const trimmed = name.trim();
-  if (!trimmed) return { ok: false, reason: "A layer needs a name." };
   const layer = doc.layers.find((l) => l.id === layerId);
   if (!layer) return { ok: false, reason: "That layer no longer exists." };
   if (layer.locked) {
     return { ok: false, reason: `“${layer.name}” is locked — unlock it to rename it.` };
   }
+  const issue = nameProblem(name, "A layer");
+  if (issue) return { ok: false, reason: issue };
+  /* v1.16.0: the same name is not a change */
+  if (layer.name === name.trim()) return { ok: true, document: doc };
   return {
     ok: true,
     document: touched({
       ...doc,
-      layers: doc.layers.map((l) => (l.id === layerId ? { ...l, name: trimmed } : l)),
+      layers: doc.layers.map((l) => (l.id === layerId ? { ...l, name: name.trim() } : l)),
     }),
   };
 }
@@ -215,14 +218,26 @@ export function setExportSettings(
   doc: ImageDocument,
   patch: Partial<ExportSettings>,
 ): CommandResult {
-  return {
-    ok: true,
-    document: touched({ ...doc, exportSettings: { ...doc.exportSettings, ...patch } }),
-  };
+  /* v1.16.0: the output configuration is validated like any layer —
+     an unencodable format or a quality outside 40–100 is refused here,
+     not discovered at export */
+  const merged: ExportSettings = { ...doc.exportSettings, ...patch };
+  const issue = validateExportSettings(merged);
+  if (issue) return { ok: false, reason: issue };
+  /* an Apply that changed nothing is not a change: no revision bump, no
+     history entry, the document stays clean */
+  if (sameExportSettings(merged, doc.exportSettings)) return { ok: true, document: doc };
+  return { ok: true, document: touched({ ...doc, exportSettings: merged }) };
 }
 
+const sameExportSettings = (a: ExportSettings, b: ExportSettings): boolean =>
+  a.format === b.format && a.qualityPct === b.qualityPct && a.targetKB === b.targetKB;
+
 export function renameDocument(doc: ImageDocument, name: string): CommandResult {
-  const trimmed = name.trim();
-  if (!trimmed) return { ok: false, reason: "The document needs a name." };
-  return { ok: true, document: touched({ ...doc, name: trimmed }) };
+  const issue = nameProblem(name, "The document");
+  if (issue) return { ok: false, reason: issue };
+  /* v1.16.0: renaming to the name it already has is not a change — no
+     revision bump, no history entry */
+  if (doc.name === name.trim()) return { ok: true, document: doc };
+  return { ok: true, document: touched({ ...doc, name: name.trim() }) };
 }

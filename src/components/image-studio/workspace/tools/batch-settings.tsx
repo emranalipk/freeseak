@@ -100,7 +100,12 @@ export function BatchSettingsPanel() {
     cancelRef.current = false;
     setRunning(true);
     setResults([]);
-    const job = core.jobs.create(`Batch — ${files.length} file${files.length === 1 ? "" : "s"}`, files.length);
+    /* a batch job: the queue's own policy — a stop of the queue or a
+       teardown reaches it, a document close or a settings change never does */
+    const job = core.jobs.create(`Batch — ${files.length} file${files.length === 1 ? "" : "s"}`, files.length, {
+      type: "batch",
+      policy: "batch",
+    });
     setProgress({ done: 0, total: files.length });
     const collected: { name: string; blob: Blob }[] = [];
     const rows: BatchItemResult[] = [];

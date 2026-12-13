@@ -2,8 +2,13 @@
  * FreeSeak "Enhance Image" worker.
  * 100% client-side image enhancement - no servers, no uploads, no accounts.
  * Pipeline: denoise -> auto levels -> color -> bicubic upscale -> unsharp mask.
+ * v1.16.0: the smart stage (public/enhance-auto.js) runs between the legacy
+ * denoise and the legacy colour stages when settings carry `auto` or
+ * `advanced` (the Image Studio); the standalone Enhance tool sends neither.
  */
 'use strict';
+
+importScripts('/enhance-auto.js');
 
 var MAX_OUTPUT_PIXELS = 25000000;
 
@@ -498,6 +503,13 @@ function enhancePipeline(input, settings, report) {
     report('denoise');
     data = denoise(data, w, h, st.denoise);
   }
+  var job = null;
+  if (st.auto || st.advanced) {
+    job = FreeSeakAuto.apply({ data: data, width: w, height: h }, st, report);
+    data = job.data;
+    w = job.width;
+    h = job.height;
+  }
   if (st.autoLevels) {
     report('autolevels');
     data = autoLevels(data);
@@ -527,7 +539,13 @@ function enhancePipeline(input, settings, report) {
     report('sharpen');
     data = unsharpMask(data, w, h, (st.sharpen / 100) * 1.6);
   }
-  return { data: data, width: w, height: h };
+  if (job && job.analysis) data = FreeSeakAuto.finish(data, w, h, job, report);
+  return {
+    data: data,
+    width: w,
+    height: h,
+    analysis: job && job.analysis ? FreeSeakAuto.publicAnalysis(job.analysis) : null,
+  };
 }
 
 self.onmessage = function (e) {
@@ -536,7 +554,8 @@ self.onmessage = function (e) {
   if (msg.type === 'analyze') {
     try {
       var metrics = analyzeImage(msg.image);
-      self.postMessage({ type: 'analyzed', id: msg.id, metrics: metrics });
+      var analysis = FreeSeakAuto.publicAnalysis(FreeSeakAuto.analyze(msg.image.data, msg.image.width, msg.image.height));
+      self.postMessage({ type: 'analyzed', id: msg.id, metrics: metrics, analysis: analysis });
     } catch (err) {
       self.postMessage({ type: 'error', id: msg.id, message: (err && err.message) || String(err) });
     }
@@ -549,7 +568,15 @@ self.onmessage = function (e) {
       self.postMessage({ type: 'progress', id: msg.id, stage: stage });
     });
     self.postMessage(
-      { type: 'done', id: msg.id, width: out.width, height: out.height, data: out.data.buffer, ms: Date.now() - t0 },
+      {
+        type: 'done',
+        id: msg.id,
+        width: out.width,
+        height: out.height,
+        data: out.data.buffer,
+        ms: Date.now() - t0,
+        analysis: out.analysis,
+      },
       [out.data.buffer]
     );
   } catch (err) {

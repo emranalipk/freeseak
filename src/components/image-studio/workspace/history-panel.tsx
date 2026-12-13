@@ -17,26 +17,45 @@ import { useStudioDoc } from "@/image-studio/document/document-store";
 export function HistoryPanel() {
   const labels = useStudioDoc((s) => s.historyLabels);
   const historyDepth = useStudioDoc((s) => s.historyDepth);
+  const draftsPending = useStudioDoc((s) => s.draftsPending);
+  const draftRedo = useStudioDoc((s) => s.draftRedo);
   const undo = useStudioDoc((s) => s.undo);
   const redo = useStudioDoc((s) => s.redo);
+  const historyStep = useStudioDoc((s) => s.historyStep);
   const present = historyDepth.past; /* the current state's index in the chain */
 
+  /* a jump moves through the DOCUMENT states only (the header's Undo
+     would first revert an unapplied adjustment — one step short here) */
   const jump = (index: number) => {
     if (index < present) {
-      for (let i = 0; i < present - index; i += 1) undo();
+      for (let i = 0; i < present - index; i += 1) historyStep("undo");
     } else {
-      for (let i = 0; i < index - present; i += 1) redo();
+      for (let i = 0; i < index - present; i += 1) historyStep("redo");
     }
   };
 
   return (
     <div className="flex flex-1 flex-col gap-2 px-2 pb-3" data-testid="studio-history-list">
       <div className="flex gap-1.5">
-        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={undo} disabled={historyDepth.past === 0}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          onClick={undo}
+          disabled={!(historyDepth.past > 0 || draftsPending)}
+        >
           <Undo2 className="size-3.5" aria-hidden />
           Undo
         </Button>
-        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={redo} disabled={historyDepth.future === 0}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          onClick={redo}
+          disabled={!(historyDepth.future > 0 || draftRedo)}
+        >
           <Redo2 className="size-3.5" aria-hidden />
           Redo
         </Button>

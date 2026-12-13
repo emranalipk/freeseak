@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * FreeSeak Image Studio — the document store (v1.14.0, foundation phase).
+ * FreeSeak Image Studio — the document store (v1.14.0, foundation phase;
+ * v1.16.0 rebuilt around the reliability plan, tasks 1, 2, 4 and 5).
  *
  * The single owner of session state, with the directive's concerns kept
  * separate (section 9.2): DOCUMENT state (the ImageDocument + its
@@ -14,9 +15,36 @@
  * document snapshots — lightweight by design, because documents hold
  * instructions and references, never pixels (section 14).
  *
+ * What v1.16.0 adds to the store itself:
+ *
+ * ATOMIC OPEN (task 1). A photo is decoded, validated and registered
+ * BEFORE it replaces anything. While it decodes the current document
+ * stays on screen and stays editable; a failed, cancelled or superseded
+ * open leaves it exactly as it was. Every open is a cancellable decode
+ * job; a newer open stops the older one.
+ *
+ * TRANSACTIONAL COMMANDS (task 5). A command's RESULT is validated
+ * (validate.ts) before it may replace the document; a malformed result,
+ * a thrown error or an illegal transition changes nothing.
+ *
+ * DIRTY STATE (task 4). Three separate facts, never one flag:
+ *   dirty        the document differs from the state it was opened in
+ *                (nothing is ever "saved" — there is no project file);
+ *   unexported   changes exist that are not in any file the person has
+ *                (committed since the last export, or drafted only);
+ *   draftsPending a tool holds uncommitted adjustments.
+ * An export records its revision; it never marks the project saved.
+ *
+ * JOBS (task 2). The preview and the export run as jobs with policies:
+ * a slider cancels the previous preview only, an export is stopped by the
+ * person alone, and nothing paints or downloads after its job was
+ * cancelled. Every render takes a LEASE on the asset, so closing or
+ * replacing a document mid-render can neither leak the old pixels nor
+ * pull them out from under the running job.
+ *
  * The renderer (StudioRenderer) lives beside the store as a module
- * singleton: one enhance worker for the whole studio, disposed with the
- * document.
+ * singleton: one enhance worker pool for the whole studio, disposed with
+ * the document.
  */
 
 import { create } from "zustand";
@@ -25,25 +53,43 @@ import {
   pushValue,
   undoValue,
   redoValue,
+  DEFAULT_HISTORY_CAP,
   type ValueHistory,
 } from "@/lib/history";
-import { StudioRenderer } from "@/image-studio/rendering/render-engine";
-import { openAsset, releaseAsset, type StudioAsset } from "@/image-studio/assets/asset-manager";
+import { isAbortError, throwIfAborted } from "@/lib/cancel";
+import { imageErrorMessage } from "@/lib/image-pipeline";
+import { inscribedRect, type CropRect } from "@/lib/crop-straighten";
+import { PREVIEW_EDGE_LADDER, StudioRenderer, type RenderOutput } from "@/image-studio/rendering/render-engine";
+import { fitCropRect, workingDimsBefore } from "@/image-studio/rendering/render-plan";
+import { liveSource, studioAssets, type StudioAsset } from "@/image-studio/assets/asset-manager";
+import {
+  estimateDocumentBytes,
+  MemoryBudgetError,
+  memoryFailureMessage,
+  studioMemory,
+  studioMemoryLimits,
+} from "@/image-studio/core/memory-budget";
+import { studioJobs } from "@/image-studio/core/jobs";
 import { createDocument } from "@/image-studio/document/document-factory";
 import {
   addLayer,
   updateLayerSettings,
   setExportSettings as exportSettingsCommand,
 } from "@/image-studio/document/commands";
+import { refusalFor } from "@/image-studio/document/validate";
+import { documentWithDrafts, type StudioDrafts } from "@/image-studio/document/drafts";
+import { layerRank } from "@/image-studio/registry/layer-registry";
 import { imageToolById } from "@/image-studio/registry/tool-registry";
+import { exportDocument as exportFile, exportFailureMessage, type ExportResult } from "@/image-studio/export/export-manager";
 import type {
   CommandResult,
+  CropLayer,
   EnhanceLayer,
   ImageDocument,
-  ResizeLayer,
-  CropLayer,
-  RetouchLayer,
+  ImageLayer,
   PrivacyLayer,
+  ResizeLayer,
+  RetouchLayer,
   ToneLayer,
 } from "@/image-studio/document/document-types";
 import type { RetouchMode, RetouchStroke } from "@/lib/retouch-engine";
@@ -61,14 +107,28 @@ export const DEFAULT_CANVAS_INTERACTION: CanvasInteraction = {
   retouchBrush: { mode: "blur", sizePct: 0.08, strength: 60, cloneOffset: { x: -0.12, y: 0 } },
   privacyBrush: { kind: "blur", strength: 60 },
 };
-import type { CropRect } from "@/lib/crop-straighten";
-import { documentWithDrafts } from "@/image-studio/document/drafts";
-import type { StudioDrafts } from "@/image-studio/document/drafts";
 
-type ZoomState = { mode: "fit" } | { mode: "pct"; pct: number };
+export type ZoomState = { mode: "fit" } | { mode: "pct"; pct: number };
 
-export interface StudioStoreState {
+/** something the studio must tell the person: shown as a toast and announced */
+export interface StudioNotice {
+  kind: "error" | "info" | "success";
+  text: string;
+  /** a new number per notice, so the same sentence twice still re-announces */
+  seq: number;
+}
+
+/** the three dirty-state facts, always derived together */
+export interface DirtyState {
+  dirty: boolean;
+  unexported: boolean;
+  draftsPending: boolean;
+}
+
+export interface StudioStoreState extends DirtyState {
   status: "intake" | "loading" | "ready";
+  /** a photo is being decoded; until it is ready the current document stays */
+  opening: boolean;
   document: ImageDocument | null;
   asset: StudioAsset | null;
   selectedToolId: string;
@@ -79,7 +139,7 @@ export interface StudioStoreState {
   zoom: ZoomState;
   compare: boolean;
   drafts: StudioDrafts;
-  /** bumps with every draft change — the preview cache key uses it */
+  /** bumps with every draft change that alters the preview — the cache key uses it */
   draftRev: number;
   /** the crop overlay's live rect (document space) — overlay-only until applied */
   cropDraftRect: CropRect | null;
@@ -94,20 +154,35 @@ export interface StudioStoreState {
   historyLabels: string[];
   /** the last refused command's accessible reason (aria-live) */
   lastCommandError: string | null;
-  /** open/close confirmation for unsaved work (section 15) */
+  /** open/close confirmation for unexported work (section 15) */
   closePrompt: boolean;
-  exportNotice: string | null;
+  /** the revision the document was opened in — the "pristine" mark, never moved by an export */
+  checkpointRevision: number | null;
+  /** the revision of the last file the person received */
+  exportedRevision: number | null;
+  /** the draft counter of the last export — the adjustments that were
+   * still in draft (shown in the preview) went into that file too */
+  exportedDraftRev: number | null;
+  /** a draft was reverted with Undo and Redo can bring it back */
+  draftRedo: boolean;
+  exporting: boolean;
+  notice: StudioNotice | null;
+  /** the Hand tool is on (button or held Space): drags pan the picture */
+  handActive: boolean;
   rendering: boolean;
   previewSeq: number;
   renderError: string | null;
 }
 
 export interface StudioStoreActions {
+  /** decode, validate and register — atomically replaces the document */
   openFile: (_file: File) => Promise<void>;
+  /** stop the open in flight; the current document (if any) stays */
+  cancelOpen: () => void;
+  requestClose: () => void;
   confirmClose: () => void;
   cancelClose: () => void;
   closeDocument: () => void;
-  requestClose: () => void;
   selectTool: (_id: string) => void;
   selectLayer: (_id: string | null) => void;
   toggleLeft: () => void;
@@ -120,7 +195,12 @@ export interface StudioStoreActions {
   setCropDraftRect: (_rect: CropRect | null) => void;
   setSelection: (_rect: { x: number; y: number; w: number; h: number } | null) => void;
   setInteraction: (_patch: Partial<CanvasInteraction>) => void;
-  /** run a document command; accepted results enter history with a label */
+  setHandActive: (_active: boolean) => void;
+  /**
+   * run a document command TRANSACTIONALLY: the result is validated, and
+   * only a whole result that advances the same document enters history.
+   * True when the command was accepted (including an honest no-change).
+   */
   runCommand: (_fn: (_doc: ImageDocument) => CommandResult, _label: string) => boolean;
   applyEnhanceDraft: () => void;
   applyCropDraft: (_rect?: { x: number; y: number; w: number; h: number }) => void;
@@ -135,13 +215,21 @@ export interface StudioStoreActions {
   applyPrivacyDraft: () => void;
   clearPrivacyDraft: () => void;
   updateExportSettings: (_patch: Partial<ImageDocument["exportSettings"]>) => void;
+  /** the active tool's pending adjustment first, then the document history */
   undo: () => void;
   redo: () => void;
-  setRendering: (_rendering: boolean) => void;
-  bumpPreview: () => void;
-  setExportNotice: (_notice: string | null) => void;
-  /** the preview loop: render the current document into a canvas element */
-  renderPreviewInto: (_canvas: HTMLCanvasElement | null) => Promise<void>;
+  /** step the DOCUMENT history alone — the History panel's jumps */
+  historyStep: (_direction: "undo" | "redo") => void;
+  /** the export as a job the person can stop; resolves to the result or null */
+  exportDocument: () => Promise<ExportResult | null>;
+  cancelExport: () => void;
+  clearNotice: () => void;
+  /**
+   * the preview loop: render the current document into a canvas element.
+   * `maxEdge` raises the preview's long edge when the picture is viewed
+   * zoomed in (the default ladder suits the fitted view).
+   */
+  renderPreviewInto: (_canvas: HTMLCanvasElement | null, _options?: { maxEdge?: number }) => Promise<void>;
 }
 
 export type StudioStore = StudioStoreState & StudioStoreActions;
@@ -155,6 +243,12 @@ export function studioRenderer(): StudioRenderer {
   return renderer;
 }
 
+/**
+ * the session is over: the renderer lets go of the stage (its cache and
+ * worker pool). An export still running holds its own pixels and
+ * finishes on them — only the full teardown (endStudioSession) takes
+ * those too.
+ */
 function disposeSession(): void {
   renderer?.dispose();
   renderer = null;
@@ -166,294 +260,1042 @@ function historyDepth(): { past: number; future: number } {
   return { past: history.past.length, future: history.future.length };
 }
 
+const NO_HISTORY: { past: number; future: number } = { past: 0, future: 0 };
+const OPENED_LABELS: string[] = ["Document opened"];
+
 /** the label chain starts with the opened document */
 let historyLabels: string[] = ["Document opened"];
+
+/**
+ * the labels of the snapshot chain after a push. Index i must always name
+ * state i — so when the history cap drops the OLDEST state, its label goes
+ * with it (the v1.14.0 store kept the label and the list drifted by one
+ * after the hundredth change).
+ */
+function labelsAfterPush(labels: string[], pastBefore: number, label: string, capped: boolean): string[] {
+  /* the states up to the old present keep their labels; a discarded future loses its labels */
+  const next = [...labels.slice(0, pastBefore + 1), label];
+  return capped ? next.slice(1) : next;
+}
+
+/* ---- notices ------------------------------------------------------- */
+
+let noticeSeq = 0;
+const makeNotice = (kind: StudioNotice["kind"], text: string): StudioNotice => ({ kind, text, seq: ++noticeSeq });
+
+/* ---- the open in flight -------------------------------------------- */
+
+/** every open gets a number; a late result from an older open is ignored */
+let openGeneration = 0;
+
+/* ---- drafts that are "pending" ------------------------------------ */
+
+type DraftKind = "crop" | "enhance" | "tone" | "resize" | "retouch" | "privacy";
+
+/** the draft a tool owns */
+const TOOL_KIND: Record<string, DraftKind> = {
+  "enhance-image": "enhance",
+  "tone-image": "tone",
+  "resize-image": "resize",
+  "crop-image": "crop",
+  "retouch-image": "retouch",
+  "privacy-guard": "privacy",
+};
+
+const DRAFT_ORDER: DraftKind[] = ["crop", "enhance", "tone", "resize", "retouch", "privacy"];
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+const sameRect = (a: CropRect, b: CropRect): boolean =>
+  Math.round(a.x) === Math.round(b.x) &&
+  Math.round(a.y) === Math.round(b.y) &&
+  Math.round(a.w) === Math.round(b.w) &&
+  Math.round(a.h) === Math.round(b.h);
+
+/** the rank position a NEW crop layer takes (after every layer of rank ≤ crop) */
+function cropInsertionIndex(doc: ImageDocument): number {
+  const index = doc.layers.findIndex((l) => layerRank(l.type) > 1);
+  return index === -1 ? doc.layers.length : index;
+}
+
+/** the area a NEW crop would cut, with a tilt applied */
+function newCropArea(doc: ImageDocument, straightenDeg: number): { w: number; h: number } {
+  const space = workingDimsBefore(doc, cropInsertionIndex(doc));
+  const insc = inscribedRect(space.w, space.h, straightenDeg);
+  return { w: Math.max(1, Math.floor(insc.w)), h: Math.max(1, Math.floor(insc.h)) };
+}
+
+/**
+ * which drafts are real pending changes. A draft that equals what is
+ * already committed is not a change (panels keep a working copy while
+ * browsing), so "dirty" is no longer "the document has layers".
+ */
+export function pendingKinds(drafts: StudioDrafts, doc: ImageDocument, cropRect: CropRect | null): DraftKind[] {
+  const out: DraftKind[] = [];
+  const layer = (type: ImageLayer["type"]) => doc.layers.find((l) => l.type === type);
+
+  if (drafts.retouchStrokes && drafts.retouchStrokes.length > 0) out.push("retouch");
+  if (drafts.privacyRegions && drafts.privacyRegions.length > 0) out.push("privacy");
+
+  const enhance = layer("enhance");
+  if (drafts.enhance && (enhance?.type !== "enhance" || !same(enhance.settings, drafts.enhance))) out.push("enhance");
+
+  const tone = layer("tone");
+  if (drafts.tone && (tone?.type !== "tone" || !same(tone.settings, drafts.tone))) out.push("tone");
+
+  const resize = layer("resize");
+  if (drafts.resize && (resize?.type !== "resize" || !same(resize.settings, drafts.resize))) out.push("resize");
+
+  const crop = layer("crop");
+  const committedStraighten = crop?.type === "crop" ? crop.straightenDeg : 0;
+  const straighten = drafts.cropStraighten;
+  if (typeof straighten === "number" && straighten !== committedStraighten) out.push("crop");
+  if (cropRect) {
+    if (crop?.type !== "crop") {
+      /* a selection that covers the whole area crops nothing */
+      const area = newCropArea(doc, typeof straighten === "number" ? straighten : 0);
+      if (!(cropRect.x <= 0.5 && cropRect.y <= 0.5 && cropRect.w >= area.w - 1 && cropRect.h >= area.h - 1)) out.push("crop");
+    } else if (!sameRect(cropRect, crop.rect)) {
+      out.push("crop");
+    }
+  }
+  return out;
+}
+
+export function draftsPendingIn(drafts: StudioDrafts, doc: ImageDocument, cropRect: CropRect | null): boolean {
+  return pendingKinds(drafts, doc, cropRect).length > 0;
+}
+
+/** the three dirty-state facts, derived — never stored by hand */
+function dirtyState(s: StudioStoreState): DirtyState {
+  const doc = s.document;
+  if (!doc) return { dirty: false, unexported: false, draftsPending: false };
+  const draftsPending = draftsPendingIn(s.drafts, doc, s.cropDraftRect);
+  const dirty = doc.revision !== s.checkpointRevision;
+  /* what an export contains: the committed document plus every drafted
+     adjustment the preview shows — everything except the crop rectangle,
+     which is drawn over the picture, not baked into it */
+  const viewPending = draftsPendingIn(s.drafts, doc, null);
+  const rectPending = draftsPending && !viewPending;
+  const unexported =
+    (dirty && doc.revision !== s.exportedRevision) ||
+    (viewPending && s.draftRev !== s.exportedDraftRev) ||
+    rectPending;
+  return { dirty, unexported, draftsPending };
+}
+
+/** a cheap fingerprint of every tool's working copy */
+function draftStamps(drafts: StudioDrafts, rect: CropRect | null): Record<DraftKind, string> {
+  const strokes = drafts.retouchStrokes ?? [];
+  const regions = drafts.privacyRegions ?? [];
+  return {
+    crop: `${typeof drafts.cropStraighten === "number" ? drafts.cropStraighten : "x"}|${
+      rect ? `${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.w)},${Math.round(rect.h)}` : "n"
+    }`,
+    enhance: JSON.stringify(drafts.enhance ?? null),
+    tone: JSON.stringify(drafts.tone ?? null),
+    resize: JSON.stringify(drafts.resize ?? null),
+    retouch: `${strokes.length}/${strokes[strokes.length - 1]?.points.length ?? 0}`,
+    privacy: `${regions.length}`,
+  };
+}
+
+/**
+ * every state change that can move the dirty facts recomputes them. A
+ * tool whose working copy changed becomes the most recent one and loses
+ * its own redo — a stale adjustment must never come back over a newer one.
+ */
+function withDirty(s: StudioStoreState, patch: Partial<StudioStoreState>): Partial<StudioStoreState> {
+  const next: StudioStoreState = { ...s, ...patch };
+  if (patch.drafts !== undefined || patch.cropDraftRect !== undefined) {
+    const before = draftStamps(s.drafts, s.cropDraftRect);
+    const after = draftStamps(next.drafts, next.cropDraftRect);
+    for (const kind of DRAFT_ORDER) {
+      if (before[kind] === after[kind]) continue;
+      draftRecency = [kind, ...draftRecency.filter((k) => k !== kind)];
+      redoStack = redoStack.filter((unit) => unit.kind !== kind);
+    }
+  }
+  return { ...patch, ...dirtyState(next), draftRedo: draftRedoAvailable() };
+}
+
+/**
+ * drafts and selections that a document change left pointing at nothing:
+ * when the LAST committed layer of a kind disappears (delete, undo of
+ * its "add", history jump), that tool's working copy goes with it — the
+ * preview must not keep showing a layer the person just removed.
+ */
+function orphanCleanup(
+  s: StudioStoreState,
+  prev: ImageDocument | null,
+  next: ImageDocument,
+): Pick<StudioStoreState, "drafts" | "cropDraftRect" | "draftRev" | "selectedLayerId"> {
+  const gone = new Set<ImageLayer["type"]>();
+  if (prev) {
+    for (const layer of prev.layers) {
+      if (!next.layers.some((l) => l.type === layer.type)) gone.add(layer.type);
+    }
+  }
+  let drafts = s.drafts;
+  let cropDraftRect = s.cropDraftRect;
+  if (gone.has("crop")) {
+    drafts = { ...drafts, cropStraighten: undefined };
+    cropDraftRect = null;
+  }
+  for (const key of ["enhance", "tone", "resize"] as const) {
+    if (gone.has(key)) drafts = { ...drafts, [key]: undefined };
+  }
+  return {
+    drafts,
+    cropDraftRect,
+    draftRev: drafts === s.drafts ? s.draftRev : s.draftRev + 1,
+    selectedLayerId: s.selectedLayerId && next.layers.some((l) => l.id === s.selectedLayerId) ? s.selectedLayerId : null,
+  };
+}
+
+/* ---- undo / redo units --------------------------------------------- */
+
+interface RevertedDraft {
+  /** the tool whose working copy this unit takes back and restores */
+  kind: DraftKind;
+  revert: (_drafts: StudioDrafts) => StudioDrafts;
+  restore: (_drafts: StudioDrafts) => StudioDrafts;
+  /** the crop overlay rect to show after the revert / the restore */
+  rect: { revert: CropRect | null; restore: CropRect | null } | null;
+}
+
+/** one step of undoable work: an applied change (a step of the document
+    history) or a drafted adjustment that was never applied */
+type UndoUnit = RevertedDraft | { kind: "history" };
+
+/** the work Undo took back, in redo order — the LAST entry is the next
+    redo. Un-applied adjustments are taken back first (the most recently
+    changed tool before the others), then the applied history; Redo
+    mirrors the exact reverse order */
+let redoStack: UndoUnit[] = [];
+
+/** which tool's working copy changed last — most recent first */
+let draftRecency: DraftKind[] = [];
+
+/** the redo flag the header and the History panel read: a drafted
+    adjustment can come back */
+const draftRedoAvailable = (): boolean => redoStack.some((unit) => unit.kind !== "history");
+
+/** forget every redo: a new applied change, a new photo, teardown */
+const clearRedo = (): void => {
+  redoStack = [];
+};
+
+const without = (drafts: StudioDrafts, key: "enhance" | "tone" | "resize" | "cropStraighten"): StudioDrafts => {
+  const next = { ...drafts };
+  delete next[key];
+  return next;
+};
+
+/** the pending change a tool holds; `kind` null takes the first pending one */
+function draftUnitFor(s: StudioStoreState, kind: DraftKind | null): RevertedDraft | null {
+  const doc = s.document;
+  if (!doc) return null;
+  const pending = pendingKinds(s.drafts, doc, s.cropDraftRect);
+  const picked = kind
+    ? pending.includes(kind)
+      ? kind
+      : null
+    : (draftRecency.find((k) => pending.includes(k)) ?? DRAFT_ORDER.find((k) => pending.includes(k)) ?? null);
+  if (!picked) return null;
+  const d = s.drafts;
+  switch (picked) {
+    case "enhance":
+    case "tone":
+    case "resize": {
+      const saved = d[picked];
+      return {
+        revert: (cur) => without(cur, picked),
+        kind: picked,
+        restore: (cur) => ({ ...cur, [picked]: saved }),
+        rect: null,
+      };
+    }
+    case "crop": {
+      const savedStraighten = d.cropStraighten;
+      const savedRect = s.cropDraftRect;
+      return {
+        kind: "crop",
+        revert: (cur) => without(cur, "cropStraighten"),
+        restore: (cur) => (typeof savedStraighten === "number" ? { ...cur, cropStraighten: savedStraighten } : cur),
+        rect: { revert: null, restore: savedRect },
+      };
+    }
+    case "retouch": {
+      const strokes = d.retouchStrokes ?? [];
+      const saved = strokes[strokes.length - 1];
+      if (!saved) return null;
+      return {
+        kind: "retouch",
+                revert: (cur) => ({ ...cur, retouchStrokes: (cur.retouchStrokes ?? []).slice(0, -1) }),
+        restore: (cur) => ({ ...cur, retouchStrokes: [...(cur.retouchStrokes ?? []), saved] }),
+        rect: null,
+      };
+    }
+    case "privacy": {
+      const regions = d.privacyRegions ?? [];
+      const saved = regions[regions.length - 1];
+      if (!saved) return null;
+      return {
+        kind: "privacy",
+                revert: (cur) => ({ ...cur, privacyRegions: (cur.privacyRegions ?? []).slice(0, -1) }),
+        restore: (cur) => ({ ...cur, privacyRegions: [...(cur.privacyRegions ?? []), saved] }),
+        rect: null,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+/* ---- history bookkeeping ------------------------------------------ */
+
+/** how many snapshots the history may hold for this document */
+function historyCap(doc: ImageDocument): number {
+  const bytes = estimateDocumentBytes(doc);
+  return Math.max(1, Math.min(DEFAULT_HISTORY_CAP, Math.floor(studioMemoryLimits().historyBytes / Math.max(1, bytes))));
+}
+
+/** the history's byte estimate in the ledger (parameters only — never pixels) */
+function reconcileHistoryBytes(): void {
+  if (!history) return;
+  const ledger = studioMemory();
+  const bytes = [...history.past, history.present, ...history.future].reduce((sum, doc) => sum + estimateDocumentBytes(doc), 0);
+  const booked = ledger.used("history");
+  if (bytes > booked) ledger.reserve("history", bytes - booked);
+  else if (bytes < booked) ledger.release("history", booked - bytes);
+}
+
+/* ---- messages ------------------------------------------------------ */
+
+function openFailureMessage(err: unknown): string {
+  const memory = memoryFailureMessage(err);
+  if (memory) return memory;
+  return `That photo couldn't be opened. ${imageErrorMessage(err)}`;
+}
+
+function previewFailureMessage(err: unknown): string {
+  const memory = memoryFailureMessage(err);
+  if (memory) return memory;
+  if (err instanceof Error && err.message === "canvas-unsupported") return "Your browser blocked the canvas — try a smaller image.";
+  return "The preview couldn't be rendered. Adjust the layers or reload.";
+}
+
+function notesLine(result: ExportResult): string {
+  return result.notes.length ? ` ${result.notes.join(" ")}` : "";
+}
+
+const KB = (bytes: number): number => Math.max(1, Math.round(bytes / 1024));
+
+/* ---- the idle UI slice --------------------------------------------- */
+
+const idleUi: Pick<
+  StudioStoreState,
+  "drafts" | "draftRev" | "cropDraftRect" | "zoom" | "compare" | "selection" | "interaction" | "renderError" | "rendering" | "opening" | "handActive"
+> = {
+  drafts: {},
+  draftRev: 0,
+  cropDraftRect: null,
+  zoom: { mode: "fit" },
+  compare: false,
+  selection: null,
+  interaction: DEFAULT_CANVAS_INTERACTION,
+  renderError: null,
+  rendering: false,
+  opening: false,
+  handActive: false,
+};
+
+const noDocument: Pick<
+  StudioStoreState,
+  "status" | "document" | "asset" | "checkpointRevision" | "exportedRevision" | "exportedDraftRev" | "dirty" | "unexported" | "draftsPending"
+> = {
+  status: "intake",
+  document: null,
+  asset: null,
+  checkpointRevision: null,
+  exportedRevision: null,
+  exportedDraftRev: null,
+  dirty: false,
+  unexported: false,
+  draftsPending: false,
+};
+
+/** forget the whole session — teardown and tests. Safe to call twice. */
+export function endStudioSession(): void {
+  const instance = renderer;
+  openGeneration += 1;
+  clearRedo();
+  draftRecency = [];
+  historyLabels = OPENED_LABELS.slice();
+  studioJobs().reset();
+  studioAssets().releaseAll();
+  instance?.disposeForced();
+  disposeSession();
+  studioMemory().releaseAll();
+  useStudioDoc.setState({
+    ...noDocument,
+    ...idleUi,
+    selectedLayerId: null,
+    draftRedo: false,
+    exporting: false,
+    closePrompt: false,
+    notice: null,
+    lastCommandError: null,
+    historyDepth: NO_HISTORY,
+    historyLabels: OPENED_LABELS.slice(),
+  });
+}
+
+/**
+ * the workspace unmounted (the person navigated within the site): stop
+ * what feeds the stage and free the preview's memory, but keep the
+ * document itself — coming straight back resumes where they were. An
+ * export already running is left to finish and download.
+ */
+export function suspendStudioSession(): void {
+  const s = useStudioDoc.getState();
+  if (s.document) studioJobs().cancelWhere("document-closed", { documentId: s.document.id });
+  if (s.opening) s.cancelOpen();
+  renderer?.dispose();
+  useStudioDoc.setState({ rendering: false });
+}
 
 /** the preview render's sequence guard (stale async renders discarded) */
 const previewSeqRef = { current: 0 };
 
-export const useStudioDoc = create<StudioStore>((set, get) => ({
-  status: "intake",
-  document: null,
-  asset: null,
-  selectedToolId: "enhance-image",
-  selectedLayerId: null,
-  leftOpen: true,
-  rightOpen: true,
-  rightTab: "layers",
-  zoom: { mode: "fit" },
-  compare: false,
-  drafts: {},
-  draftRev: 0,
-  cropDraftRect: null,
-  selection: null,
-  interaction: DEFAULT_CANVAS_INTERACTION,
-  historyDepth: { past: 0, future: 0 },
-  historyLabels: ["Document opened"],
-  lastCommandError: null,
-  closePrompt: false,
-  exportNotice: null,
-  rendering: false,
-  previewSeq: 0,
-  renderError: null,
-
-  openFile: async (file) => {
-    set({ status: "loading", lastCommandError: null, exportNotice: null });
-    try {
-      const { asset } = await openAsset(file);
-      const doc = createDocument({
-        id: asset.id,
-        fileName: asset.file.name,
-        mimeType: file.type || "image/png",
-        fileSize: asset.file.size,
-        width: asset.width,
-        height: asset.height,
-      });
-      history = initValueHistory(doc);
-      historyLabels = ["Document opened"];
-      set({
-        status: "ready",
-        asset,
-        document: doc,
-        selectedToolId: "enhance-image",
-        selectedLayerId: null,
-        drafts: {},
-        draftRev: 0,
-        zoom: { mode: "fit" },
-        compare: false,
-        leftOpen: true,
-        rightOpen: true,
-        selection: null,
-        cropDraftRect: null,
-        interaction: DEFAULT_CANVAS_INTERACTION,
-        historyDepth: historyDepth(),
-        historyLabels,
-      });
-    } catch {
-      set({ status: "intake", exportNotice: "That photo couldn't be opened — try a JPG, PNG, WebP or HEIC image." });
-    }
-  },
-
-  requestClose: () => {
-    const doc = get().document;
-    if (doc && doc.layers.length > 0) {
-      set({ closePrompt: true });
-      return;
-    }
-    get().closeDocument();
-  },
-
-  confirmClose: () => {
-    set({ closePrompt: false });
-    get().closeDocument();
-  },
-
-  cancelClose: () => set({ closePrompt: false }),
-
-  closeDocument: () => {
-    const asset = get().asset;
-    if (asset) releaseAsset(asset);
-    disposeSession();
-    set({ status: "intake", document: null, asset: null, drafts: {}, draftRev: 0, closePrompt: false, exportNotice: null, selection: null, cropDraftRect: null, interaction: DEFAULT_CANVAS_INTERACTION, historyDepth: { past: 0, future: 0 }, historyLabels: ["Document opened"] });
-  },
-
-  selectTool: (id) => set({ selectedToolId: id, lastCommandError: null }),
-  selectLayer: (id) => set({ selectedLayerId: id }),
-  toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
-  toggleRight: () => set((s) => ({ rightOpen: !s.rightOpen })),
-  setRightTab: (tab) => set({ rightTab: tab }),
-  setZoom: (zoom) => set({ zoom }),
-  setCompare: (compare) => set({ compare }),
-  setDrafts: (patch) =>
-    set((s) => ({ drafts: { ...s.drafts, ...patch }, draftRev: s.draftRev + 1 })),
-  clearDrafts: () => set((s) => ({ drafts: {}, draftRev: s.draftRev + 1 })),
-  setCropDraftRect: (rect) => set({ cropDraftRect: rect }),
-  setSelection: (rect) => set({ selection: rect }),
-  setInteraction: (patch) => set((s) => ({ interaction: { ...s.interaction, ...patch } })),
-
-  runCommand: (fn, label) => {
-    const doc = get().document;
-    if (!doc || !history) return false;
-    const result = fn(doc);
-    if (!result.ok) {
-      set({ lastCommandError: result.reason });
-      return false;
-    }
-    history = pushValue(history, result.document);
-    /* the new state becomes the tip; a discarded future truncates labels */
-    historyLabels = [...historyLabels.slice(0, history.past.length + 1), label];
-    set({ document: result.document, historyDepth: historyDepth(), historyLabels, lastCommandError: null });
-    return true;
-  },
-
-  applyEnhanceDraft: () => {
-    const { drafts, runCommand, document } = get();
-    if (!drafts.enhance || !document) return;
-    const existing = document.layers.find((l): l is EnhanceLayer => l.type === "enhance");
-    const ok = existing
-      ? runCommand((doc) => updateLayerSettings(doc, existing.id, { settings: drafts.enhance! }), "Update Enhance layer")
-      : runCommand((doc) => addLayer(doc, "enhance", { settings: drafts.enhance! }), "Add Enhance layer");
-    if (ok) set((s) => ({ drafts: { ...s.drafts, enhance: undefined }, draftRev: s.draftRev + 1 }));
-  },
-
-  applyCropDraft: (rect) => {
-    const { drafts, runCommand, document, asset } = get();
-    if (!document || !asset) return;
-    const existing = document.layers.find((l): l is CropLayer => l.type === "crop");
-    const straighten = drafts.cropStraighten ?? existing?.straightenDeg ?? 0;
-    const nextRect = rect ?? existing?.rect;
-    if (!nextRect) return;
-    const ok = existing
-      ? runCommand(
-          (doc) => updateLayerSettings(doc, existing.id, { rect: nextRect, straightenDeg: straighten }),
-          "Update Crop layer",
-        )
-      : runCommand((doc) => addLayer(doc, "crop", { rect: nextRect, straightenDeg: straighten }), "Add Crop layer");
-    if (ok) set((s) => ({ drafts: { ...s.drafts, cropStraighten: undefined }, draftRev: s.draftRev + 1 }));
-  },
-
-  applyResizeDraft: () => {
-    const { drafts, runCommand, document } = get();
-    if (!drafts.resize || !document) return;
-    const existing = document.layers.find((l): l is ResizeLayer => l.type === "resize");
-    const ok = existing
-      ? runCommand((doc) => updateLayerSettings(doc, existing.id, { settings: drafts.resize! }), "Update Resize layer")
-      : runCommand((doc) => addLayer(doc, "resize", { settings: drafts.resize! }), "Add Resize layer");
-    if (ok) set((s) => ({ drafts: { ...s.drafts, resize: undefined }, draftRev: s.draftRev + 1 }));
-  },
-
-  applyToneDraft: () => {
-    const { drafts, runCommand, document } = get();
-    if (!drafts.tone || !document) return;
-    const existing = document.layers.find((l): l is ToneLayer => l.type === "tone");
-    const ok = existing
-      ? runCommand((doc) => updateLayerSettings(doc, existing.id, { settings: drafts.tone! }), "Update Tone layer")
-      : runCommand((doc) => addLayer(doc, "tone", { settings: drafts.tone! }), "Add Tone layer");
-    if (ok) set((s) => ({ drafts: { ...s.drafts, tone: undefined }, draftRev: s.draftRev + 1 }));
-  },
-
-  appendRetouchStroke: (stroke) => {
-    set((s) => ({
-      drafts: { ...s.drafts, retouchStrokes: [...(s.drafts.retouchStrokes ?? []), stroke] },
-      draftRev: s.draftRev + 1,
-    }));
-  },
-
-  undoRetouchStroke: () => {
-    set((s) => ({
-      drafts: { ...s.drafts, retouchStrokes: (s.drafts.retouchStrokes ?? []).slice(0, -1) },
-      draftRev: s.draftRev + 1,
-    }));
-  },
-
-  applyRetouchDraft: () => {
-    const { drafts, runCommand, document } = get();
-    const strokes = drafts.retouchStrokes ?? [];
-    if (strokes.length === 0 || !document) return;
-    const existing = document.layers.find((l): l is RetouchLayer => l.type === "retouch");
-    const ok = existing
-      ? runCommand((doc) => updateLayerSettings(doc, existing.id, { strokes: [...existing.strokes, ...strokes] }), `Add ${strokes.length} retouch stroke${strokes.length === 1 ? "" : "s"}`)
-      : runCommand((doc) => addLayer(doc, "retouch", { strokes }), `Add ${strokes.length} retouch stroke${strokes.length === 1 ? "" : "s"}`);
-    if (ok) set((s) => ({ drafts: { ...s.drafts, retouchStrokes: [] }, draftRev: s.draftRev + 1 }));
-  },
-
-  clearRetouchDraft: () => {
-    set((s) => ({ drafts: { ...s.drafts, retouchStrokes: [] }, draftRev: s.draftRev + 1 }));
-  },
-
-  addPrivacyRegion: (region) => {
-    set((s) => ({
-      drafts: { ...s.drafts, privacyRegions: [...(s.drafts.privacyRegions ?? []), region] },
-      draftRev: s.draftRev + 1,
-    }));
-  },
-
-  removePrivacyRegion: (index) => {
-    set((s) => ({
-      drafts: { ...s.drafts, privacyRegions: (s.drafts.privacyRegions ?? []).filter((_, i) => i !== index) },
-      draftRev: s.draftRev + 1,
-    }));
-  },
-
-  applyPrivacyDraft: () => {
-    const { drafts, runCommand, document } = get();
-    const regions = drafts.privacyRegions ?? [];
-    if (regions.length === 0 || !document) return;
-    const existing = document.layers.find((l): l is PrivacyLayer => l.type === "privacy");
-    const ok = existing
-      ? runCommand((doc) => updateLayerSettings(doc, existing.id, { regions: [...existing.regions, ...regions] }), `Redact ${regions.length} region${regions.length === 1 ? "" : "s"}`)
-      : runCommand((doc) => addLayer(doc, "privacy", { regions }), `Redact ${regions.length} region${regions.length === 1 ? "" : "s"}`);
-    if (ok) set((s) => ({ drafts: { ...s.drafts, privacyRegions: [] }, draftRev: s.draftRev + 1 }));
-  },
-
-  clearPrivacyDraft: () => {
-    set((s) => ({ drafts: { ...s.drafts, privacyRegions: [] }, draftRev: s.draftRev + 1 }));
-  },
-
-  updateExportSettings: (patch) => {
-    get().runCommand((doc) => exportSettingsCommand(doc, patch), "Update export settings");
-  },
-
-  undo: () => {
-    if (!history) return;
-    const prev = undoValue(history);
-    if (!prev) return;
-    history = prev;
-    set({ document: history.present, historyDepth: historyDepth(), lastCommandError: null });
-  },
-
-  redo: () => {
-    if (!history) return;
-    const next = redoValue(history);
-    if (!next) return;
-    history = next;
-    set({ document: history.present, historyDepth: historyDepth(), lastCommandError: null });
-  },
-
-  setRendering: (rendering) => set({ rendering }),
-
-  renderPreviewInto: async (canvas) => {
-    const s = get();
-    if (!s.document || !s.asset || !canvas) return;
-    const seq = previewSeqRef.current + 1;
-    previewSeqRef.current = seq;
-    set({ rendering: true });
-    try {
-      const out = await studioRenderer().render({
-        source: s.asset.img,
-        doc: documentWithDrafts(s.document, s.drafts),
-        mode: "preview",
-        compare: s.compare,
-        cacheKey: previewCacheKey(get()),
-      });
-      if (seq !== previewSeqRef.current) return; /* a newer render superseded this one */
-      canvas.width = out.canvas.width;
-      canvas.height = out.canvas.height;
-      const ctx = canvas.getContext("2d");
-      if (ctx) ctx.drawImage(out.canvas, 0, 0);
-      set({ rendering: false, renderError: null, previewSeq: seq });
-    } catch (err) {
-      if (seq !== previewSeqRef.current) return;
-      set({
-        rendering: false,
-        previewSeq: seq,
-        renderError:
-          err instanceof Error && err.message === "canvas-unsupported"
-            ? "Your browser blocked the canvas — try a smaller image."
-            : "The preview couldn't be rendered. Adjust the layers or reload.",
-      });
-    }
-  },
-  bumpPreview: () => set((s) => ({ previewSeq: s.previewSeq + 1 })),
-  setExportNotice: (notice) => set({ exportNotice: notice }),
-}));
-
 /** the preview cache key the workspace renders with */
 export function previewCacheKey(s: Pick<StudioStoreState, "document" | "draftRev" | "compare">): string {
-  return `${s.document?.revision ?? 0}:${s.draftRev}:${s.compare ? 1 : 0}`;
+  /* the document id is part of the key: two freshly opened, unedited
+     photos must never share one cached frame */
+  return `${s.document?.id ?? "none"}:${s.document?.revision ?? 0}:${s.draftRev}:${s.compare ? 1 : 0}`;
+}
+
+/** the preview's long edge for a zoomed view — a sharper picture when the
+    person works up close; the memory ladder lowers it when needed */
+const ZOOMED_PREVIEW_EDGE = 2100;
+const CLOSEUP_PREVIEW_EDGE = 2800;
+
+export function previewEdgeForZoom(zoom: ZoomState): number | undefined {
+  if (zoom.mode !== "pct" || zoom.pct < 150) return undefined;
+  return zoom.pct >= 300 ? CLOSEUP_PREVIEW_EDGE : ZOOMED_PREVIEW_EDGE;
 }
 
 /** tool helper for panels */
 export function activeToolDefinition(id: string) {
   return imageToolById(id);
 }
+
+export const useStudioDoc = create<StudioStore>((set, get) => {
+  /** step the DOCUMENT history to a neighbouring snapshot */
+  const applyHistory = (next: ValueHistory<ImageDocument>): void => {
+    const s = get();
+    history = next;
+    reconcileHistoryBytes();
+    set((st) =>
+      withDirty(st, {
+        document: next.present,
+        historyDepth: historyDepth(),
+        lastCommandError: null,
+        ...orphanCleanup(st, s.document, next.present),
+      }),
+    );
+  };
+
+  /** one step of the document history; the stack records which way it went */
+  const stepHistory = (direction: "undo" | "redo"): void => {
+    if (!history) return;
+    if (direction === "undo") {
+      const prev = undoValue(history);
+      if (!prev) return;
+      applyHistory(prev);
+      redoStack.push({ kind: "history" });
+      return;
+    }
+    const next = redoValue(history);
+    if (!next) return;
+    /* the most recently undone history step: the history unit nearest
+       the stack's top */
+    for (let i = redoStack.length - 1; i >= 0; i -= 1) {
+      if (redoStack[i]!.kind === "history") {
+        redoStack.splice(i, 1);
+        break;
+      }
+    }
+    applyHistory(next);
+  };
+
+  return {
+    ...noDocument,
+    selectedToolId: "enhance-image",
+    selectedLayerId: null,
+    leftOpen: true,
+    rightOpen: true,
+    rightTab: "layers",
+    historyDepth: NO_HISTORY,
+    historyLabels: OPENED_LABELS.slice(),
+    lastCommandError: null,
+    closePrompt: false,
+    draftRedo: false,
+    exporting: false,
+    notice: null,
+    previewSeq: 0,
+    ...idleUi,
+
+    openFile: async (file) => {
+      const jobs = studioJobs();
+      const generation = ++openGeneration;
+      const before = get();
+      const hadDocument = Boolean(before.document);
+
+      /* the newest open owns the slot: the previous decode job stops here */
+      jobs.clearFinished();
+      jobs.cancelWhere("document-replaced", { type: "decode" });
+      const job = jobs.create("Reading photo", 1, { type: "decode", policy: "decode" });
+      set({
+        status: hadDocument ? before.status : "loading",
+        opening: true,
+        notice: null,
+        closePrompt: false,
+        lastCommandError: null,
+      });
+
+      let asset: StudioAsset | null = null;
+      try {
+        asset = await studioAssets().open(file, job.signal);
+
+        /* cancelled while decoding, or a newer open took the slot: this
+           photo is not registered — the current document is untouched */
+        if (generation !== openGeneration || job.signal.aborted) {
+          studioAssets().release(asset);
+          return;
+        }
+
+        const doc = createDocument({
+          id: asset.id,
+          fileName: asset.file.name,
+          mimeType: file.type || "image/png",
+          fileSize: asset.file.size,
+          width: asset.width,
+          height: asset.height,
+        });
+
+        /* the new document is whole: NOW the old one may go */
+        const previous = before.asset;
+        if (previous) studioAssets().release(previous);
+        if (before.document) jobs.cancelWhere("document-replaced", { documentId: before.document.id });
+        studioRenderer().dropCache();
+
+        history = initValueHistory(doc);
+        historyLabels = OPENED_LABELS.slice();
+        clearRedo();
+        draftRecency = [];
+        reconcileHistoryBytes();
+        job.complete(`${asset.width} × ${asset.height} px`);
+        set({
+          status: "ready",
+          document: doc,
+          asset,
+          selectedLayerId: null,
+          checkpointRevision: doc.revision,
+          exportedRevision: null,
+          exportedDraftRev: null,
+          dirty: false,
+          unexported: false,
+          draftsPending: false,
+          draftRedo: false,
+          historyDepth: historyDepth(),
+          historyLabels,
+          ...idleUi,
+        });
+      } catch (err) {
+        /* the photo never became the document — its pixels go back */
+        if (asset) studioAssets().release(asset);
+        /* superseded or cancelled: a newer open (or cancelOpen) owns the state */
+        if (generation !== openGeneration || job.signal.aborted || isAbortError(err)) return;
+        job.fail(openFailureMessage(err));
+        set({
+          opening: false,
+          status: get().document ? "ready" : "intake",
+          notice: makeNotice("error", openFailureMessage(err)),
+        });
+      }
+    },
+
+    cancelOpen: () => {
+      const jobs = studioJobs();
+      openGeneration += 1;
+      jobs.cancelWhere("user-request", { type: "decode" });
+      set((s) => ({
+        opening: false,
+        status: s.document ? "ready" : "intake",
+      }));
+    },
+
+    requestClose: () => {
+      const s = get();
+      if (!s.document) {
+        /* nothing open: an open in flight can still be stopped */
+        if (s.opening) get().cancelOpen();
+        return;
+      }
+      /* only work that is in no file yet needs the question */
+      if (s.unexported) {
+        set({ closePrompt: true });
+        return;
+      }
+      get().closeDocument();
+    },
+
+    confirmClose: () => {
+      set({ closePrompt: false });
+      get().closeDocument();
+    },
+
+    cancelClose: () => set({ closePrompt: false }),
+
+    closeDocument: () => {
+      const s = get();
+      get().cancelOpen();
+      /* what the document feeds stops; an export the person asked for
+         finishes on its own lease */
+      if (s.document) studioJobs().cancelWhere("document-closed", { documentId: s.document.id });
+      if (s.asset) studioAssets().release(s.asset);
+      disposeSession();
+      clearRedo();
+      draftRecency = [];
+      historyLabels = OPENED_LABELS.slice();
+      studioMemory().releaseAll("history");
+      set({
+        ...noDocument,
+        ...idleUi,
+        draftRedo: false,
+        selectedLayerId: null,
+        closePrompt: false,
+        notice: null,
+        lastCommandError: null,
+        historyDepth: NO_HISTORY,
+        historyLabels,
+      });
+    },
+
+    selectTool: (id) => set({ selectedToolId: id, lastCommandError: null }),
+    selectLayer: (id) => set({ selectedLayerId: id }),
+    toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
+    toggleRight: () => set((s) => ({ rightOpen: !s.rightOpen })),
+    setRightTab: (tab) => set({ rightTab: tab }),
+    setZoom: (zoom) => set({ zoom }),
+    setCompare: (compare) => set({ compare }),
+
+    setDrafts: (patch) => {
+      set((s) => withDirty(s, { drafts: { ...s.drafts, ...patch }, draftRev: s.draftRev + 1 }));
+    },
+    clearDrafts: () => {
+      set((s) => withDirty(s, { drafts: {}, cropDraftRect: null, draftRev: s.draftRev + 1 }));
+    },
+    setCropDraftRect: (rect) => {
+      /* the rect is overlay-only — the preview pixels do not change, so
+         the cache key stays valid */
+      set((s) => withDirty(s, { cropDraftRect: rect }));
+    },
+    setSelection: (rect) => set({ selection: rect }),
+    setInteraction: (patch) => set((s) => ({ interaction: { ...s.interaction, ...patch } })),
+    setHandActive: (active) => set({ handActive: active }),
+
+    runCommand: (fn, label) => {
+      const s = get();
+      if (!s.document || !history) return false;
+
+      let result: CommandResult;
+      try {
+        result = fn(s.document);
+      } catch {
+        /* a command that threw changed nothing — and must change nothing */
+        set({ lastCommandError: "That change couldn't be applied — nothing was modified." });
+        return false;
+      }
+      if (!result.ok) {
+        set({ lastCommandError: result.reason });
+        return false;
+      }
+      /* the gate: a result enters history only when it is whole, is the
+         SAME document and source, and moves the revision forward */
+      const refusal = refusalFor(result.document, s.document);
+      if (refusal) {
+        set({ lastCommandError: refusal });
+        return false;
+      }
+      /* an honest no-change: nothing to commit, nothing to undo */
+      if (result.document === s.document) return true;
+
+      /* a new applied change closes the redo branch, as any history does */
+      clearRedo();
+      const next = result.document;
+      const pastBefore = history.past.length;
+      history = pushValue(history, next, historyCap(next));
+      historyLabels = labelsAfterPush(historyLabels, pastBefore, label, history.past.length < pastBefore + 1);
+      reconcileHistoryBytes();
+      set((st) =>
+        withDirty(st, {
+          document: next,
+          historyDepth: historyDepth(),
+          historyLabels,
+          lastCommandError: null,
+          ...orphanCleanup(st, s.document, next),
+        }),
+      );
+      return true;
+    },
+
+    applyEnhanceDraft: () => {
+      const { drafts, runCommand, document } = get();
+      const draft = drafts.enhance;
+      if (!draft || !document) return;
+      const existing = document.layers.find((l): l is EnhanceLayer => l.type === "enhance");
+      const ok = existing
+        ? runCommand((doc) => updateLayerSettings(doc, existing.id, { settings: draft }), "Update Enhance layer")
+        : runCommand((doc) => addLayer(doc, "enhance", { settings: draft }), "Add Enhance layer");
+      if (ok) set((s) => withDirty(s, { drafts: { ...s.drafts, enhance: undefined }, draftRev: s.draftRev + 1 }));
+    },
+
+    applyCropDraft: (rect) => {
+      const { drafts, runCommand, document } = get();
+      if (!document) return;
+      const existing = document.layers.find((l): l is CropLayer => l.type === "crop");
+      const straighten = drafts.cropStraighten ?? existing?.straightenDeg ?? 0;
+      const wanted = rect ?? get().cropDraftRect ?? existing?.rect;
+      if (!wanted) return;
+      /* the selection must fit the area it really cuts (with its tilt) —
+         stored honestly instead of being clamped silently by the renderer */
+      const space = workingDimsBefore(
+        document,
+        existing ? document.layers.indexOf(existing) : cropInsertionIndex(document),
+      );
+      const fitted = fitCropRect(wanted, space.w, space.h, straighten);
+      const ok = existing
+        ? runCommand((doc) => updateLayerSettings(doc, existing.id, { rect: fitted, straightenDeg: straighten }), "Update Crop layer")
+        : runCommand((doc) => addLayer(doc, "crop", { rect: fitted, straightenDeg: straighten }), "Add Crop layer");
+      if (ok) set((s) => withDirty(s, { drafts: { ...s.drafts, cropStraighten: undefined }, draftRev: s.draftRev + 1, cropDraftRect: null }));
+    },
+
+    applyResizeDraft: () => {
+      const { drafts, runCommand, document } = get();
+      const draft = drafts.resize;
+      if (!draft || !document) return;
+      const existing = document.layers.find((l): l is ResizeLayer => l.type === "resize");
+      const ok = existing
+        ? runCommand((doc) => updateLayerSettings(doc, existing.id, { settings: draft }), "Update Resize layer")
+        : runCommand((doc) => addLayer(doc, "resize", { settings: draft }), "Add Resize layer");
+      if (ok) set((s) => withDirty(s, { drafts: { ...s.drafts, resize: undefined }, draftRev: s.draftRev + 1 }));
+    },
+
+    applyToneDraft: () => {
+      const { drafts, runCommand, document } = get();
+      const draft = drafts.tone;
+      if (!draft || !document) return;
+      const existing = document.layers.find((l): l is ToneLayer => l.type === "tone");
+      const ok = existing
+        ? runCommand((doc) => updateLayerSettings(doc, existing.id, { settings: draft }), "Update Tone layer")
+        : runCommand((doc) => addLayer(doc, "tone", { settings: draft }), "Add Tone layer");
+      if (ok) set((s) => withDirty(s, { drafts: { ...s.drafts, tone: undefined }, draftRev: s.draftRev + 1 }));
+    },
+
+    appendRetouchStroke: (stroke) => {
+      set((s) =>
+        withDirty(s, {
+          drafts: { ...s.drafts, retouchStrokes: [...(s.drafts.retouchStrokes ?? []), stroke] },
+          draftRev: s.draftRev + 1,
+        }),
+      );
+    },
+
+    undoRetouchStroke: () => {
+      set((s) =>
+        withDirty(s, {
+          drafts: { ...s.drafts, retouchStrokes: (s.drafts.retouchStrokes ?? []).slice(0, -1) },
+          draftRev: s.draftRev + 1,
+        }),
+      );
+    },
+
+    applyRetouchDraft: () => {
+      const { drafts, runCommand, document } = get();
+      const strokes = drafts.retouchStrokes ?? [];
+      if (strokes.length === 0 || !document) return;
+      const existing = document.layers.find((l): l is RetouchLayer => l.type === "retouch");
+      const label = `Add ${strokes.length} retouch stroke${strokes.length === 1 ? "" : "s"}`;
+      const ok = existing
+        ? runCommand((doc) => updateLayerSettings(doc, existing.id, { strokes: [...existing.strokes, ...strokes] }), label)
+        : runCommand((doc) => addLayer(doc, "retouch", { strokes }), label);
+      if (ok) set((s) => withDirty(s, { drafts: { ...s.drafts, retouchStrokes: [] }, draftRev: s.draftRev + 1 }));
+    },
+
+    clearRetouchDraft: () => {
+      set((s) => withDirty(s, { drafts: { ...s.drafts, retouchStrokes: [] }, draftRev: s.draftRev + 1 }));
+    },
+
+    addPrivacyRegion: (region) => {
+      set((s) =>
+        withDirty(s, {
+          drafts: { ...s.drafts, privacyRegions: [...(s.drafts.privacyRegions ?? []), region] },
+          draftRev: s.draftRev + 1,
+        }),
+      );
+    },
+
+    removePrivacyRegion: (index) => {
+      set((s) =>
+        withDirty(s, {
+          drafts: { ...s.drafts, privacyRegions: (s.drafts.privacyRegions ?? []).filter((_, i) => i !== index) },
+          draftRev: s.draftRev + 1,
+        }),
+      );
+    },
+
+    applyPrivacyDraft: () => {
+      const { drafts, runCommand, document } = get();
+      const regions = drafts.privacyRegions ?? [];
+      if (regions.length === 0 || !document) return;
+      const existing = document.layers.find((l): l is PrivacyLayer => l.type === "privacy");
+      const label = `Redact ${regions.length} region${regions.length === 1 ? "" : "s"}`;
+      const ok = existing
+        ? runCommand((doc) => updateLayerSettings(doc, existing.id, { regions: [...existing.regions, ...regions] }), label)
+        : runCommand((doc) => addLayer(doc, "privacy", { regions }), label);
+      if (ok) set((s) => withDirty(s, { drafts: { ...s.drafts, privacyRegions: [] }, draftRev: s.draftRev + 1 }));
+    },
+
+    clearPrivacyDraft: () => {
+      set((s) => withDirty(s, { drafts: { ...s.drafts, privacyRegions: [] }, draftRev: s.draftRev + 1 }));
+    },
+
+    updateExportSettings: (patch) => {
+      get().runCommand((doc) => exportSettingsCommand(doc, patch), "Update export settings");
+    },
+
+    undo: () => {
+      const s = get();
+      if (!s.document) return;
+      /* 1 — un-applied adjustments first: the active tool's own, else the
+         most recently changed tool's; then the others */
+      const own = TOOL_KIND[s.selectedToolId] ?? null;
+      const unit = (own ? draftUnitFor(s, own) : null) ?? draftUnitFor(s, null);
+      if (unit) {
+        set((st) =>
+          withDirty(st, {
+            drafts: unit.revert(st.drafts),
+            cropDraftRect: unit.rect ? unit.rect.revert : st.cropDraftRect,
+            draftRev: st.draftRev + 1,
+            lastCommandError: null,
+          }),
+        );
+        /* after the state change: withDirty clears this tool's older redo */
+        redoStack.push(unit);
+        set({ draftRedo: draftRedoAvailable() });
+        return;
+      }
+      /* 2 — the applied history */
+      stepHistory("undo");
+    },
+
+    redo: () => {
+      if (!get().document) return;
+      const unit = redoStack[redoStack.length - 1];
+      if (!unit) return;
+      if (unit.kind === "history") {
+        stepHistory("redo");
+        return;
+      }
+      /* a drafted adjustment Undo took back */
+      redoStack.pop();
+      set((st) =>
+        withDirty(st, {
+          drafts: unit.restore(st.drafts),
+          cropDraftRect: unit.rect ? unit.rect.restore : st.cropDraftRect,
+          draftRev: st.draftRev + 1,
+        }),
+      );
+    },
+
+    historyStep: (direction) => stepHistory(direction),
+
+    exportDocument: async () => {
+      const started = get();
+      const doc = started.document;
+      const asset = started.asset;
+      const source = asset ? liveSource(asset) : null;
+      if (!doc || !asset || !source || started.exporting) return null;
+
+      const jobs = studioJobs();
+      jobs.clearFinished({ type: "export" });
+      /* stops on the person's request alone — no slider, replacement or
+         close reaches this job */
+      const job = jobs.create("Export", 1, {
+        type: "export",
+        policy: "full-export",
+        documentId: doc.id,
+        documentRevision: doc.revision,
+      });
+      /* the lease: the pixels stay alive for this export even if the
+         document is closed or replaced meanwhile */
+      studioAssets().acquire(asset);
+      set({ exporting: true });
+      /* what the person SEES is what the file holds: the committed
+         document plus the adjustments still in draft. (The crop
+         rectangle is an overlay drawn over the picture, not part of
+         it, so it alone never counts as exported.) */
+      const exported = documentWithDrafts(doc, started.drafts);
+      try {
+        const result = await exportFile(exported, studioRenderer(), source, { signal: job.signal });
+        /* a job the person stopped while its last encode ran (toBlob
+           offers no stop) commits nothing — no revision, no notice */
+        throwIfAborted(job.signal);
+        job.complete(`Exported ${result.fileName} — ${KB(result.bytes)} KB`);
+        /* only the SAME document, still open, counts as exported; the
+           checkpoint never moves — the editable project is never "saved" */
+        set((s) =>
+          withDirty(s, {
+            /* another export the person started meanwhile keeps the flag on */
+            exporting: studioJobs().running().some((j) => j.type === "export"),
+            exportedRevision: s.document?.id === doc.id ? doc.revision : s.exportedRevision,
+            exportedDraftRev: s.document?.id === doc.id ? started.draftRev : s.exportedDraftRev,
+            notice: makeNotice("success", `${result.fileName} · ${KB(result.bytes)} KB.${notesLine(result)}`),
+          }),
+        );
+        return result;
+      } catch (err) {
+        /* cancelled by the person: nothing to explain */
+        if (job.signal.aborted || isAbortError(err)) {
+          /* its own job is already final — a newer export still runs */
+          set({ exporting: studioJobs().running().some((j) => j.type === "export") });
+          return null;
+        }
+        const message =
+          exportFailureMessage(err) ?? "The export couldn't be completed. Try a different format or a smaller selection.";
+        job.fail(message);
+        set((s) =>
+          withDirty(s, {
+            exporting: studioJobs().running().some((j) => j.type === "export"),
+            notice: makeNotice("error", message),
+          }),
+        );
+        return null;
+      } finally {
+        studioAssets().release(asset);
+      }
+    },
+
+    cancelExport: () => {
+      studioJobs().cancelWhere("user-request", { type: "export" });
+      set({ exporting: false });
+    },
+
+    clearNotice: () => set({ notice: null }),
+
+    renderPreviewInto: async (canvas, options = {}) => {
+      const started = get();
+      const doc = started.document;
+      const asset = started.asset;
+      const source = asset ? liveSource(asset) : null;
+      if (!canvas || !doc || !asset || !source) return;
+
+      /* a zoomed view asks for a sharper preview (a bigger long edge) */
+      const maxEdge = typeof options.maxEdge === "number" && options.maxEdge >= 1 ? Math.round(options.maxEdge) : undefined;
+
+      const jobs = studioJobs();
+      /* the newer preview supersedes every older one — their work stops here */
+      jobs.clearFinished({ type: "preview" });
+      jobs.cancelWhere("preview-superseded", { type: "preview" });
+      const job = jobs.create("Preview", 1, {
+        type: "preview",
+        policy: "live-preview",
+        documentId: doc.id,
+        documentRevision: doc.revision,
+      });
+      /* the lease: the pixels stay alive for this job even if the document
+         is closed or replaced meanwhile */
+      studioAssets().acquire(asset);
+      set({ rendering: true });
+      const seq = previewSeqRef.current + 1;
+      previewSeqRef.current = seq;
+      /* the edge tier is part of the key: a preview rendered for the
+         fitted view is not the one a zoomed view needs */
+      const request = {
+        source,
+        doc: documentWithDrafts(doc, started.drafts),
+        mode: "preview" as const,
+        compare: started.compare,
+        cacheKey: `${previewCacheKey(started)}:${maxEdge ?? 0}`,
+      };
+      try {
+        let out: RenderOutput | null = null;
+        let failure: unknown = null;
+        try {
+          out = await studioRenderer().render(request, { signal: job.signal, maxEdge });
+        } catch (err) {
+          failure = err;
+          /* a memory refusal walks the preview ladder down — a smaller
+             preview beats no preview (task 3) */
+          if (!(err instanceof MemoryBudgetError) || job.signal.aborted) throw err;
+          for (const edge of PREVIEW_EDGE_LADDER.slice(1)) {
+            try {
+              out = await studioRenderer().render(request, { signal: job.signal, maxEdge: edge });
+              failure = null;
+              break;
+            } catch (retry) {
+              failure = retry;
+              if (!(retry instanceof MemoryBudgetError) || job.signal.aborted) throw retry;
+            }
+          }
+        }
+        if (!out) throw failure ?? new MemoryBudgetError("working", "The preview needs more memory than this tab can spare.", 0, 0);
+
+        /* the commit guard: only a job still running may paint, and only
+           for the state it was started from */
+        const current = jobs.get(job.id);
+        if (job.signal.aborted || !current || current.status !== "running") {
+          out.release();
+          return;
+        }
+        const now = get();
+        /* the same document, at the same revision, with the same
+           adjustments and view — anything else is a frame for a state
+           that no longer exists */
+        if (
+          now.document?.id !== doc.id ||
+          now.document.revision !== doc.revision ||
+          now.drafts !== started.drafts ||
+          now.compare !== started.compare
+        ) {
+          /* finished between a state change and its replacement render */
+          jobs.cancelJob(job.id, "preview-superseded");
+          out.release();
+          /* the spinner follows the preview jobs still running — it is
+             never left on by a frame nobody wants */
+          set({ rendering: jobs.running().some((j) => j.type === "preview") });
+          return;
+        }
+        canvas.width = out.canvas.width;
+        canvas.height = out.canvas.height;
+        const ctx = canvas.getContext("2d");
+        if (ctx) ctx.drawImage(out.canvas, 0, 0);
+        out.release();
+        job.complete();
+        jobs.clearFinished({ type: "preview" });
+        set({ rendering: false, renderError: null, previewSeq: seq });
+      } catch (err) {
+        if (job.signal.aborted || isAbortError(err)) return; /* cancelled: a newer preview owns the state */
+        const message = previewFailureMessage(err);
+        job.fail(message);
+        jobs.clearFinished({ type: "preview" });
+        set({ rendering: false, renderError: message, previewSeq: seq, notice: makeNotice("error", message) });
+      } finally {
+        studioAssets().release(asset);
+      }
+    },
+  };
+});

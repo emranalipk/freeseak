@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ScanFace, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioDoc } from "@/image-studio/document/document-store";
+import { liveSource } from "@/image-studio/assets/asset-manager";
 import { inspectImageMetadata, type MetadataReport } from "@/lib/metadata-inspector";
 import type { PrivacyKind } from "@/lib/privacy-engine";
 import { ApplyRow, GroupHeading, SliderRow } from "../controls";
@@ -67,14 +68,16 @@ export function PrivacySettingsPanel() {
   useEffect(() => {
     const timer = setTimeout(() => {
       inspect();
+      /* the decoded pixels, or null once the asset was released */
+      const source = liveSource(asset);
       const nav = navigator as Navigator & { FaceDetector?: unknown };
-      if (!asset || !nav.FaceDetector || typeof window === "undefined") return;
+      if (!asset || !source || !nav.FaceDetector || typeof window === "undefined") return;
       try {
         const detector = new (nav.FaceDetector as new (
           _opts?: Record<string, unknown>,
         ) => { detect: (_src: HTMLImageElement) => Promise<{ boundingBox: DOMRectReadOnly }[]> })({ maxDetectedFaces: 8, fastMode: true });
         void detector
-          .detect(asset.img)
+          .detect(source)
           .then((found) => {
             setFaces(
               found.map((f) => ({

@@ -14,6 +14,132 @@ import { decodeFile, drawImageData, scaleImageData, type OutputMime } from './im
 
 export type Scale = 1 | 2 | 4;
 
+/* ------------------------------------------------------------------ */
+/* v1.16.0 Image Studio: the smart auto stage and the advanced set     */
+/* ------------------------------------------------------------------ */
+
+/** the seven auto effects, each with a 0 - 100 strength */
+export const AUTO_EFFECT_KEYS = ['light', 'contrast', 'color', 'vibrance', 'dehaze', 'sharpness', 'denoise'] as const;
+export type AutoEffectKey = (typeof AUTO_EFFECT_KEYS)[number];
+export type AutoStrengths = Record<AutoEffectKey, number>;
+
+export const LOOK_STYLES = ['none', 'vivid', 'warm', 'cool', 'vintage', 'dramatic', 'mono'] as const;
+export type LookStyle = (typeof LOOK_STYLES)[number];
+
+export interface EnhanceLook {
+  style: LookStyle;
+  /** 0 - 100 */
+  amount: number;
+}
+
+/**
+ * `fix` (0 - 100) takes the engine's own recommendation for every effect
+ * at that strength; the single values are manual overrides on top of it.
+ */
+export interface AutoEnhance extends Partial<AutoStrengths> {
+  fix?: number;
+  look?: EnhanceLook;
+}
+
+export const MIX_KEYS = ['reds', 'oranges', 'yellows', 'greens', 'aquas', 'blues', 'purples', 'magentas'] as const;
+export type MixKey = (typeof MIX_KEYS)[number];
+
+export interface MixEntry {
+  /** -100 - 100, a third of a degree per point */
+  hue: number;
+  /** -100 - 100 */
+  sat: number;
+  /** -100 - 100 */
+  lum: number;
+}
+
+export interface AdvancedEnhance {
+  exposure: number;
+  contrast: number;
+  highlights: number;
+  shadows: number;
+  whites: number;
+  blacks: number;
+  temperature: number;
+  tint: number;
+  vibrance: number;
+  saturation: number;
+  hue: number;
+  dehaze: number;
+  texture: number;
+  clarity: number;
+  sharpenAmount: number;
+  sharpenRadius: number;
+  colorNoise: number;
+  vignette: number;
+  vignetteMid: number;
+  grain: number;
+  splitHighlightsHue: number;
+  splitHighlightsSat: number;
+  splitShadowsHue: number;
+  splitShadowsSat: number;
+  splitBalance: number;
+  colorMix: Partial<Record<MixKey, MixEntry>>;
+  monoAmount: number;
+  monoMix: Partial<Record<MixKey, number>>;
+  monoTintHue: number;
+  monoTintSat: number;
+}
+
+export const ADVANCED_DEFAULTS: AdvancedEnhance = {
+  exposure: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0,
+  temperature: 0, tint: 0, vibrance: 0, saturation: 0, hue: 0, dehaze: 0,
+  texture: 0, clarity: 0, sharpenAmount: 0, sharpenRadius: 1, colorNoise: 0,
+  vignette: 0, vignetteMid: 50, grain: 0,
+  splitHighlightsHue: 45, splitHighlightsSat: 0, splitShadowsHue: 215, splitShadowsSat: 0, splitBalance: 0,
+  colorMix: {}, monoAmount: 0, monoMix: {}, monoTintHue: 40, monoTintSat: 0,
+};
+
+/** slider ranges of the advanced set — shared by the panel and validation */
+export type AdvancedRangeKey = Exclude<keyof AdvancedEnhance, 'colorMix' | 'monoMix'>;
+export const ADVANCED_RANGES: Record<AdvancedRangeKey, readonly [number, number]> = {
+  exposure: [-100, 100], contrast: [-100, 100],
+  highlights: [-100, 100], shadows: [-100, 100], whites: [-100, 100], blacks: [-100, 100],
+  temperature: [-100, 100], tint: [-100, 100],
+  vibrance: [-100, 100], saturation: [-100, 100], hue: [-150, 150],
+  dehaze: [-100, 100], texture: [-100, 100], clarity: [-100, 100],
+  sharpenAmount: [0, 100], sharpenRadius: [0.3, 3], colorNoise: [0, 100],
+  vignette: [-100, 100], vignetteMid: [0, 100], grain: [0, 100],
+  splitHighlightsHue: [0, 360], splitHighlightsSat: [0, 100],
+  splitShadowsHue: [0, 360], splitShadowsSat: [0, 100], splitBalance: [-100, 100],
+  monoAmount: [0, 100], monoTintHue: [0, 360], monoTintSat: [0, 100],
+};
+export const MIX_RANGES = { hue: [-100, 100], sat: [-100, 100], lum: [-100, 100] } as const;
+
+/** the engine's recommended 0 - 100 strength for every auto effect */
+export type EnhanceRecommendation = AutoStrengths;
+
+/** what the engine measured, as the UI reads it */
+export interface EnhanceAnalysis {
+  mean: number;
+  median: number;
+  p005: number;
+  p995: number;
+  range: number;
+  satMean: number;
+  satNeutral: number;
+  skinFrac: number;
+  haze: number;
+  hazeScore: number;
+  noise: number;
+  /** the blur width of a typical edge, in pixels */
+  blur: number;
+  soft: number;
+  /** white balance gains [R, G, B] that would neutralise a cast */
+  wb: [number, number, number];
+  wbConf: number;
+  neutralFrac: number;
+  /** the exposure the picture wants, in stops */
+  ev: number;
+  stretch: number;
+  rec: EnhanceRecommendation;
+}
+
 export interface EnhanceSettings {
   scale: Scale;
   /** 0 - 100 */
@@ -33,6 +159,9 @@ export interface EnhanceSettings {
   /** -50 - 50, + = magenta, - = green */
   tint: number;
   autoLevels: boolean;
+  /** v1.16.0: Image Studio only; the standalone Enhance tool sends neither */
+  auto?: AutoEnhance | null;
+  advanced?: AdvancedEnhance | null;
 }
 
 export const PRESETS: Record<'auto' | 'photo' | 'portrait' | 'text', EnhanceSettings> = {
@@ -234,6 +363,18 @@ export interface EnhanceResult {
   width: number;
   height: number;
   ms: number;
+  /** present when the settings carried `auto` or `advanced` */
+  analysis: EnhanceAnalysis | null;
+}
+
+export interface AnalyzeResult {
+  metrics: ImageMetrics;
+  analysis: EnhanceAnalysis | null;
+}
+
+/** the error a cancelled job rejects with (`err.name === 'AbortError'`) */
+export function isAbort(err: unknown): boolean {
+  return !!err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError';
 }
 
 type Pending = {
@@ -243,15 +384,21 @@ type Pending = {
 };
 
 type AnalyzePending = {
-  resolve: (_m: ImageMetrics) => void;
+  resolve: (_m: AnalyzeResult) => void;
   reject: (_e: Error) => void;
 };
 
 type WorkerInMsg =
   | { type: 'progress'; id: number; stage: string }
-  | { type: 'done'; id: number; width: number; height: number; data: ArrayBuffer; ms: number }
-  | { type: 'analyzed'; id: number; metrics: ImageMetrics }
+  | { type: 'done'; id: number; width: number; height: number; data: ArrayBuffer; ms: number; analysis?: EnhanceAnalysis | null }
+  | { type: 'analyzed'; id: number; metrics: ImageMetrics; analysis?: EnhanceAnalysis | null }
   | { type: 'error'; id: number; code?: string; message: string };
+
+function abortError() {
+  const err = new Error('Cancelled') as Error & { name: string };
+  err.name = 'AbortError';
+  return err;
+}
 
 export class EnhanceClient {
   private worker: Worker | null = null;
@@ -271,10 +418,10 @@ export class EnhanceClient {
         entry?.onProgress?.(msg.stage);
       } else if (msg.type === 'done') {
         this.pending.delete(msg.id);
-        entry?.resolve({ data: new Uint8ClampedArray(msg.data), width: msg.width, height: msg.height, ms: msg.ms });
+        entry?.resolve({ data: new Uint8ClampedArray(msg.data), width: msg.width, height: msg.height, ms: msg.ms, analysis: msg.analysis ?? null });
       } else if (msg.type === 'analyzed') {
         this.analyzePending.delete(msg.id);
-        aEntry?.resolve(msg.metrics);
+        aEntry?.resolve({ metrics: msg.metrics, analysis: msg.analysis ?? null });
       } else {
         this.pending.delete(msg.id);
         this.analyzePending.delete(msg.id);
@@ -307,7 +454,7 @@ export class EnhanceClient {
     });
   }
 
-  analyze(image: WorkerImage): Promise<ImageMetrics> {
+  private requestAnalyze(image: WorkerImage): Promise<AnalyzeResult> {
     const worker = this.ensure();
     const id = ++this.seq;
     const copy = new Uint8ClampedArray(image.data);
@@ -318,6 +465,35 @@ export class EnhanceClient {
         [copy.buffer]
       );
     });
+  }
+
+  /** legacy metrics, read by the standalone Enhance tool's "Scan & Auto-tune" */
+  analyze(image: WorkerImage): Promise<ImageMetrics> {
+    return this.requestAnalyze(image).then((r) => r.metrics);
+  }
+
+  /** v1.16.0: the smart engine's measurements and recommendations */
+  inspect(image: WorkerImage): Promise<EnhanceAnalysis | null> {
+    return this.requestAnalyze(image).then((r) => r.analysis);
+  }
+
+  /**
+   * v1.16.0: stop the running job. A worker cannot take a message while it
+   * computes, so the only real cancel is to end it; every pending job
+   * rejects with an AbortError and the next run starts a fresh worker.
+   */
+  cancel(): boolean {
+    const busy = this.pending.size > 0 || this.analyzePending.size > 0;
+    if (!busy) return false;
+    const err = abortError();
+    this.pending.forEach((p) => p.reject(err));
+    this.analyzePending.forEach((p) => p.reject(err));
+    this.dispose();
+    return true;
+  }
+
+  get busy(): boolean {
+    return this.pending.size > 0 || this.analyzePending.size > 0;
   }
 
   dispose() {

@@ -33,7 +33,9 @@ export function ConvertSettingsPanel() {
           { value: "webp", label: "WebP" },
           { value: "avif", label: "AVIF" },
         ]}
-        onChange={(v) => updateExportSettings({ format: v as typeof s.format })}
+        /* PNG is lossless: a size target kept from an earlier format
+           can't apply to it (the document would refuse the change) */
+        onChange={(v) => updateExportSettings({ format: v as typeof s.format, targetKB: v === "png" ? null : s.targetKB })}
       />
 
       {plan.mime !== "image/png" && s.format !== "png" && (

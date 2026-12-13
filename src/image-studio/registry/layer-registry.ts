@@ -21,9 +21,17 @@ import {
   type LayerType,
   type ResizeSettings,
 } from "../document/document-types";
-import type { EnhanceSettings } from "@/lib/enhance-image";
+import {
+  ADVANCED_RANGES,
+  AUTO_EFFECT_KEYS,
+  LOOK_STYLES,
+  MIX_KEYS,
+  MIX_RANGES,
+  type AdvancedRangeKey,
+  type EnhanceSettings,
+} from "@/lib/enhance-image";
 import { DEFAULT_TONE_SETTINGS, type ToneSettings } from "@/lib/tone-engine";
-import type { RetouchStroke } from "@/lib/retouch-engine";
+import { RETOUCH_MODES, type RetouchStroke } from "@/lib/retouch-engine";
 import type { PrivacyRegion } from "@/lib/privacy-engine";
 
 export interface LayerDefinition {
@@ -65,6 +73,8 @@ export const LAYER_DEFINITIONS: Record<LayerType, LayerDefinition> = {
     validate: (l) => {
       if (l.type !== "crop") return null;
       const r = l.rect;
+      /* v1.16.0: a missing rect is a refusal, not a crash in the gate */
+      if (!r || typeof r !== "object") return "The crop selection is missing.";
       if (!(r.w >= 1 && r.h >= 1)) return "The crop selection is empty.";
       if (l.straightenDeg < -15 || l.straightenDeg > 15)
         return "Straighten is limited to ±15°.";
@@ -96,6 +106,8 @@ export const LAYER_DEFINITIONS: Record<LayerType, LayerDefinition> = {
     validate: (l) => {
       if (l.type !== "tone") return null;
       const s: ToneSettings = l.settings;
+      /* v1.16.0: a missing settings object is a refusal, never a crash */
+      if (!s || typeof s !== "object") return "The tone settings are missing.";
       if (s.mode !== "levels" && s.mode !== "curve") return "Tone mode must be levels or curves.";
       const L = s.levels;
       const inRange = (v: number, min: number, max: number) =>
@@ -118,25 +130,30 @@ export const LAYER_DEFINITIONS: Record<LayerType, LayerDefinition> = {
     maxInstances: 4,
     orderingNote:
       "Enhancement applies to the composed image and before the output-size change — reordering it around crops would change the pixels it adjusts.",
+    /* neutral: a new Enhance layer changes nothing until the person applies
+       Auto fix or moves a slider (v1.16.0 — it used to arrive with a
+       denoise/sharpen/contrast tune already switched on) */
     defaultSettings: () => ({
       settings: {
         scale: 1,
-        denoise: 20,
-        sharpen: 45,
-        clarity: 10,
-        brightness: 3,
-        contrast: 10,
+        denoise: 0,
+        sharpen: 0,
+        clarity: 0,
+        brightness: 0,
+        contrast: 0,
         saturation: 0,
         temperature: 0,
         tint: 0,
-        autoLevels: true,
+        autoLevels: false,
       } satisfies EnhanceSettings,
     }),
     validate: (l) => {
       if (l.type !== "enhance") return null;
-      const s = l.settings;
-      const range = (v: number, min: number, max: number) =>
-        Number.isFinite(v) && v >= min && v <= max;
+      const s: EnhanceSettings = l.settings;
+      /* v1.16.0: a missing settings object is a refusal, never a crash */
+      if (!s || typeof s !== "object") return "The enhance settings are missing.";
+      const range = (v: unknown, min: number, max: number) =>
+        typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
       if (![1, 2, 4].includes(s.scale)) return "Upscaling must be 1×, 2× or 4×.";
       if (!range(s.denoise, 0, 100)) return "Denoise must be between 0 and 100.";
       if (!range(s.sharpen, 0, 100)) return "Sharpen must be between 0 and 100.";
@@ -146,6 +163,35 @@ export const LAYER_DEFINITIONS: Record<LayerType, LayerDefinition> = {
       if (!range(s.saturation, -50, 50)) return "Saturation must be between -50 and 50.";
       if (!range(s.temperature, -50, 50)) return "Temperature must be between -50 and 50.";
       if (!range(s.tint, -50, 50)) return "Tint must be between -50 and 50.";
+      /* v1.16.0: the smart auto stage and the advanced set */
+      const auto = s.auto;
+      if (auto != null) {
+        for (const key of AUTO_EFFECT_KEYS) {
+          if (auto[key] !== undefined && !range(auto[key], 0, 100))
+            return "Every auto effect takes a strength between 0 and 100.";
+        }
+        if (auto.fix !== undefined && !range(auto.fix, 0, 100)) return "Auto fix takes a strength between 0 and 100.";
+        const look = auto.look;
+        if (look != null) {
+          if (!LOOK_STYLES.includes(look.style)) return "That look is not one of the studio's looks.";
+          if (!range(look.amount, 0, 100)) return "A look takes an amount between 0 and 100.";
+        }
+      }
+      const adv = s.advanced;
+      if (adv != null) {
+        for (const key of Object.keys(ADVANCED_RANGES) as AdvancedRangeKey[]) {
+          const v = adv[key];
+          if (!range(v, ADVANCED_RANGES[key][0], ADVANCED_RANGES[key][1]))
+            return `An advanced enhance value (${key}) is outside its range.`;
+        }
+        for (const key of MIX_KEYS) {
+          const mix = adv.colorMix?.[key];
+          if (mix && !(range(mix.hue, ...MIX_RANGES.hue) && range(mix.sat, ...MIX_RANGES.sat) && range(mix.lum, ...MIX_RANGES.lum)))
+            return "A colour mix value must be between -100 and 100.";
+          const mono = adv.monoMix?.[key];
+          if (mono !== undefined && !range(mono, -100, 100)) return "A black-and-white mix value must be between -100 and 100.";
+        }
+      }
       return null;
     },
   },
@@ -162,11 +208,16 @@ export const LAYER_DEFINITIONS: Record<LayerType, LayerDefinition> = {
       const strokes: RetouchStroke[] = l.strokes;
       if (!Array.isArray(strokes)) return "Retouch strokes are missing.";
       for (const s of strokes) {
-        if (!["blur", "sharpen", "desaturate", "clone"].includes(s.mode))
-          return "A stroke has an unknown brush mode.";
+        if (!RETOUCH_MODES.includes(s.mode)) return "A stroke has an unknown brush mode.";
         if (!(s.size >= 0.002 && s.size <= 1)) return "Brush size must stay between 0.2% and 100% of the frame.";
         if (!(s.strength >= 1 && s.strength <= 100)) return "Brush strength must be between 1 and 100.";
         if (!s.points || s.points.length === 0) return "A stroke needs at least one point.";
+        if (s.hardness !== undefined && !(s.hardness >= 0 && s.hardness <= 100)) return "Brush hardness must be between 0 and 100.";
+        for (const v of [s.flow, s.opacity, s.match]) {
+          if (v !== undefined && !(v >= 0 && v <= 100)) return "Brush flow, opacity and tone match must be between 0 and 100.";
+        }
+        if (s.clip && [s.clip.x, s.clip.y, s.clip.w, s.clip.h].some((v) => !Number.isFinite(v) || v < 0 || v > 1))
+          return "A stroke's selection must stay inside the frame (0–1 coordinates).";
         if (s.mode === "clone" && (!s.cloneOffset || !Number.isFinite(s.cloneOffset.x) || !Number.isFinite(s.cloneOffset.y)))
           return "A clone stroke needs a source offset.";
       }
@@ -223,6 +274,8 @@ export const LAYER_DEFINITIONS: Record<LayerType, LayerDefinition> = {
     validate: (l) => {
       if (l.type !== "resize") return null;
       const s = l.settings;
+      /* v1.16.0: a missing settings object is a refusal, never a crash */
+      if (!s || typeof s !== "object") return "The resize settings are missing.";
       if (s.mode === "percentage" && !(s.percent >= 1 && s.percent <= 1000))
         return "Percentage must be between 1 and 1000.";
       if (s.mode === "oneSide" && s.sidePx < 1)

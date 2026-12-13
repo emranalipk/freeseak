@@ -24,7 +24,14 @@ import type { RetouchStroke } from "@/lib/retouch-engine";
 
 type NormRect = { x: number; y: number; w: number; h: number };
 
-export function InteractionOverlay() {
+export function InteractionOverlay({
+  canvasRef,
+  handActive,
+}: {
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  /* the Hand is moving the picture — this layer keeps its hands off */
+  handActive: boolean;
+}) {
   const interaction = useStudioDoc((s) => s.interaction);
   const setInteraction = useStudioDoc((s) => s.setInteraction);
   const selection = useStudioDoc((s) => s.selection);
@@ -32,26 +39,30 @@ export function InteractionOverlay() {
   const addPrivacyRegion = useStudioDoc((s) => s.addPrivacyRegion);
   const setSelection = useStudioDoc((s) => s.setSelection);
 
-  const canvasEl = typeof window !== "undefined"
-    ? window.document.querySelector<HTMLCanvasElement>("[aria-label='Image preview']")
-    : null;
+  /* the picture this layer sits on is read from the stage's own ref —
+     a page-wide query could pick up another canvas. It is read in the
+     pointer handlers only; the in-flight stroke is drawn from the
+     picture's displayed size, recorded when the stroke begins */
+  const [stage, setStage] = useState<{ w: number; h: number } | null>(null);
 
   const strokeRef = useRef<{ points: { x: number; y: number }[] } | null>(null);
   const rectRef = useRef<{ anchor: { x: number; y: number } } | null>(null);
   const [liveStroke, setLiveStroke] = useState<{ points: { x: number; y: number }[]; sizePct: number } | null>(null);
   const [liveRect, setLiveRect] = useState<NormRect | null>(null);
 
+  /* a tool draws only while its mode is on and the Hand is not */
+  const armed = interaction.mode !== "none" && !handActive;
+
   const toNorm = useCallback(
     (e: React.PointerEvent): { x: number; y: number } | null => {
-      if (!canvasEl) return null;
-      const rect = canvasEl.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return null;
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return null;
       return {
         x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
         y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)),
       };
     },
-    [canvasEl],
+    [canvasRef],
   );
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -60,6 +71,8 @@ export function InteractionOverlay() {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (interaction.mode === "retouch-brush") {
+      const box = canvasRef.current?.getBoundingClientRect();
+      if (box) setStage({ w: box.width, h: box.height });
       strokeRef.current = { points: [p] };
       setLiveStroke({ points: [p], sizePct: interaction.retouchBrush.sizePct });
     } else if (interaction.mode === "privacy-region" || interaction.mode === "select") {
@@ -129,19 +142,18 @@ export function InteractionOverlay() {
     }
   };
 
-  const showOverlay =
-    interaction.mode === "retouch-brush" || interaction.mode === "privacy-region" || interaction.mode === "select" || Boolean(selection);
+  const showOverlay = armed || Boolean(selection);
 
   return (
     <>
       {showOverlay && (
         <div
           className="absolute inset-0"
-          style={{ cursor: interaction.mode === "none" ? "default" : "crosshair" }}
+          style={{ cursor: armed ? "crosshair" : "default" }}
           data-testid="studio-interaction-overlay"
-          onPointerDown={interaction.mode === "none" ? undefined : onPointerDown}
-          onPointerMove={interaction.mode === "none" ? undefined : onPointerMove}
-          onPointerUp={interaction.mode === "none" ? undefined : onPointerUp}
+          onPointerDown={armed ? onPointerDown : undefined}
+          onPointerMove={armed ? onPointerMove : undefined}
+          onPointerUp={armed ? onPointerUp : undefined}
         >
           {/* the active selection outline (dashed) */}
           {selection && (
@@ -158,17 +170,18 @@ export function InteractionOverlay() {
           )}
           {/* the in-flight stroke — a placeholder polyline, replaced by the
               real engine render on release */}
-          {liveStroke && canvasEl && canvasEl.width > 0 && (
+          {liveStroke && stage && (
             <svg
               className="pointer-events-none absolute inset-0 h-full w-full"
-              viewBox={`0 0 ${canvasEl.width} ${canvasEl.height}`}
+              viewBox={`0 0 ${stage.w} ${stage.h}`}
+              preserveAspectRatio="none"
               aria-hidden="true"
             >
               <polyline
-                points={liveStroke.points.map((p) => `${(p.x * canvasEl.width).toFixed(1)},${(p.y * canvasEl.height).toFixed(1)}`).join(" ")}
+                points={liveStroke.points.map((p) => `${(p.x * stage.w).toFixed(1)},${(p.y * stage.h).toFixed(1)}`).join(" ")}
                 fill="none"
                 stroke="rgba(56,189,248,0.85)"
-                strokeWidth={Math.max(2, liveStroke.sizePct * canvasEl.width)}
+                strokeWidth={Math.max(2, liveStroke.sizePct * stage.w)}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 opacity={0.9}

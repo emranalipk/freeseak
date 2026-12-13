@@ -112,7 +112,14 @@ export function documentWithDrafts(doc: ImageDocument, drafts: StudioDrafts): Im
     );
   }
 
-  if (typeof drafts.cropStraighten === "number" && drafts.cropStraighten !== 0) {
+  if (
+    typeof drafts.cropStraighten === "number" &&
+    /* a draft of 0 only matters when a committed crop is tilted — it
+       must put that tilt back upright (v1.16.0: the old rule dropped a
+       zero draft, so the overlay showed 0° while the preview stayed
+       tilted) */
+    (drafts.cropStraighten !== 0 || layers.some((l) => l.type === "crop"))
+  ) {
     replaceOrInsert(
       (l): l is CropLayer => l.type === "crop",
       (l) => ({ ...l, straightenDeg: drafts.cropStraighten! }),

@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * FreeSeak Image Studio — the application frame (v1.15.02, the
- * reference interface). The studio IS the page: its own header and
- * grouped tool strip are always on, the dark stage owns the rest of
- * the viewport, and the settings/layers panels are side columns on
- * desktop, slide-over sheets on phones.
+ * FreeSeak Image Studio — the application frame (v1.15.02, the reference
+ * interface). The studio IS the page: its own header and grouped tool
+ * strip are always on, the dark stage owns the rest of the viewport, and
+ * the settings/layers panels are side columns on desktop, slide-over
+ * sheets on phones.
  *
  *   app header (brand · doc chip · privacy chip · undo/redo · open/export)
  *   tool navigation (grouped pills from the registry)
@@ -14,13 +14,19 @@
  * Intake shows the start-card centred on the same stage — no second
  * layout. The SEO article lives BELOW the app (out of the user's
  * vision — the owner's placement rule), rendered by the studio page.
+ *
+ * v1.16.0 (reliability plan): the frame owns the session's LIFETIME. An
+ * open can be cancelled, the store's notices reach the person as a
+ * toast AND the live region, a failed open is explained on the intake
+ * card it happened from, and leaving the studio suspends the stage
+ * (jobs cancelled, pixels released) without destroying the document.
  */
 
 import { useEffect, useRef } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ImageDropZone } from "@/components/tools/image-drop";
-import { useStudioDoc, studioRenderer } from "@/image-studio/document/document-store";
+import { previewEdgeForZoom, suspendStudioSession, useStudioDoc } from "@/image-studio/document/document-store";
 import { StudioHeader } from "./studio-header";
 import { ToolNavigation } from "./tool-navigation";
 import { SettingsPanel } from "./settings-panel";
@@ -34,28 +40,72 @@ export function ImageStudioWorkspace() {
   const asset = useStudioDoc((s) => s.asset);
   const drafts = useStudioDoc((s) => s.drafts);
   const compare = useStudioDoc((s) => s.compare);
+  const zoom = useStudioDoc((s) => s.zoom);
   const leftOpen = useStudioDoc((s) => s.leftOpen);
   const rightOpen = useStudioDoc((s) => s.rightOpen);
   const toggleLeft = useStudioDoc((s) => s.toggleLeft);
   const toggleRight = useStudioDoc((s) => s.toggleRight);
   const lastCommandError = useStudioDoc((s) => s.lastCommandError);
   const renderError = useStudioDoc((s) => s.renderError);
+  const notice = useStudioDoc((s) => s.notice);
   const openFile = useStudioDoc((s) => s.openFile);
+  const cancelOpen = useStudioDoc((s) => s.cancelOpen);
 
   /* ---- the preview render loop --------------------------------------
      lives in the store action (renderPreviewInto): re-renders on
-     document revision, draft changes and compare flips; stale async
-     results are discarded by sequence number inside the store. */
+     document revision, draft changes, compare flips and zoom tier; it is
+     a job — a newer preview cancels the older one, and a result is
+     painted only while its job is still current. */
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderPreviewInto = useStudioDoc((s) => s.renderPreviewInto);
+  /* a zoomed-in view asks for a sharper preview edge */
+  const zoomEdge = previewEdgeForZoom(zoom);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    void renderPreviewInto(canvas);
-  }, [renderPreviewInto, document, drafts, compare]);
+    void renderPreviewInto(canvasRef.current, { maxEdge: zoomEdge });
+  }, [renderPreviewInto, document, drafts, compare, zoomEdge]);
 
-  /* the worker dies with the session (tab close / document close) */
-  useEffect(() => () => studioRenderer().dispose(), []);
+  /* leaving the studio: stop what feeds the stage and free the preview's
+     memory. The document itself stays — coming straight back resumes. */
+  useEffect(() => () => suspendStudioSession(), []);
+
+  /* the store's notices (an open that failed, an export's result) reach
+     the person twice: visible and announced */
+  useEffect(() => {
+    if (!notice) return;
+    if (notice.kind === "success") toast.success("Export ready", { description: notice.text });
+    else if (notice.kind === "info") toast.message(notice.text);
+    else toast.error(notice.text);
+  }, [notice]);
+
+  /* keyboard: Undo / Redo / fit / 100% (Ctrl or ⌘). Never inside a field. */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      const st = useStudioDoc.getState();
+      const key = e.key.toLowerCase();
+      if (key === "z") {
+        if (!st.document) return;
+        e.preventDefault();
+        if (e.shiftKey) st.redo();
+        else st.undo();
+      } else if (key === "y") {
+        if (!st.document) return;
+        e.preventDefault();
+        st.redo();
+      } else if (key === "0") {
+        e.preventDefault();
+        st.setZoom({ mode: "fit" });
+      } else if (key === "1") {
+        e.preventDefault();
+        st.setZoom({ mode: "pct", pct: 100 });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /* phones start with both sheets closed — the stage is the screen */
   useEffect(() => {
@@ -74,6 +124,10 @@ export function ImageStudioWorkspace() {
         description: "JPG, PNG, WebP, GIF, BMP and iPhone HEIC photos are supported.",
       });
   };
+
+  /* a failed open explains itself where it happened: on the intake card
+     when nothing is open, as a toast over the current photo otherwise */
+  const intakeError = status === "intake" && notice?.kind === "error" ? notice.text : null;
 
   return (
     <section
@@ -107,13 +161,22 @@ export function ImageStudioWorkspace() {
         {/* the dark stage — intake card, loading state or the framed photo */}
         {status === "intake" ? (
           <div className="relative min-w-0 flex-1" data-testid="studio-intake">
-            <StartCard onFiles={acceptFile} />
+            <StartCard onFiles={acceptFile} error={intakeError} />
           </div>
         ) : status === "loading" || !document || !asset ? (
           <div className="grid min-w-0 flex-1 place-items-center" style={{ background: "#0E1626" }} data-testid="studio-loading">
             <div className="text-center">
               <Loader2 className="mx-auto size-6 animate-spin text-primary" aria-hidden />
               <p className="mt-2 text-[13px] font-semibold text-slate-300">Reading your photo…</p>
+              <button
+                type="button"
+                onClick={cancelOpen}
+                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-white/20 px-3 text-[13px] font-semibold text-slate-200 transition hover:bg-white/10"
+                data-testid="studio-loading-cancel"
+              >
+                <X className="size-3.5" aria-hidden />
+                Cancel
+              </button>
             </div>
           </div>
         ) : (
@@ -141,7 +204,7 @@ export function ImageStudioWorkspace() {
       </div>
       <CloseDialog />
       <p aria-live="polite" className="sr-only" data-testid="studio-live-region">
-        {lastCommandError ?? ""}
+        {lastCommandError ?? notice?.text ?? ""}
       </p>
     </section>
   );
@@ -150,10 +213,10 @@ export function ImageStudioWorkspace() {
 /**
  * the intake card on the dark stage (the reference's start state):
  * serif headline, the drop/browse/paste surface, three honest feature
- * rows and the format footnote. Drop anywhere on the stage works too —
- * the stage itself is a drop target.
+ * rows and the format footnote. A photo that failed to open is
+ * explained right above the drop surface.
  */
-function StartCard({ onFiles }: { onFiles: (_files: File[]) => void }) {
+function StartCard({ onFiles, error }: { onFiles: (_files: File[]) => void; error: string | null }) {
   return (
     <div
       className="absolute inset-0 grid place-items-center overflow-y-auto p-5"
@@ -178,6 +241,16 @@ function StartCard({ onFiles }: { onFiles: (_files: File[]) => void }) {
           document, all processed in this tab. Nothing is ever uploaded.
         </p>
 
+        {error && (
+          <p
+            className="mx-auto mt-4 max-w-[440px] rounded-[13px] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-left text-[12.5px] leading-relaxed text-foreground"
+            role="alert"
+            data-testid="studio-open-error"
+          >
+            {error}
+          </p>
+        )}
+
         <div className="mt-5 text-left">
           <ImageDropZone onFiles={onFiles} />
         </div>
@@ -186,7 +259,7 @@ function StartCard({ onFiles }: { onFiles: (_files: File[]) => void }) {
           <div className="rounded-[13px] border border-border bg-secondary px-3.5 py-3">
             <b className="block text-[12.5px] text-foreground">Drop or paste</b>
             <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">
-              Drag a photo anywhere on this stage, or press Ctrl+V after copying one.
+              Drag a photo onto this card, or press Ctrl+V after copying one.
             </span>
           </div>
           <div className="rounded-[13px] border border-border bg-secondary px-3.5 py-3">

@@ -13,7 +13,9 @@
 import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { useStudioDoc, studioRenderer } from "@/image-studio/document/document-store";
+import { useStudioDoc } from "@/image-studio/document/document-store";
+import { withDocumentRender } from "@/image-studio/document/live-render";
+import { exportFailureMessage } from "@/image-studio/export/export-manager";
 import {
   PASSPORT_SPECS,
   computePrintSheet,
@@ -30,6 +32,19 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
   return c;
+}
+
+/** canvas → PNG blob (canvas.toBlob() offers no stop of its own) */
+function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode-failed"))), "image/png"),
+  );
+}
+
+/** a stopped job explains nothing — every other failure does */
+function failureToast(err: unknown, fallback: string) {
+  if (err instanceof Error && err.name === "AbortError") return;
+  toast.error(exportFailureMessage(err) ?? fallback);
 }
 
 export function PassportSettingsPanel() {
@@ -55,42 +70,58 @@ export function PassportSettingsPanel() {
     };
   }, [spec, asset.width, asset.height, digital600, panX, panY]);
 
-  const cropCanvas = async (): Promise<HTMLCanvasElement> => {
-    const rendered = await studioRenderer().render({ source: asset.img, doc: document, mode: "export" });
-    /* the crop frame lives in SOURCE pixels; the render may differ in
-       scale (canvas cap) — map proportionally */
-    const scaleX = rendered.canvas.width / asset.width;
-    const scaleY = rendered.canvas.height / asset.height;
-    const target = digital600 && spec.id === "us-visa-51" ? { w: 600, h: 600 } : specPixels(spec);
-    const out = makeCanvas(target.w, target.h);
-    const ctx = out.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(
-      rendered.canvas,
-      frame.x * scaleX,
-      frame.y * scaleY,
-      Math.max(1, frame.w * scaleX),
-      Math.max(1, frame.h * scaleY),
-      0,
-      0,
-      out.width,
-      out.height,
-    );
-    return out;
+  /* the render only has to be sharp enough for the CROP — the frame's
+     share of the photo at the spec's pixel size. That is a fraction of
+     the export-size render this used to make for every click (and leave
+     in memory); the memory budget may shrink it further */
+  const renderEdge = (target: { w: number; h: number }): number => {
+    const longest = Math.max(asset.width, asset.height);
+    const needed = Math.max(target.w / frame.w, target.h / frame.h);
+    return Math.min(longest, Math.ceil(longest * needed));
   };
+
+  const target = digital600 && spec.id === "us-visa-51" ? { w: 600, h: 600 } : specPixels(spec);
+
+  /* one job: the pixels are leased, rendered with a signal and handed
+     straight back — nothing stays in memory after the photo is cut */
+  const cropPhoto = (): Promise<HTMLCanvasElement> =>
+    withDocumentRender(
+      document,
+      asset,
+      { label: "Passport photo", type: "sheet", policy: "full-export", maxEdge: renderEdge(target) },
+      (rendered) => {
+        /* the crop frame lives in SOURCE pixels; the render may differ in
+           scale (preview edge or canvas cap) — map proportionally */
+        const scaleX = rendered.canvas.width / asset.width;
+        const scaleY = rendered.canvas.height / asset.height;
+        const out = makeCanvas(target.w, target.h);
+        const ctx = out.getContext("2d")!;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(
+          rendered.canvas,
+          frame.x * scaleX,
+          frame.y * scaleY,
+          Math.max(1, frame.w * scaleX),
+          Math.max(1, frame.h * scaleY),
+          0,
+          0,
+          out.width,
+          out.height,
+        );
+        return out;
+      },
+    );
 
   const downloadPhoto = async () => {
     if (working) return;
     setWorking(true);
     try {
-      const canvas = await cropCanvas();
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode-failed"))), "image/png"),
-      );
+      const canvas = await cropPhoto();
+      const blob = await toPng(canvas);
       downloadBlob(blob, brandFilename(passportFileName(document.name, spec)));
       toast.success(`Passport photo saved — ${canvas.width} × ${canvas.height} px at 300 DPI.`);
-    } catch {
-      toast.error("The photo couldn't be composed — try again.");
+    } catch (err) {
+      failureToast(err, "The photo couldn't be composed — try again.");
     } finally {
       setWorking(false);
     }
@@ -100,7 +131,7 @@ export function PassportSettingsPanel() {
     if (working) return;
     setWorking(true);
     try {
-      const cell = await cropCanvas();
+      const cell = await cropPhoto();
       const layout = computePrintSheet({ w: spec.mmW, h: spec.mmH });
       if (layout.count === 0) throw new Error("no-fit");
       const sheet = makeCanvas(layout.sheetW, layout.sheetH);
@@ -119,19 +150,16 @@ export function PassportSettingsPanel() {
           ctx.strokeRect(x + 0.5, y + 0.5, layout.cellW - 1, layout.cellH - 1);
         }
       }
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        sheet.toBlob((b) => (b ? resolve(b) : reject(new Error("encode-failed"))), "image/png"),
-      );
+      const blob = await toPng(sheet);
       downloadBlob(blob, brandFilename(sheetFileName(document.name, spec)));
       toast.success(`Print sheet saved — ${layout.count} copies on a 4 × 6 sheet. Print at 100% scale.`);
-    } catch {
-      toast.error("The print sheet couldn't be composed — try a different spec or photo.");
+    } catch (err) {
+      failureToast(err, "The print sheet couldn't be composed — try a different spec or photo.");
     } finally {
       setWorking(false);
     }
   };
 
-  const target = digital600 && spec.id === "us-visa-51" ? { w: 600, h: 600 } : specPixels(spec);
   const layout = computePrintSheet({ w: spec.mmW, h: spec.mmH });
 
   return (

@@ -64,6 +64,10 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     // v0.6: vendored enhance worker — a static asset written as plain
     // browser JS, not module code (same treatment as the pdf.js workers).
     "public/enhance-worker.js",
+    // v1.16.0: the auto-effects worker — same treatment as the enhance
+    // worker: plain browser JS, loaded by scripts/test-auto-engine.ts
+    // through a harness that reads its `FreeSeakAuto` global.
+    "public/enhance-auto.js",
     // v0.6 (editor lineage): vendored Tesseract.js OCR assets
     // (worker + WASM cores) — minified vendor files served statically.
     "public/ocr/**",

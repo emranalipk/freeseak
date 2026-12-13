@@ -27,6 +27,8 @@
  * so the brand marker and the zip bundler live here exactly once.
  */
 
+import { createAbortError, isAbortError, throwIfAborted } from "./cancel";
+
 /* ------------------------------------------------------------------ */
 /* formats                                                             */
 /* ------------------------------------------------------------------ */
@@ -57,19 +59,45 @@ export interface LoadedImage {
   height: number;
 }
 
-/** decode a Blob into an <img> (object URL is revoked after decoding) */
-function imageFromBlob(blob: Blob): Promise<LoadedImage> {
+/**
+ * decode a Blob into an <img> (object URL is revoked after decoding).
+ * v1.16.0: an AbortSignal lets the Studio cancel an open in flight — the
+ * URL is revoked and the pending decode is dropped the moment the signal
+ * fires, so a superseded or cancelled open leaves no orphaned URL.
+ */
+function imageFromBlob(blob: Blob, signal?: AbortSignal): Promise<LoadedImage> {
   const url = URL.createObjectURL(blob);
   return new Promise<LoadedImage>((resolve, reject) => {
     const img = new Image();
+    let settled = false;
+    const detach = () => signal?.removeEventListener("abort", onAbort);
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      detach();
+      URL.revokeObjectURL(url);
+      img.onload = null;
+      img.onerror = null;
+      reject(err);
+    };
+    const onAbort = () => {
+      /* dropping src cancels the browser's pending decode */
+      img.src = "";
+      fail(createAbortError("Cancelled — nothing was kept."));
+    };
     img.onload = () => {
+      if (settled) return;
+      settled = true;
+      detach();
       URL.revokeObjectURL(url);
       resolve({ img, width: img.naturalWidth, height: img.naturalHeight });
     };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("decode-failed"));
-    };
+    img.onerror = () => fail(new Error("decode-failed"));
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
     img.src = url;
   });
 }
@@ -79,14 +107,18 @@ function imageFromBlob(blob: Blob): Promise<LoadedImage> {
  * chance: Safari decodes them natively; other browsers sniff the bytes and
  * fall back to the libheif wasm decoder (lazy ~2 MB, bundled with the app —
  * still nothing uploaded, still works offline once it has loaded once).
+ *
+ * `signal` (v1.16.0) cancels the decode with an AbortError.
  */
-export async function loadImageFile(file: File): Promise<LoadedImage> {
+export async function loadImageFile(file: File, signal?: AbortSignal): Promise<LoadedImage> {
+  throwIfAborted(signal);
   try {
-    return await imageFromBlob(file);
+    return await imageFromBlob(file, signal);
   } catch (err) {
+    if (isAbortError(err) || signal?.aborted) throw createAbortError("Cancelled — nothing was kept.");
     const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
     if (looksLikeHeic(head)) {
-      return decodeHeicImage(file); // throws honest HEIC-specific errors
+      return decodeHeicImage(file, signal); // throws honest HEIC-specific errors
     }
     throw err;
   }
@@ -247,14 +279,16 @@ async function loadHeicDecoder() {
 }
 
 /** decode a HEIC/HEIF photo through libheif-wasm, upright per its EXIF */
-async function decodeHeicImage(file: File): Promise<LoadedImage> {
+async function decodeHeicImage(file: File, signal?: AbortSignal): Promise<LoadedImage> {
   const decode = await loadHeicDecoder();
   if (!decode) throw new Error("heic-decoder-unavailable");
   const buffer = await file.arrayBuffer();
+  throwIfAborted(signal);
   const bytes = new Uint8Array(buffer);
   const handles = await decode({ buffer }).catch(() => {
     throw new Error("heic-decode-failed");
   });
+  throwIfAborted(signal);
   const first = handles[0];
   if (!first) throw new Error("heic-decode-failed");
   const decoded = await first.decode().catch(() => {
@@ -277,7 +311,7 @@ async function decodeHeicImage(file: File): Promise<LoadedImage> {
       "image/png",
     ),
   );
-  return imageFromBlob(blob);
+  return imageFromBlob(blob, signal);
 }
 
 /** honest, specific copy for the intake errors tools surface */
@@ -507,10 +541,27 @@ function canvasToBlob(
   canvas: HTMLCanvasElement,
   mime: OutputMime,
   quality: number,
+  signal?: AbortSignal,
 ): Promise<Blob> {
+  /* the one encode step a browser offers no real stop for — the
+     promise is settled with an AbortError and the late blob ignored */
+  if (signal?.aborted) return Promise.reject(createAbortError());
   return new Promise<Blob>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      reject(createAbortError());
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("encode-failed"))),
+      (blob) => {
+        signal?.removeEventListener("abort", onAbort);
+        if (settled) return;
+        settled = true;
+        if (blob) resolve(blob);
+        else reject(new Error("encode-failed"));
+      },
       mime,
       quality,
     );
@@ -541,8 +592,10 @@ export async function encodeImage(
 export async function encodeCanvas(
   canvas: HTMLCanvasElement,
   opts: { mime: OutputMime; quality?: number },
+  signal?: AbortSignal,
 ): Promise<EncodedImage> {
-  const blob = await canvasToBlob(canvas, opts.mime, opts.quality ?? 1);
+  throwIfAborted(signal);
+  const blob = await canvasToBlob(canvas, opts.mime, opts.quality ?? 1, signal);
   return {
     blob,
     mime: blob.type || opts.mime,

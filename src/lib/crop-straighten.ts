@@ -115,6 +115,10 @@ export function clampCrop(
  * (both already carrying whatever scale the caller applies). The preview
  * and the full-resolution download use the SAME transform maths — what
  * you crop is what you download.
+ *
+ * `target` (v1.16.0): a canvas the caller already allocated and sized —
+ * the Studio renderer passes one so every pixel buffer passes its memory
+ * budget BEFORE it exists. Without it a canvas is created as before.
  */
 export function drawTransformed(
   img: CanvasImageSource,
@@ -123,10 +127,13 @@ export function drawTransformed(
   outH: number,
   drawW: number,
   drawH: number,
+  target?: HTMLCanvasElement,
 ): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(outW));
-  canvas.height = Math.max(1, Math.round(outH));
+  const canvas = target ?? document.createElement("canvas");
+  if (!target) {
+    canvas.width = Math.max(1, Math.round(outW));
+    canvas.height = Math.max(1, Math.round(outH));
+  }
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas-unsupported");
   ctx.translate(canvas.width / 2, canvas.height / 2);

@@ -25,7 +25,7 @@ import {
   type SettingsStorage,
   type StudioSettings,
 } from "./settings";
-import { JobService } from "./jobs";
+import { studioJobs, type JobService } from "./jobs";
 import { SessionStorageService } from "./storage";
 import { platformCapabilities, type PlatformCapabilities } from "./capability";
 
@@ -49,7 +49,11 @@ export function StudioCoreProvider({ children }: { children: ReactNode }) {
   const settingsStorage = useMemo(() => browserSettingsStorage(), []);
   const [settings, setSettings] = useState<StudioSettings>(() => loadStudioSettings(settingsStorage));
   const core = useMemo<StudioCore>(() => {
-    const jobs = new JobService();
+    /* the ONE job service the studio shares (v1.16.0): previews,
+       exports and batch runs report into the same list, and a run the
+       person asked for survives the shell re-mounting — the bridge
+       hands the service out, it never owns its lifetime */
+    const jobs = studioJobs();
     const storage = new SessionStorageService();
     return {
       settings,

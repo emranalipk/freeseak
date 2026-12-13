@@ -8,30 +8,70 @@
  * shows an honest estimate from a preview-resolution search, labelled
  * as an estimate (the real search runs on the full export). No visual
  * compression layer exists.
+ *
+ * v1.16.0 (reliability plan, task 2): the estimate is a job. Leaving
+ * the panel stops one still running, the preview pixels go straight
+ * back to the budget, and a result that arrives after the settings
+ * moved on is dropped.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { useStudioDoc, studioRenderer } from "@/image-studio/document/document-store";
-import { estimateExportBytes, resolveExport } from "@/image-studio/export/export-manager";
+import { toast } from "sonner";
+import { useStudioDoc } from "@/image-studio/document/document-store";
+import { startDocumentRender } from "@/image-studio/document/live-render";
+import { exportFailureMessage, resolveExport } from "@/image-studio/export/export-manager";
+import { PREVIEW_EDGE } from "@/image-studio/rendering/render-engine";
+import { encodeCanvas } from "@/lib/image-pipeline";
 import { ApplyRow, GroupHeading, NumberField, SelectField, SliderRow } from "../controls";
 
 export function CompressSettingsPanel() {
   const document = useStudioDoc((s) => s.document)!;
-  const asset = useStudioDoc((s) => s.asset)!;
+  const asset = useStudioDoc((s) => s.asset);
   const updateExportSettings = useStudioDoc((s) => s.updateExportSettings);
   const [estimating, setEstimating] = useState(false);
   const [estimate, setEstimate] = useState<number | null>(null);
+  const estimateJob = useRef<{ cancel: (_reason?: string) => void } | null>(null);
+
+  /* leaving the panel stops its estimate — nothing else is affected */
+  useEffect(() => () => estimateJob.current?.cancel("panel-closed"), []);
 
   const s = document.exportSettings;
   const plan = resolveExport(document);
   const originalKB = Math.round(document.asset.fileSize / 1024);
 
   const runEstimate = async () => {
+    if (estimating) return;
+    const startedRevision = document.revision;
     setEstimating(true);
     try {
-      const bytes = await estimateExportBytes(document, studioRenderer(), asset.img);
+      const ticket = startDocumentRender(
+        document,
+        asset,
+        { label: "Estimating output size", type: "thumbnail", policy: "live-preview", maxEdge: PREVIEW_EDGE },
+        async (rendered, signal) => {
+          /* the sample is encoded, never kept — the search for the real
+             file size runs on the full export */
+          const enc = await encodeCanvas(
+            rendered.canvas,
+            { mime: plan.mime, quality: plan.quality ?? 0.9 },
+            signal,
+          );
+          return enc.blob.size;
+        },
+      );
+      estimateJob.current = ticket;
+      const bytes = await ticket.result;
+      estimateJob.current = null;
+      /* the settings moved on while it ran: that estimate describes a
+         document that no longer exists */
+      if (useStudioDoc.getState().document?.revision !== startedRevision) return;
       setEstimate(bytes);
+    } catch (err) {
+      estimateJob.current = null;
+      /* cancelled: nothing to explain — the person (or the panel) asked */
+      const message = exportFailureMessage(err);
+      if (message) toast.error(message);
     } finally {
       setEstimating(false);
     }
@@ -86,12 +126,13 @@ export function CompressSettingsPanel() {
       <GroupHeading>Estimate</GroupHeading>
       <button
         type="button"
-        onClick={runEstimate}
+        onClick={() => void runEstimate()}
         disabled={estimating || plan.mime === "image/png"}
         className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[12px] font-semibold text-foreground transition hover:border-primary/50 disabled:opacity-50"
+        data-testid="compress-estimate-button"
       >
         {estimating ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
-        Estimate output size
+        {estimating ? "Estimating…" : "Estimate output size"}
       </button>
       <p className="text-[11.5px] leading-relaxed text-muted-foreground" role="status" data-testid="compress-estimate">
         {estimate != null

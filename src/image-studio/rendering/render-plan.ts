@@ -19,7 +19,7 @@
  * full resolution for export).
  */
 
-import { inscribedRect, type CropRect } from "@/lib/crop-straighten";
+import { clampCrop, inscribedRect, type CropRect } from "@/lib/crop-straighten";
 import { computeResizeTarget } from "@/image-studio/engines/resize-engine";
 import type { ImageDocument, ImageLayer } from "@/image-studio/document/document-types";
 
@@ -137,21 +137,17 @@ export function planRender(doc: ImageDocument): RenderPlan {
 }
 
 /**
- * the crop overlay's coordinate space: the working dimensions a crop
- * layer's rect lives in — after transforms and any earlier crops, with
- * THIS layer's straighten tightening applied. Document-space, never
- * screen pixels (the directive's section 11.3). Returns null for
- * non-crop layers.
+ * the working dimensions a layer at `index` sees — everything before it
+ * in evaluation order applied (transforms, earlier crops, the enhance
+ * upscale, resize). The shared walk behind cropWorkspace and the
+ * document validation (v1.16.0).
  */
-export function cropWorkspace(doc: ImageDocument, layerId: string): { w: number; h: number } | null {
+export function workingDimsBefore(doc: ImageDocument, index: number): { w: number; h: number } {
   let w = doc.asset.width;
   let h = doc.asset.height;
-  for (const layer of doc.layers) {
-    if (layer.id === layerId) {
-      if (layer.type !== "crop") return null;
-      const insc = inscribedRect(w, h, layer.straightenDeg);
-      return { w: Math.floor(insc.w), h: Math.floor(insc.h) };
-    }
+  const upTo = Math.max(0, Math.min(index, doc.layers.length));
+  for (let i = 0; i < upTo; i += 1) {
+    const layer = doc.layers[i]!;
     if (!isActive(layer)) continue;
     if (layer.type === "transform") {
       if (layer.rotation === 90 || layer.rotation === 270) [w, h] = [h, w];
@@ -171,7 +167,45 @@ export function cropWorkspace(doc: ImageDocument, layerId: string): { w: number;
       }
     }
   }
-  return null;
+  return { w, h };
+}
+
+/**
+ * the crop overlay's coordinate space: the working dimensions a crop
+ * layer's rect lives in — after transforms and any earlier crops, with
+ * THIS layer's straighten tightening applied. Document-space, never
+ * screen pixels (the directive's section 11.3). Returns null for
+ * non-crop layers.
+ */
+export function cropWorkspace(doc: ImageDocument, layerId: string): { w: number; h: number } | null {
+  const index = doc.layers.findIndex((layer) => layer.id === layerId);
+  if (index === -1) return null;
+  const layer = doc.layers[index]!;
+  if (layer.type !== "crop") return null;
+  const before = workingDimsBefore(doc, index);
+  const insc = inscribedRect(before.w, before.h, layer.straightenDeg);
+  return { w: Math.max(1, Math.floor(insc.w)), h: Math.max(1, Math.floor(insc.h)) };
+}
+
+/**
+ * fit a crop selection into the area it will actually cut (v1.16.0,
+ * task 5). A straighten tilt tightens the working area; a selection
+ * drawn before the tilt can reach outside the tightened area — the
+ * renderer would clamp it silently and the document would store a rect
+ * that is not what it crops. This makes the stored rect honest using
+ * the crop engine's own clamp (size first, then position).
+ */
+export function fitCropRect(rect: CropRect, spaceW: number, spaceH: number, straightenDeg: number): CropRect {
+  const insc = inscribedRect(spaceW, spaceH, straightenDeg);
+  const w = Math.max(1, Math.floor(insc.w));
+  const h = Math.max(1, Math.floor(insc.h));
+  const finite = {
+    x: Number.isFinite(rect.x) ? rect.x : 0,
+    y: Number.isFinite(rect.y) ? rect.y : 0,
+    w: Number.isFinite(rect.w) ? rect.w : w,
+    h: Number.isFinite(rect.h) ? rect.h : h,
+  };
+  return clampCrop(finite, w, h) ?? { x: 0, y: 0, w, h };
 }
 
 /** clamp a crop rect into a workspace — the overlay and commands share this */
