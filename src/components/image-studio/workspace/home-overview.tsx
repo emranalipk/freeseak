@@ -19,6 +19,8 @@ import { FilePlus2, FolderOpen, Save } from "lucide-react";
 import { useStudioDoc, projectUnsaved } from "@/image-studio/document/document-store";
 import { planRender } from "@/image-studio/rendering/render-plan";
 import { imageToolById } from "@/image-studio/registry/tool-registry";
+import { availableOnly } from "@/lib/help/help-registry";
+import { IMAGE_STUDIO_HELP } from "@/image-studio/help";
 
 const QUICK_ACTIONS: { toolId: string; label: string; note: string }[] = [
   { toolId: "enhance-image", label: "Auto Enhance", note: "Seven one-click fixes, each with a 0–100 strength" },
@@ -45,12 +47,16 @@ export function HomeOverview() {
   const openFile = useStudioDoc((s) => s.openFile);
   const saveProjectFile = useStudioDoc((s) => s.saveProjectFile);
   const openProjectFile = useStudioDoc((s) => s.openProjectFile);
+  const openHelpCenter = useStudioDoc((s) => s.openHelpCenter);
+  const startTour = useStudioDoc((s) => s.startTour);
+  const showRecommended = useStudioDoc((s) => s.helpPreferences.showRecommendedTutorials);
   const historyDepth = useStudioDoc((s) => s.historyDepth);
   const layers = document?.layers ?? [];
   const unsaved = useStudioDoc(projectUnsaved);
   const plan = document ? planRender(document) : null;
   const openInputRef = useRef<HTMLInputElement | null>(null);
   const projectInputRef = useRef<HTMLInputElement | null>(null);
+  const recommendedTutorials = availableOnly(IMAGE_STUDIO_HELP.tours).filter((t) => t.kind === "tutorial").slice(0, 4);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto px-4 pb-6 pt-3.5" data-testid="studio-home-overview">
@@ -224,6 +230,47 @@ export function HomeOverview() {
           </li>
         ))}
       </ol>
+
+      {/* Learn Image Studio (§12.4): the tour, the docs, and the
+          recommended tutorials, honest about what exists today */}
+      <p className="mt-4 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Learn Image Studio</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="studio-home-learn">
+        <button
+          type="button"
+          onClick={() => startTour("tour-workspace")}
+          className="rounded-[10px] border border-border bg-card px-3 py-2 text-[12px] font-semibold text-foreground transition hover:border-primary/40"
+          data-testid="studio-home-tour"
+        >
+          Take the workspace tour (3 min)
+        </button>
+        <button
+          type="button"
+          onClick={() => openHelpCenter()}
+          className="rounded-[10px] border border-border bg-card px-3 py-2 text-[12px] font-semibold text-foreground transition hover:border-primary/40"
+          data-testid="studio-home-help"
+        >
+          Open the Help Center (F1)
+        </button>
+      </div>
+      {showRecommended && recommendedTutorials.length > 0 && (
+        <ul className="mt-1.5 flex flex-col gap-1" data-testid="studio-home-tutorials">
+          {recommendedTutorials.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => startTour(t.id)}
+                className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-2.5 py-2 text-left transition hover:border-primary/40"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[12px] font-semibold text-foreground">{t.title}</span>
+                  <span className="block truncate text-[10.5px] text-muted-foreground">{t.short}</span>
+                </span>
+                <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">{t.minutes}m</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

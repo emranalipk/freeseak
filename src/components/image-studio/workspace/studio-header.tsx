@@ -70,7 +70,7 @@ export function StudioHeader() {
   const saveProjectFile = useStudioDoc((s) => s.saveProjectFile);
   const setNewDocPrompt = useStudioDoc((s) => s.setNewDocPrompt);
   const setSaveAsPrompt = useStudioDoc((s) => s.setSaveAsPrompt);
-  const setHelpOpen = useStudioDoc((s) => s.setHelpOpen);
+  const openHelpCenter = useStudioDoc((s) => s.openHelpCenter);
   const unsavedProject = useStudioDoc(projectUnsaved);
   const openInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -300,7 +300,7 @@ export function StudioHeader() {
         <span className="hidden lg:inline">Reset view</span>
       </HeaderIconButton>
 
-      <HeaderIconButton onClick={() => setHelpOpen(true)} testId="studio-help" label="Help" title="Help — shortcuts and what works">
+      <HeaderIconButton onClick={() => openHelpCenter()} testId="studio-help" label="Help" title="Help — the Help Center (F1)">
         <HelpCircle className="size-4" aria-hidden />
       </HeaderIconButton>
 

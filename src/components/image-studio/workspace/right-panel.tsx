@@ -24,6 +24,7 @@ import { plannedToolById, studioTabById } from "@/image-studio/registry/studio-t
 import { ToolSettingsHost } from "./tool-settings-host";
 import { HomeOverview } from "./home-overview";
 import { LayerPropertiesPanel } from "./layer-properties";
+import { ToolHelpSection } from "./help/tool-help";
 
 export function RightPanel() {
   const selectedToolId = useStudioDoc((s) => s.selectedToolId);
@@ -96,9 +97,12 @@ function ToolSettingsPanel({
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">{description}</p>
       </div>
 
-      {/* B/C. the tool's own controls (its Apply/Reset row lives inside) */}
+      {/* B/C. the tool's own controls (its Apply/Reset row lives inside),
+          then the contextual Help & explanation section below them —
+          opening help never resets the tool or its settings (§6.4) */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3">
         <ToolSettingsHost toolId={toolId} />
+        <ToolHelpSection toolId={toolId} />
       </div>
     </div>
   );

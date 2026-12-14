@@ -127,7 +127,7 @@ check("phones start with the sheets closed, the stage is the screen", /window\.i
 check("a phone bar keeps Tools and Settings reachable", /studio-mobile-bar/.test(ws) && /Reset layout/.test(ws), true);
 check("the layout is remembered between sessions (the prefs module)", /loadWorkspacePrefs/.test(ws) && /saveWorkspacePrefs/.test(ws), true);
 check("Reset Workspace Layout restores the default panels", /resetWorkspaceLayout/.test(ws), true);
-check("the dialogs: close, help, new document, save as", [/CloseDialog/.test(ws), /HelpDialog/.test(ws), /NewDocumentDialog/.test(ws), /SaveAsDialog/.test(ws)], [true, true, true, true]);
+check("the dialogs and the help overlays: close, help center, welcome, tour, tips, new document, save as", [/CloseDialog/.test(ws), /HelpCenter/.test(ws), /WelcomeDialog/.test(ws), /TourController/.test(ws), /TipOfTheDay/.test(ws), /NewDocumentDialog/.test(ws), /SaveAsDialog/.test(ws)], [true, true, true, true, true, true, true]);
 check("no fake coming-soon in the workspace", /coming soon/i.test(ws), false);
 
 /* 10 — the project file (.fsproj): Save Project / Save As / Open Project */
@@ -135,7 +135,7 @@ const dialogs = src("src/components/image-studio/workspace/studio-dialogs.tsx");
 check("New Document builds a real blank canvas through the ordinary open path", /createElement\("canvas"\)/.test(dialogs) && /openFile\(/.test(dialogs) && /Untitled-/.test(dialogs), true);
 check("New Document warns when the current document would be replaced with unsaved work", /role="alert"/.test(dialogs) && /replaces\s+it/.test(dialogs), true);
 check("Save As renames as one undoable step, then saves", /renameDocument/.test(dialogs) && /saveProjectFile\(\)/.test(dialogs), true);
-check("Help lists real shortcuts and the honest capability map", /Ctrl\/⌘ \+ Z/.test(dialogs) && /Interface-only areas/.test(dialogs), true);
+check("the help replaces the old dialog: the header opens the Help Center (F1)", /openHelpCenter\(\)/.test(src("src/components/image-studio/workspace/studio-header.tsx")) && /F1/.test(ws), true);
 
 const projectSrc = src("src/image-studio/document/project-file.ts");
 check("a project file embeds the source photo (nothing is uploaded to reopen)", /dataUrl/.test(projectSrc) && /readAsDataURL/.test(projectSrc), true);
@@ -225,9 +225,15 @@ const scan = (dir: string) => {
 };
 scan(join(root, "src/components/image-studio"));
 check("the studio UI's only browser storage is the layout prefs module", offenders, ["src/components/image-studio/workspace/workspace-prefs.ts"]);
-check("the layout prefs store layout facts only (never the document or photos)", (() => {
+check("the layout prefs store layout and guidance facts only (never the document or photos)", (() => {
   const prefs = src("src/components/image-studio/workspace/workspace-prefs.ts");
-  return /leftOpen/.test(prefs) && !/document|layers|asset|photo/i.test(prefs.replace(/\/\*[\s\S]*?\*\//g, "").replace(/WorkspacePrefs/g, ""));
+  /* the FIELD names of the persisted shape — the privacy contract */
+  const fields = [...prefs.matchAll(/^\s{2}(\w+):/gm)].map((m) => m[1] ?? "");
+  return /leftOpen/.test(prefs) && fields.length > 8 && fields.every((f) => !/document|layer|asset|photo/i.test(f));
+})(), true);
+check("the onboarding facts persisted are the specification's own list", (() => {
+  const prefs = src("src/components/image-studio/workspace/workspace-prefs.ts");
+  return ["welcomeDone", "tourDone", "tourSkipped", "lastTourStep"].every((f) => prefs.includes(f));
 })(), true);
 check("the document store still persists nothing", /localStorage|sessionStorage|indexedDB/.test(src("src/image-studio/document/document-store.ts")), false);
 

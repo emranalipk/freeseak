@@ -43,8 +43,13 @@ import { RightPanel } from "./right-panel";
 import { CanvasArea } from "./canvas-area";
 import { StatusBar } from "./status-bar";
 import { CloseDialog } from "./close-dialog";
-import { HelpDialog, NewDocumentDialog, SaveAsDialog } from "./studio-dialogs";
+import { NewDocumentDialog, SaveAsDialog } from "./studio-dialogs";
 import { loadWorkspacePrefs, saveWorkspacePrefs } from "./workspace-prefs";
+import { HelpCenter } from "./help/help-center";
+import { WelcomeDialog } from "./help/welcome-dialog";
+import { TourController } from "./help/tour-controller";
+import { TipOfTheDay } from "./help/tips";
+import { articleForNotice } from "./help/error-help";
 
 export function ImageStudioWorkspace() {
   const status = useStudioDoc((s) => s.status);
@@ -80,7 +85,7 @@ export function ImageStudioWorkspace() {
     void renderPreviewInto(canvasRef.current, { maxEdge: zoomEdge });
   }, [renderPreviewInto, document, drafts, compare, zoomEdge]);
 
-  /* ---- the workspace layout memory (§8) -------------------------------
+  /* ---- the workspace layout memory (§8) + the guidance memory --------
      hydrate once on mount, persist on every change. This is the only
      place the studio reads or writes browser storage. */
   useEffect(() => {
@@ -93,12 +98,20 @@ export function ImageStudioWorkspace() {
       favouriteToolIds: prefs.favouriteToolIds,
       recentToolIds: prefs.recentToolIds,
       activeTab: prefs.activeTab,
+      guidanceLevel: prefs.guidanceLevel,
+      helpPreferences: prefs.helpPreferences,
+      onboarding: prefs.onboarding,
     });
     /* phones start with both sheets closed — the stage is the screen */
     if (window.innerWidth < 1024) {
       const st = useStudioDoc.getState();
       if (st.leftOpen) st.toggleLeft();
       if (st.rightOpen) st.toggleRight();
+    }
+    /* the first-time welcome (the HELP spec's §3): once, ever — the
+       onboarding facts say when; replayable from the Help Center */
+    if (!prefs.onboarding.welcomeDone) {
+      useStudioDoc.setState({ welcomeOpen: true });
     }
     const save = (s: ReturnType<typeof useStudioDoc.getState>) => {
       saveWorkspacePrefs({
@@ -109,6 +122,9 @@ export function ImageStudioWorkspace() {
         favouriteToolIds: s.favouriteToolIds,
         recentToolIds: s.recentToolIds,
         activeTab: s.activeTab,
+        guidanceLevel: s.guidanceLevel,
+        helpPreferences: s.helpPreferences,
+        onboarding: s.onboarding,
       });
     };
     useStudioDoc.subscribe(save);
@@ -120,20 +136,41 @@ export function ImageStudioWorkspace() {
   useEffect(() => () => suspendStudioSession(), []);
 
   /* the store's notices (an open that failed, an export's result) reach
-     the person twice: visible and announced */
+     the person twice: visible and announced. An error whose cause the
+     help system KNOWS gets a "Get help" action that lands on the real
+     explanation (the HELP spec's §10.4) — an unknown error simply has
+     no button, never an invented cause. */
   useEffect(() => {
     if (!notice) return;
     if (notice.kind === "success") toast.success("Export ready", { description: notice.text });
     else if (notice.kind === "info") toast.message(notice.text);
-    else toast.error(notice.text);
+    else {
+      const article = articleForNotice(notice);
+      toast.error(notice.text, {
+        ...(article
+          ? {
+              action: {
+                label: "Get help",
+                onClick: () => useStudioDoc.getState().openHelpCenter(article),
+              },
+            }
+          : {}),
+      });
+    }
   }, [notice]);
 
   /* keyboard: Undo / Redo / fit / 100% (Ctrl or ⌘). Never inside a field. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      const inField = Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable));
+      /* F1 opens the Help Center from anywhere (the HELP spec's §12.6) */
+      if (e.key === "F1") {
+        e.preventDefault();
+        useStudioDoc.getState().openHelpCenter();
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || inField) return;
       const st = useStudioDoc.getState();
       const key = e.key.toLowerCase();
       if (key === "z") {
@@ -295,9 +332,14 @@ export function ImageStudioWorkspace() {
         </button>
       </div>
       <CloseDialog />
-      <HelpDialog />
       <NewDocumentDialog />
       <SaveAsDialog />
+      {/* the Help & Guidance system (the HELP spec's §2): a separate
+          support subsystem, reachable from anywhere, never a tab */}
+      <HelpCenter />
+      <WelcomeDialog />
+      <TourController />
+      <TipOfTheDay />
       <p aria-live="polite" className="sr-only" data-testid="studio-live-region">
         {lastCommandError ?? notice?.text ?? ""}
       </p>

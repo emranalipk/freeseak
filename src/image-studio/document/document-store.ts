@@ -220,8 +220,6 @@ export interface StudioStoreState extends DirtyState {
   /* the interface specification's header dialogs (v1.16.01) */
   /** the New Document dialog (blank canvas) */
   newDocPrompt: boolean;
-  /** the Help dialog (shortcuts + the honest capability list) */
-  helpOpen: boolean;
   /** the Save As dialog (project file under a new name) */
   saveAsPrompt: boolean;
   /** the revision the document was opened in — the "pristine" mark, never moved by an export */
@@ -240,6 +238,45 @@ export interface StudioStoreState extends DirtyState {
   rendering: boolean;
   previewSeq: number;
   renderError: string | null;
+  /* ---- the Help & Guidance system (v1.16.02, the HELP.docx spec) ---- */
+  /** the Help Center drawer is open; the article it should land on, if any */
+  helpOpen: boolean;
+  helpArticleId: string | null;
+  /** the first-time welcome dialog (shown once, replayable from Help) */
+  welcomeOpen: boolean;
+  /** the running tour/tutorial: id, step, and whether it runs on a demo document */
+  tour: { activeTourId: string | null; stepIndex: number; demo: boolean };
+  /** explanation depth — affects wording, NEVER tool access (the spec's §9.3) */
+  guidanceLevel: "beginner" | "standard" | "advanced";
+  helpPreferences: StudioHelpPreferences;
+  /** the onboarding facts that persist between visits (the spec's §3.4) */
+  onboarding: StudioOnboardingState;
+}
+
+/** the Help & Guidance preference switches (the spec's §15) */
+export interface StudioHelpPreferences {
+  showTips: boolean;
+  showRecommendedTutorials: boolean;
+  showNewFeatureIntros: boolean;
+  tooltipsEnabled: boolean;
+  tooltipDelayMs: number;
+}
+
+export const DEFAULT_HELP_PREFERENCES: StudioHelpPreferences = {
+  showTips: true,
+  showRecommendedTutorials: true,
+  showNewFeatureIntros: true,
+  tooltipsEnabled: true,
+  tooltipDelayMs: 400,
+};
+
+/** what the studio remembers about the first-time experience (§3.4) */
+export interface StudioOnboardingState {
+  welcomeDone: boolean;
+  tourDone: boolean;
+  tourSkipped: boolean;
+  /** an interrupted workspace tour resumes from here */
+  lastTourStep: { tourId: string; step: number } | null;
 }
 
 export interface StudioStoreActions {
@@ -285,8 +322,25 @@ export interface StudioStoreActions {
   resetToolDraft: () => void;
   /* the interface specification's header dialogs (v1.16.01) */
   setNewDocPrompt: (_open: boolean) => void;
-  setHelpOpen: (_open: boolean) => void;
   setSaveAsPrompt: (_open: boolean) => void;
+  /* ---- the Help & Guidance system (v1.16.02) ---- */
+  /** open the Help Center, optionally landing on one article */
+  openHelpCenter: (_articleId?: string) => void;
+  closeHelpCenter: () => void;
+  /** the first-time welcome dialog */
+  setWelcomeOpen: (_open: boolean) => void;
+  /** the welcome is done (completed or skipped) — persisted */
+  completeWelcome: () => void;
+  /** start a tour/tutorial (demo = run it on a generated demonstration photo) */
+  startTour: (_tourId: string, _demo?: boolean) => void;
+  /** set the running tour's position (the controller applies each step's focus) */
+  setTourState: (_activeTourId: string | null, _stepIndex: number, _demo?: boolean) => void;
+  /** end the running tour; the workspace tour's completion is remembered */
+  endTour: (_outcome: "finished" | "skipped") => void;
+  /** beginner / standard / advanced — explanation depth only */
+  setGuidanceLevel: (_level: "beginner" | "standard" | "advanced") => void;
+  /** one Help & Guidance preference switch */
+  setHelpPreference: (_key: keyof StudioHelpPreferences, _value: boolean | number) => void;
   setDrafts: (_patch: Partial<StudioDrafts>) => void;
   clearDrafts: () => void;
   setCropDraftRect: (_rect: CropRect | null) => void;
@@ -880,6 +934,12 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
     closePrompt: false,
     newDocPrompt: false,
     helpOpen: false,
+    helpArticleId: null,
+    welcomeOpen: false,
+    tour: { activeTourId: null, stepIndex: 0, demo: false },
+    guidanceLevel: "standard",
+    helpPreferences: { ...DEFAULT_HELP_PREFERENCES },
+    onboarding: { welcomeDone: false, tourDone: false, tourSkipped: false, lastTourStep: null },
     saveAsPrompt: false,
     draftRedo: false,
     exporting: false,
@@ -1159,8 +1219,33 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
         return withDirty(s, { drafts: { ...s.drafts, [kind]: undefined }, draftRev: s.draftRev + 1 });
       }),
     setNewDocPrompt: (open) => set({ newDocPrompt: open }),
-    setHelpOpen: (open) => set({ helpOpen: open }),
     setSaveAsPrompt: (open) => set({ saveAsPrompt: open }),
+
+    /* ---- the Help & Guidance system (v1.16.02) ---- */
+    openHelpCenter: (articleId) => set({ helpOpen: true, helpArticleId: articleId ?? null }),
+    closeHelpCenter: () => set({ helpOpen: false, helpArticleId: null }),
+    setWelcomeOpen: (open) => set({ welcomeOpen: open }),
+    completeWelcome: () =>
+      set((s) => ({ welcomeOpen: false, onboarding: { ...s.onboarding, welcomeDone: true } })),
+    startTour: (tourId, demo = false) => set({ tour: { activeTourId: tourId, stepIndex: 0, demo } }),
+    setTourState: (activeTourId, stepIndex, demo) =>
+      set((s) => ({ tour: { activeTourId, stepIndex, demo: demo ?? s.tour.demo } })),
+    endTour: (outcome) =>
+      set((s) => {
+        const wasWorkspaceTour = s.tour.activeTourId === "tour-workspace";
+        return {
+          tour: { activeTourId: null, stepIndex: 0, demo: false },
+          onboarding: {
+            ...s.onboarding,
+            tourDone: wasWorkspaceTour ? outcome === "finished" : s.onboarding.tourDone,
+            tourSkipped: wasWorkspaceTour ? outcome === "skipped" : s.onboarding.tourSkipped,
+            lastTourStep: wasWorkspaceTour ? null : s.onboarding.lastTourStep,
+          },
+        };
+      }),
+    setGuidanceLevel: (level) => set({ guidanceLevel: level }),
+    setHelpPreference: (key, value) =>
+      set((s) => ({ helpPreferences: { ...s.helpPreferences, [key]: value } as StudioHelpPreferences })),
     setDrafts: (patch) => {
       set((s) => withDirty(s, { drafts: { ...s.drafts, ...patch }, draftRev: s.draftRev + 1 }));
     },

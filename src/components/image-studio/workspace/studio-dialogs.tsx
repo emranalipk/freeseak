@@ -2,7 +2,7 @@
 
 /**
  * FreeSeak Image Studio — the header dialogs (v1.16.01, the interface
- * specification §2): Help, New Document and Save As. One file, the same
+ * specification §2): New Document and Save As. One file, the same
  * hand-rolled modal shell as the close confirmation (alertdialog,
  * Escape closes, no portal dependencies) — the studio's own chrome,
  * not the site's.
@@ -10,8 +10,9 @@
  * Everything a dialog offers is real: New Document builds a blank
  * canvas on this device and opens it through the ordinary (cancellable,
  * atomic) open path; Save As renames as one undoable step and saves the
- * .fsproj project file; Help lists the real shortcuts and the honest
- * capability map — what works, and which areas are interface-only.
+ * .fsproj project file. (v1.16.02: the old Help dialog became the Help
+ * Center — workspace/help/help-center.tsx — per the HELP.docx
+ * specification.)
  */
 
 import { useState } from "react";
@@ -20,8 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import { renameDocument } from "@/image-studio/document/commands";
-import { IMAGE_TOOL_DEFINITIONS } from "@/image-studio/registry/tool-registry";
-import { STUDIO_TABS } from "@/image-studio/registry/studio-tabs";
 
 /* ------------------------------------------------------------------ */
 /* the shared shell                                                    */
@@ -55,72 +54,6 @@ function DialogShell({
         {children}
       </div>
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Help                                                                 */
-/* ------------------------------------------------------------------ */
-
-const SHORTCUTS: [string, string][] = [
-  ["Ctrl/⌘ + Z", "Undo (works across every tab — the shared history)"],
-  ["Ctrl/⌘ + Shift + Z or Ctrl/⌘ + Y", "Redo"],
-  ["Ctrl/⌘ + 0", "Fit the picture to the stage"],
-  ["Ctrl/⌘ + 1", "Show the picture at 100%"],
-  ["Space (hold)", "Hand tool — drag to pan"],
-  ["Ctrl/⌘ + wheel", "Zoom around the cursor"],
-  ["Double-click the picture", "Toggle between fit and 100%"],
-];
-
-export function HelpDialog() {
-  const helpOpen = useStudioDoc((s) => s.helpOpen);
-  const setHelpOpen = useStudioDoc((s) => s.setHelpOpen);
-  if (!helpOpen) return null;
-
-  const interfaceOnly = STUDIO_TABS.filter((t) => ["background", "filters", "effects", "text-graphics"].includes(t.id));
-
-  return (
-    <DialogShell label="FreeSeak Image Studio help" wide onClose={() => setHelpOpen(false)} testId="studio-help-dialog">
-      <h2 className="text-[15px] font-bold">Image Studio help</h2>
-
-      <p className="mt-3 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Keyboard</p>
-      <dl className="mt-1.5 flex flex-col gap-1">
-        {SHORTCUTS.map(([k, d]) => (
-          <div key={k} className="flex items-baseline justify-between gap-3">
-            <dt className="shrink-0 font-mono text-[10.5px] font-bold text-foreground">{k}</dt>
-            <dd className="text-right text-[11.5px] leading-relaxed text-muted-foreground">{d}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <p className="mt-3.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">What works today</p>
-      <ul className="mt-1.5 flex flex-col gap-0.5">
-        {IMAGE_TOOL_DEFINITIONS.map((t) => (
-          <li key={t.id} className="text-[11.5px] leading-relaxed text-muted-foreground">
-            <b className="text-foreground">{t.name}</b> — {t.description}
-          </li>
-        ))}
-      </ul>
-
-      <p className="mt-3.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Interface-only areas</p>
-      <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-        {interfaceOnly.map((t) => t.label).join(", ")} are navigable and searchable, but their
-        engines are not built yet — their tools are marked “planned” and never pretend to work.
-      </p>
-
-      <p className="mt-3.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Saving vs exporting</p>
-      <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-        Export downloads the finished picture (JPG, PNG, WebP, AVIF…). Save Project downloads a
-        .fsproj file — your photo plus every layer, reopenable here to continue editing. Both stay
-        on your device.
-      </p>
-
-      <div className="mt-4 flex justify-end">
-        <Button type="button" size="sm" onClick={() => setHelpOpen(false)}>
-          Close
-        </Button>
-      </div>
-    </DialogShell>
   );
 }
 

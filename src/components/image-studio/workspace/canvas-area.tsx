@@ -53,6 +53,9 @@ import {
 import { useStudioDoc, type ZoomState } from "@/image-studio/document/document-store";
 import { liveSource } from "@/image-studio/assets/asset-manager";
 import { planRender, type RenderPlan } from "@/image-studio/rendering/render-plan";
+import { tooltipById } from "@/lib/help/help-registry";
+import { IMAGE_STUDIO_HELP } from "@/image-studio/help";
+import { HelpTooltip } from "@/components/help/help-tooltip";
 import { CropOverlay } from "./crop-overlay";
 import { InteractionOverlay } from "./canvas-overlay";
 import { CompareToggle } from "./compare-toggle";
@@ -101,6 +104,10 @@ export function CanvasArea({
   const splitPct = useStudioDoc((s) => s.splitPct);
   const setSplitPct = useStudioDoc((s) => s.setSplitPct);
   const viewResetSeq = useStudioDoc((s) => s.viewResetSeq);
+  /* the tooltip preferences (HELP §15): two plain fields, composed locally */
+  const tooltipsEnabled = useStudioDoc((s) => s.helpPreferences.tooltipsEnabled);
+  const tooltipDelayMs = useStudioDoc((s) => s.helpPreferences.tooltipDelayMs);
+  const tipPrefs = { enabled: tooltipsEnabled, delayMs: tooltipDelayMs };
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
   const splitCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -576,11 +583,15 @@ export function CanvasArea({
           </PillButton>
           <span className="mx-1 h-5 w-px bg-white/15" aria-hidden />
           <CompareToggle dark />
-          {/* the view options (§6.1): grid, rulers, guides, checkerboard, split, full screen */}
+          {/* the view options (§6.1): grid, rulers, guides, checkerboard, split,
+              full screen — each carries its registry tooltip (HELP §5), opening
+              above the pill so it never covers the control it explains */}
           <PillButton
             onClick={() => setViewOption("grid", !viewOptions.grid)}
             ariaLabel="Composition grid over the picture"
             active={viewOptions.grid}
+            tip={tooltipFor("grid")}
+            tipPrefs={tipPrefs}
           >
             <Grid3x3 className="size-3.5" aria-hidden />
           </PillButton>
@@ -588,6 +599,8 @@ export function CanvasArea({
             onClick={() => setViewOption("rulers", !viewOptions.rulers)}
             ariaLabel="Rulers — document-pixel scales on the edges"
             active={viewOptions.rulers}
+            tip={tooltipFor("rulers")}
+            tipPrefs={tipPrefs}
           >
             <Ruler className="size-3.5" aria-hidden />
           </PillButton>
@@ -595,6 +608,8 @@ export function CanvasArea({
             onClick={() => setViewOption("guides", !viewOptions.guides)}
             ariaLabel="Rule-of-thirds guides over the picture"
             active={viewOptions.guides}
+            tip={tooltipFor("guides")}
+            tipPrefs={tipPrefs}
           >
             <Scan className="size-3.5" aria-hidden />
           </PillButton>
@@ -602,6 +617,8 @@ export function CanvasArea({
             onClick={() => setViewOption("checkerboard", !viewOptions.checkerboard)}
             ariaLabel="Transparency checkerboard background"
             active={viewOptions.checkerboard}
+            tip={tooltipFor("checkerboard")}
+            tipPrefs={tipPrefs}
           >
             <SquareDashedBottom className="size-3.5" aria-hidden />
           </PillButton>
@@ -609,10 +626,18 @@ export function CanvasArea({
             onClick={() => setViewOption("splitView", !viewOptions.splitView)}
             ariaLabel="Split comparison — original left, current right"
             active={viewOptions.splitView}
+            tip={tooltipFor("compare-split")}
+            tipPrefs={tipPrefs}
           >
             <Columns2 className="size-3.5" aria-hidden />
           </PillButton>
-          <PillButton onClick={() => void toggleFullScreen()} ariaLabel="Full screen canvas" active={fullScreen}>
+          <PillButton
+            onClick={() => void toggleFullScreen()}
+            ariaLabel="Full screen canvas"
+            active={fullScreen}
+            tip={tooltipFor("fullscreen")}
+            tipPrefs={tipPrefs}
+          >
             <Expand className="size-3.5" aria-hidden />
           </PillButton>
           <span className="ml-1.5 pr-1.5 font-mono text-[10.5px] text-slate-400" data-testid="studio-render-state">
@@ -635,18 +660,29 @@ export function CanvasArea({
   );
 }
 
+/** a view control's registry tooltip (HELP §5), if it has one */
+function tooltipFor(id: string): { term: string; definition: string; articleId?: string } | undefined {
+  const entry = tooltipById(IMAGE_STUDIO_HELP, id);
+  return entry ? { term: entry.term, definition: entry.definition, articleId: entry.articleId } : undefined;
+}
+
 function PillButton({
   onClick,
   ariaLabel,
   active = false,
   children,
+  tip,
+  tipPrefs,
 }: {
   onClick: () => void;
   ariaLabel: string;
   active?: boolean;
   children: React.ReactNode;
+  /** the registry tooltip (HELP §5), if this control has one */
+  tip?: { term: string; definition: string; articleId?: string };
+  tipPrefs?: { enabled: boolean; delayMs: number };
 }) {
-  return (
+  const button = (
     <button
       type="button"
       onClick={onClick}
@@ -659,6 +695,19 @@ function PillButton({
     >
       {children}
     </button>
+  );
+  if (!tip) return button;
+  return (
+    <HelpTooltip
+      term={tip.term}
+      definition={tip.definition}
+      side="top"
+      enabled={tipPrefs?.enabled ?? true}
+      delayMs={tipPrefs?.delayMs ?? 350}
+      {...(tip.articleId ? { onOpenArticle: () => useStudioDoc.getState().openHelpCenter(tip.articleId!) } : {})}
+    >
+      {button}
+    </HelpTooltip>
   );
 }
 
