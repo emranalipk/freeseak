@@ -22,6 +22,9 @@ const GROUPS: CategoryId[] = ["pdf", "image", "calc", "prod"];
 const PAGES = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
+  /* v1.16.04 (the master plan's retention loop): the request-a-tool
+     door — the contact page with the subject preset */
+  { href: "/contact?subject=request-a-tool", label: "Request a tool" },
   /* v1.7.0 (M0 decision 5-A): the anchors the main navigation retired stay
      reachable from the footer */
   { href: "/#why", label: "Why FreeSeak" },

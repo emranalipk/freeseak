@@ -10,7 +10,7 @@
  * print sheet with cut guides. Composed entirely on the device.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStudioDoc } from "@/image-studio/document/document-store";
@@ -50,7 +50,18 @@ function failureToast(err: unknown, fallback: string) {
 export function PassportSettingsPanel() {
   const document = useStudioDoc((s) => s.document)!;
   const asset = useStudioDoc((s) => s.asset)!;
-  const [specId, setSpecId] = useState(PASSPORT_SPECS[0]!.id);
+  /* a door may have arrived with a job whose preset seeds this panel
+     (the DGIP or the 35×45 door): read it once at mount — the job's
+     chip stays in the header, the seed does not */
+  const [specId, setSpecId] = useState(() => {
+    const job = useStudioDoc.getState().job;
+    const seed = job && job.toolId === "passport-photo" ? (job.seed as { passportSpecId?: string } | null | undefined) : null;
+    const wanted = seed?.passportSpecId;
+    return wanted && PASSPORT_SPECS.some((sp) => sp.id === wanted) ? wanted : PASSPORT_SPECS[0]!.id;
+  });
+  useEffect(() => {
+    useStudioDoc.getState().consumeJobSeed("passport-photo");
+  }, []);
   const [digital600, setDigital600] = useState(false);
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
@@ -177,7 +188,7 @@ export function PassportSettingsPanel() {
           setPanY(0);
         }}
       />
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
         {spec.note} Output: {target.w} × {target.h} px at 300 DPI.
       </p>
       {spec.id === "us-visa-51" && (
@@ -195,7 +206,7 @@ export function PassportSettingsPanel() {
       <GroupHeading>Frame position</GroupHeading>
       <SliderRow id="passport-pan-x" label="Move left / right" value={panX} min={-1} max={1} step={0.05} defaultValue={0} onChange={setPanX} />
       <SliderRow id="passport-pan-y" label="Move up / down" value={panY} min={-1} max={1} step={0.05} defaultValue={0} onChange={setPanY} />
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
         The frame keeps the spec's exact aspect — {spec.mmW} × {spec.mmH} mm — and trims nothing you move into view.
       </p>
 
@@ -214,7 +225,7 @@ export function PassportSettingsPanel() {
         {working && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
         Download print sheet ({layout.count} copies)
       </button>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
         Size and layout are exact to the published spec — lighting, head height and expression rules stay with your
         country's official guide. Everything is composed on this device; the photo is never uploaded.
       </p>

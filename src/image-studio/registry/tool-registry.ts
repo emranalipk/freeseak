@@ -82,7 +82,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     id: "enhance-image",
     name: "Enhance",
     description:
-      "Auto levels, denoise, sharpening, colour and upscaling — committed as a reversible Enhance layer over the original pixels.",
+      "Auto levels, brightness, contrast, saturation, temperature, denoise and sharpening — committed as a reversible Enhance layer over the original pixels.",
     icon: "sparkles",
     category: "adjust",
     order: 1,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { searchTools } from "@/lib/search";
-import { CATEGORY_LABEL } from "@/lib/tools";
+import { CATEGORY_LABEL } from "@/lib/tool-categories";
 import { ToolIcon } from "./tool-icon";
 
 /**

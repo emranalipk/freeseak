@@ -1,6 +1,6 @@
 {
   "name": "freeseak",
-  "version": "1.16.02",
+  "version": "1.16.04",
   "private": true,
   "scripts": {
     "dev": "next dev",

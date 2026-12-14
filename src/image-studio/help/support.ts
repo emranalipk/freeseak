@@ -282,6 +282,24 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.04",
+    date: "2026-12-14",
+    highlights: [
+      "The master plan's Wave 1: the planned-tool wall is hidden (search shows working tools only), the mobile shell arrives — canvas-first with the Tools · Adjust · Download bar, a peek/expand settings sheet, a sticky job search on Home and 44px touch targets — plus pinch-to-zoom, a skip link, a real tablist, the 12px panel text floor and the beforeunload guard.",
+      "The UI system: motion tokens (120/200/320ms), gradient sliders (Brightness, Contrast, Saturation, Temperature) over the native range control, an honest progress ring in the status bar (blue→mint, cancellable), the canvas shimmer, press feedback and the printable export receipt.",
+      "Wave 2: the researched doors — PPSC 25 KB, FPSC 30 KB, NADRA, signatures, admission photos, Daraz 1200×1200, WhatsApp/YouTube/OG presets, face-blur — with Roman Urdu on the Pakistan doors; eight proven doors earned landing pages (/doors) with OG images, WhatsApp share and full FAQs; every image tool page became a thin door into the studio (its standalone duplicate deleted, URL kept); the marla/kanal converter; autosave + recovery with a clear-data control; the batch rework (exact-KB, rename, watermark, per-file failures); the slim client search index; the enforced CSP (validated by the audit) and HSTS; the PWA service worker; and the door funnel counters.",
+    ],
+  },
+  {
+    version: "1.16.03",
+    date: "2026-12-14",
+    highlights: [
+      "The Doors system: job-named entrances that open the studio with the right tool and preset already applied — the deep-link contract (?tool=…&preset=…), validated against the registries, with the job chip in the header and a gentle notice for unknown links.",
+      "The first doors: the Pakistan form pack (DGIP 350×467, the 35×45 form photo and print sheet), compress to 20/50/100 KB, HEIC to JPG, the Daraz 1000×1000 product image, CNIC redaction, EXIF stripping, social resizing, the sellers' batch, the favicon pack and the dark-photo fix — plus the PDF application doors on the site.",
+      "The Home tab's quick actions are job doors now (the planned-tool card is gone — doors never point at tools that do not work), and the homepage and the Pakistan homepage carry job-card grids generated from the door registry.",
+    ],
+  },
+  {
     version: "1.16.02",
     date: "2026-12-14",
     highlights: [

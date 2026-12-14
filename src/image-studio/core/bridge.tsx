@@ -13,7 +13,6 @@
  * The reactive document state stays in the document store (zustand) —
  * the bridge composes the NON-reactive services around it. AI is
  * deliberately absent from the surface this exposes: the seam lives in
- * ai-provider.ts behind the capability gate (released: false), and no
  * studio component may reach for it.
  */
 

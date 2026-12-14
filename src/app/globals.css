@@ -331,6 +331,173 @@
    start no transition at all, which is what "transitions stop" always
    meant. Probes: 0 of 16 loads showed the state with this rule, 8 of 16
    without. Nothing on the site listens to transitionend. */
+
+/* ---- the motion + touch system (v1.16.04, the master plan's UI
+   system): three durations, one easing, one spring. Motion explains,
+   never entertains: every transition below is transform/opacity only —
+   no CLS, downloads never wait for an animation, and the reduced-motion
+   block at the end of this file still wins over all of it. */
+:root {
+  --motion-fast: 120ms;    /* press feedback, checkbox flips */
+  --motion-base: 200ms;    /* panels, sheet, chip entrances */
+  --motion-slow: 320ms;    /* sheet expand, tab indicator travel */
+  --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --motion-spring: cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+
+/* press feedback under 100ms: every button answers the finger before
+   the click lands (the plan's INP <100ms press rule) */
+button:active:not(:disabled),
+[role="button"]:active:not(:disabled),
+summary:active {
+  transition: transform var(--motion-fast) var(--motion-ease);
+  transform: scale(0.97);
+}
+
+/* 44px touch targets on coarse pointers — the plan's W1: controls that
+   read as taps get tap-sized hit areas without inflating the desktop */
+@media (pointer: coarse) {
+  button:not(:disabled),
+  [role="button"],
+  [role="tab"],
+  a[class*="rounded"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  select {
+    min-height: 44px;
+  }
+  input[type="range"] {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  /* small icon-only controls keep their compact LOOK but grow their
+     hit area through a transparent outline */
+  button[class*="size-"] {
+    min-height: 44px;
+    min-width: 44px;
+    background-clip: padding-box;
+  }
+}
+
+/* the sliding tab indicator (the UI system): the active tab grows its
+   own primary underline — a CSS pseudo-element, transform only,
+   reduced-motion safe, and no extra DOM inside the button */
+[data-testid^="studio-tab-"][aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 10px;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--color-primary, #226ae5);
+  transform-origin: left;
+  animation: studio-tab-grow var(--motion-base, 200ms) var(--motion-ease, ease);
+}
+@keyframes studio-tab-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-testid^="studio-tab-"][aria-current="page"]::after { animation: none; }
+}
+
+/* the canvas shimmer: an honest "recompositing" veil while a render is
+   in flight (the plan's progress system) — opacity only, reduced-motion
+   still shows the veil without the sweep */
+.studio-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgba(34, 106, 229, 0.10) 46%,
+    rgba(120, 170, 255, 0.16) 50%,
+    rgba(34, 106, 229, 0.10) 54%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: studio-sweep 1.15s linear infinite;
+}
+@keyframes studio-sweep {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+@keyframes studio-ring-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* the export receipt (the master plan's "mint check + receipt print"):
+   invisible on screen (no layout cost), the ONLY thing on paper */
+.studio-receipt {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 260px;
+}
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .studio-receipt,
+  .studio-receipt * {
+    visibility: visible !important;
+  }
+  .studio-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [style*="studio-ring-sweep"] { animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-shimmer::after {
+    animation: none;
+    background: rgba(34, 106, 229, 0.07);
+  }
+}
+
+/* the door chip's entrance (the plan's "door preset-chip animation"):
+   a slide + settle, opacity/transform only */
+@keyframes studio-job-chip-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.studio-job-chip-in {
+  animation: studio-job-chip-in var(--motion-base) var(--motion-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-job-chip-in { animation: none; }
+}
+
+/* the mobile bottom sheet: peek/expand (the plan's MobileShell). The
+   sheet's two heights animate on transform, so the canvas never
+   reflows mid-gesture */
+@keyframes studio-sheet-up {
+  from { transform: translateY(14px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.studio-sheet-in {
+  animation: studio-sheet-up var(--motion-slow) var(--motion-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-sheet-in { animation: none; }
+}
+
+/* container queries for the tool panels (W2): panel content adapts to
+   the PANEL's width, not the screen's — desktop column, mobile sheet,
+   resized narrow column, all from the same rules */
+.studio-panel-container {
+  container-type: inline-size;
+  container-name: panel;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

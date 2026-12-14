@@ -17,7 +17,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { searchTools } from "@/lib/search";
-import { CATEGORY_LABEL, TOOLS } from "@/lib/tools";
+import { SEARCH_INDEX } from "@/lib/search-index";
+import { CATEGORY_LABEL } from "@/lib/tool-categories";
 import { CONTACT_EMAIL } from "@/lib/site";
 import { useToolStore } from "@/lib/tool-store";
 import { ToolIcon } from "./tool-icon";
@@ -30,7 +31,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
 
   const { results, close } = searchTools(query.trim());
-  const items = query.trim() ? results : TOOLS;
+  const items = query.trim() ? results : SEARCH_INDEX;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

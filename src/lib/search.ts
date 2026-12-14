@@ -1,7 +1,7 @@
-import { TOOLS, type ToolDef } from "./tools";
+import { SEARCH_INDEX, type SlimTool } from "./search-index";
 
 export interface SearchResult {
-  results: ToolDef[];
+  results: SlimTool[];
   /** true when nothing matched strictly and we fell back to closest matches */
   close: boolean;
 }
@@ -28,7 +28,7 @@ export function searchAllTools(query: string): SearchResult {
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return { results: [], close: false };
 
-  const strict = TOOLS.map((tool) => {
+  const strict = SEARCH_INDEX.map((tool) => {
     const hay = (tool.name + " " + tool.short + " " + tool.keywords).toLowerCase();
     let score = 0;
     for (const tok of tokens) {
@@ -45,7 +45,7 @@ export function searchAllTools(query: string): SearchResult {
     return { results: strict.map((x) => x.tool), close: false };
   }
 
-  const loose = TOOLS.filter((tool) => {
+  const loose = SEARCH_INDEX.filter((tool) => {
     const hay = (tool.name + " " + tool.keywords).toLowerCase();
     return tokens.some((tok) => hay.includes(tok));
   });

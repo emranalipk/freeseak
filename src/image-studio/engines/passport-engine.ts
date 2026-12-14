@@ -35,6 +35,12 @@ export const PASSPORT_SPECS: PassportSpec[] = [
   { id: "ca-50x70", mmW: 50, mmH: 70, country: "Canada", label: "Canada passport — 50 × 70 mm", note: "Head 31–36 mm crown to chin; neutral expression allowed." },
   { id: "au-35x45", mmW: 35, mmH: 45, country: "Australia", label: "Australia passport — 35 × 45 mm", note: "Head 32–36 mm; plain light background." },
   { id: "cn-33x48", mmW: 33, mmH: 48, country: "China", label: "China visa — 33 × 48 mm", note: "Face 70–80% of frame width guidance; white background." },
+  /* the two Pakistan specs (v1.16.03, the Doors plan's PK form pack):
+     the sizes are the plan's own (owner-provided 2026-12-14) — the notes
+     say so, because these are the doors' source of record, not an
+     official-page citation */
+  { id: "pk-35x45", mmW: 35, mmH: 45, country: "Pakistan", label: "Pakistan passport / forms — 35 × 45 mm", note: "The common Pakistan form size (FPSC, PPSC, NTS and passport): face 60–70% of the frame, plain white or light background. Source: FreeSeak Doors Plan v1.0 (2026-12-14)." },
+  { id: "pk-dgip", mmW: 35, mmH: 46.7, country: "Pakistan", label: "Pakistan DGIP online — 350 × 467 px", note: "DGIP's online application size (350 × 467 px at 254 DPI, JPEG under 20 KB): compose here, then use the 20 KB compress door for the upload file. Source: FreeSeak Doors Plan v1.0 (2026-12-14) — re-check the portal's current rules." },
 ];
 
 /** the pixel size a spec prints at (mm → px at the print DPI) */

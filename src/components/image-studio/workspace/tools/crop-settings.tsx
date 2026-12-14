@@ -93,7 +93,7 @@ export function CropSettingsPanel() {
             type="button"
             variant="outline"
             size="sm"
-            className="h-7 px-2.5 text-[11.5px]"
+            className="h-7 px-2.5 text-[12px]"
             onClick={() => applyAspect(a.value)}
           >
             {a.label}
@@ -107,16 +107,16 @@ export function CropSettingsPanel() {
 
       <GroupHeading>Orientation</GroupHeading>
       <div className="flex flex-wrap gap-1.5">
-        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11.5px]" onClick={() => commitTransform(-90)}>
+        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" onClick={() => commitTransform(-90)}>
           <RotateCcw className="size-3" aria-hidden /> Left
         </Button>
-        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11.5px]" onClick={() => commitTransform(90)}>
+        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" onClick={() => commitTransform(90)}>
           <RotateCw className="size-3" aria-hidden /> Right
         </Button>
-        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11.5px]" aria-pressed={transformLayer?.flipH ?? false} onClick={() => commitTransform("flipH")}>
+        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" aria-pressed={transformLayer?.flipH ?? false} onClick={() => commitTransform("flipH")}>
           <FlipHorizontal className="size-3" aria-hidden /> Flip H
         </Button>
-        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11.5px]" aria-pressed={transformLayer?.flipV ?? false} onClick={() => commitTransform("flipV")}>
+        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" aria-pressed={transformLayer?.flipV ?? false} onClick={() => commitTransform("flipV")}>
           <FlipVertical className="size-3" aria-hidden /> Flip V
         </Button>
       </div>
@@ -133,7 +133,7 @@ export function CropSettingsPanel() {
         defaultValue={0}
         onChange={(v) => setDrafts({ cropStraighten: v })}
       />
-      <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
         The frame tightens as it tilts so the corners stay filled with real
         image — never white.
       </p>

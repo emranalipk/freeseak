@@ -6,6 +6,10 @@
  *   - same fee formulas (stamp duty, committee, PLRA surcharge, BOR, mutation)
  *   - same FBR withholding rules (236K / 236C, per person, by share %)
  *   - same filer-vs-non-filer savings computation
+ * v1.16.04 (owner-confirmed 14 Dec 2026): the gift-to-legal-heir case is
+ * now ONE shared case, urban and rural identical — Rs. 4,200 in 32-A
+ * fees at any value (see SR_RATES.giftHeir). This supersedes the old
+ * urban flat-stamp and rural reduced-fee branches.
  * All rates live in punjab-rates.ts — the only file that needs editing when
  * the government changes a rate. Field names mirror the original tool so the
  * two can be compared number-by-number (scripts/sr_compare.ts).
@@ -61,8 +65,7 @@ export interface SrRegistryResult {
   lh: SrYesNo;
   constructed: boolean;
   isGift: boolean;
-  gh: boolean; // gift to a legal heir (either location) — reduced-fee case
-  rgh: boolean; // rural gift to legal heir — the special reduced-fee case
+  gh: boolean; // gift to a legal heir (either location) — the shared fixed-fee case
   stamp: number;
   committee: number;
   plra: number;
@@ -115,7 +118,6 @@ export function calculateRegistry(input: SrRegistryInput): SrCalcOutcome {
   const constructed = pt === 'c';
   const isGift = deed === 'gift';
   const gh = isGift && lhVal === 'yes'; // gift to a legal heir (either location)
-  const rgh = gh && !urban; // rural gift to legal heir
 
   // --- validation (same order as the original tool) ---
   if (constructed && constrVal <= 0) return { ok: false, error: 'missingConstruction' };
@@ -136,12 +138,13 @@ export function calculateRegistry(input: SrRegistryInput): SrCalcOutcome {
   const sellers = input.sellers;
 
   // --- 32-A challan fees ---
+  // A gift to a legal heir is ONE shared case, urban and rural identical
+  // (owner-confirmed 14 Dec 2026): no stamp duty, no committee fee, the
+  // PLRA base with no surcharge at any value, plus the three normal
+  // small fixed fees — Rs. 4,200 total before other expenses.
   let stamp: number;
-  if (rgh) {
-    stamp = R.stamp.ruralGiftHeir;
-  } else if (gh) {
-    // Urban gift to legal heir: flat stamp duty, no constructed addition.
-    stamp = R.stamp.urbanGiftHeir;
+  if (gh) {
+    stamp = R.giftHeir.stamp;
   } else {
     const cfg = urban ? R.stamp.urban : R.stamp.rural;
     stamp = constructed
@@ -150,26 +153,26 @@ export function calculateRegistry(input: SrRegistryInput): SrCalcOutcome {
     stamp += total <= cfg.baseThresh ? cfg.baseLow : cfg.baseHigh;
   }
 
-  const committee = rgh
-    ? R.ruralGiftHeir.committee
+  const committee = gh
+    ? R.giftHeir.committee
     : urban
       ? R.committee.urbanRate * total
       : R.committee.ruralRate * total;
 
-  const plra = rgh
-    ? R.plra.base
+  const plra = gh
+    ? R.giftHeir.plra
     : total <= R.plra.thresh
       ? R.plra.base
       : R.plra.base + Math.ceil((total - R.plra.thresh) / R.plra.incStep) * R.plra.incAmt;
 
-  const borFee = rgh ? R.ruralGiftHeir.borFee : R.borFee;
-  const mutFee = rgh ? R.ruralGiftHeir.mutationFee : R.mutationFee;
-  const plraMut = rgh ? R.ruralGiftHeir.plraMutation : R.plraMutation;
+  const borFee = gh ? R.giftHeir.borFee : R.borFee;
+  const mutFee = gh ? R.giftHeir.mutationFee : R.mutationFee;
+  const plraMut = gh ? R.giftHeir.plraMutation : R.plraMutation;
 
   // --- FBR withholding (per person, by share) ---
   // Applies to conveyance deeds, and to gifts ONLY when the receiver is NOT
-  // a legal heir. Never applies to a gift-to-legal-heir deed (either location).
-  const fbrOk = !rgh && (deed === 'conveyance' || (isGift && lhVal === 'no'));
+  // a legal heir. Never applies to a gift-to-legal-heir deed.
+  const fbrOk = deed === 'conveyance' || (isGift && lhVal === 'no');
 
   let btTot = 0;
   const btDet: SrPartyTax[] = [];
@@ -214,7 +217,7 @@ export function calculateRegistry(input: SrRegistryInput): SrCalcOutcome {
   return {
     ok: true,
     result: {
-      landVal, constrVal, total, urban, loc, deed, pt, lh: lhVal, constructed, isGift, gh, rgh,
+      landVal, constrVal, total, urban, loc, deed, pt, lh: lhVal, constructed, isGift, gh,
       stamp, committee, plra, borFee, mutFee, plraMut, c32Tot,
       btTot, btDet, stTot, stDet, fbrTot, fbrOk,
       filerSaving, buyerSaving, sellerSaving,

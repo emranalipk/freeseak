@@ -211,7 +211,7 @@ export const IMAGE_STUDIO_TOOL_HELP: ToolHelpRecord[] = [
     ],
     relatedTools: ["retouch-image", "convert-image"],
     relatedTutorials: ["tut-save-export"],
-    keywords: ["privacy", "metadata", "exif", "gps", "location", "camera", "redact", "blur face", "pixelate", "blackout", "hide", "cover", "remove metadata", "safe share"],
+    keywords: ["privacy", "metadata", "exif", "gps", "location", "camera", "redact", "cnic", "hide cnic", "id card", "form", "blur face", "pixelate", "blackout", "hide", "cover", "remove metadata", "safe share"],
   },
   {
     toolId: "resize-image",

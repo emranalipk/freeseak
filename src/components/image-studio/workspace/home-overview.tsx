@@ -14,23 +14,35 @@
  * explains that the engine is not built yet.
  */
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { FilePlus2, FolderOpen, Save } from "lucide-react";
 import { useStudioDoc, projectUnsaved } from "@/image-studio/document/document-store";
 import { planRender } from "@/image-studio/rendering/render-plan";
-import { imageToolById } from "@/image-studio/registry/tool-registry";
 import { availableOnly } from "@/lib/help/help-registry";
 import { IMAGE_STUDIO_HELP } from "@/image-studio/help";
+import { doorById, liveDoors } from "@/lib/doors";
+import { applyDoor } from "@/image-studio/doors/apply-door";
+import { clearStudioData } from "@/image-studio/persistence/autosave";
+import { toast } from "sonner";
+import { searchTools } from "@/image-studio/registry/tool-search";
+import { STUDIO_TABS } from "@/image-studio/registry/studio-tabs";
+import { imageToolsForTab } from "@/image-studio/registry/tool-registry";
 
-const QUICK_ACTIONS: { toolId: string; label: string; note: string }[] = [
-  { toolId: "enhance-image", label: "Auto Enhance", note: "Seven one-click fixes, each with a 0–100 strength" },
-  { toolId: "plan:background:auto-removal", label: "Remove Background", note: "Not built yet — the interface is ready" },
-  { toolId: "crop-image", label: "Crop Image", note: "Drag the box, straighten, square or any ratio" },
-  { toolId: "resize-image", label: "Resize Image", note: "Percentage, exact size or a platform preset" },
-  { toolId: "compress-image", label: "Compress Image", note: "Quality or an exact KB target" },
-  { toolId: "enhance-image", label: "Improve Sharpness", note: "Detail and denoise, one reversible layer" },
-  { toolId: "retouch-image", label: "Remove Objects", note: "Heal, clone and blur brushes" },
-  { toolId: "privacy-guard", label: "Remove Metadata", note: "Inspect GPS/EXIF, redact before sharing" },
+/* quick actions are JOB DOORS now (the Doors plan's §11 D0: "Home
+ * quick actions become job doors"): the title is the job in the user's
+ * words, the note is the honest one-liner, and clicking applies the
+ * door's preset through the ordinary studio paths. The planned-tool
+ * card is gone — §12: "not doors to planned features", and D0's
+ * "hide planned-tool wall". */
+const QUICK_DOOR_IDS = [
+  "compress-to-kb",
+  "dgip-passport-photo",
+  "hide-cnic",
+  "heic-to-jpg",
+  "daraz-product-image",
+  "enhance-dark-photo",
+  "pk-form-photo",
+  "batch-sellers",
 ];
 
 const GETTING_STARTED = [
@@ -60,7 +72,14 @@ export function HomeOverview() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto px-4 pb-6 pt-3.5" data-testid="studio-home-overview">
-      <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-primary">Home</p>
+      {/* the mobile home arrangement (the master plan's W1): a STICKY
+          job search first — people arrive for jobs, not tool names —
+          searching both the door registry (the jobs) and the tools.
+          Desktop keeps its own arrangement; this block is phone-only. */}
+      <div className="sticky top-0 z-10 -mx-4 mb-2 bg-background/95 px-4 pb-2 pt-1 backdrop-blur lg:hidden" data-testid="studio-home-search">
+        <HomeJobSearch />
+      </div>
+      <p className="font-mono text-[12px] uppercase tracking-[0.22em] text-primary">Home</p>
       <h3 className="mt-1 font-serif text-[21px] font-semibold leading-[1.1] text-foreground">Document overview</h3>
 
       {/* document information + the file operations */}
@@ -68,7 +87,7 @@ export function HomeOverview() {
         {document && plan ? (
           <>
             <p className="truncate text-[13px] font-semibold text-foreground">{document.name}</p>
-            <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px]">
+            <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
               <div className="flex justify-between gap-2">
                 <dt className="text-muted-foreground">Source</dt>
                 <dd className="font-mono text-foreground">{document.asset.width} × {document.asset.height}</dd>
@@ -94,7 +113,7 @@ export function HomeOverview() {
                 <dd className="font-mono text-foreground">{Math.max(1, Math.round((asset?.file.size ?? document.asset.fileSize) / 1024))} KB</dd>
               </div>
             </dl>
-            <p className="mt-2 text-[11.5px] font-semibold text-primary" data-testid="studio-home-saved-state">
+            <p className="mt-2 text-[12px] font-semibold text-primary" data-testid="studio-home-saved-state">
               {unsaved ? "Changes exist that are in no project file yet" : "Everything you see is saved in a file you hold"}
             </p>
           </>
@@ -170,37 +189,82 @@ export function HomeOverview() {
           New document
         </button>
       </div>
-      <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+      <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
         A new blank document replaces the current one — the header's New Document asks first when
         work would be lost, and Save As keeps the editable project under a new name.
       </p>
 
-      {/* quick actions */}
-      <p className="mt-4 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Quick actions</p>
+      {/* the clear-data control (the master plan's W2): one honest
+          button — the autosaved session and every studio preference on
+          this device, gone together */}
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-[11px] border border-border bg-card px-3 py-2">
+        <span className="min-w-0 text-[12px] leading-snug text-muted-foreground">
+          Autosave keeps your last session on this device (IndexedDB). Clear it and every studio preference.
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            void clearStudioData().then(() => {
+              toast.success("Studio data cleared", { description: "The autosaved session, recents and preferences are gone from this device." });
+            });
+          }}
+          className="shrink-0 rounded-[10px] border border-border bg-secondary px-2.5 py-1.5 text-[12px] font-semibold text-foreground/80 transition hover:border-destructive/40 hover:text-foreground"
+          data-testid="studio-clear-data"
+        >
+          Clear studio data
+        </button>
+      </div>
+
+      {/* quick actions — the job doors (each click applies the door's
+          preset and shows the job chip in the header) */}
+      <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Quick actions — common jobs</p>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5" data-testid="studio-home-quick-actions">
-        {QUICK_ACTIONS.map((a) => {
-          const real = Boolean(imageToolById(a.toolId));
+        {QUICK_DOOR_IDS.map((id) => {
+          const door = doorById(id);
+          if (!door) return null;
           return (
             <button
-              key={a.label}
+              key={door.id}
               type="button"
-              onClick={() => selectTool(a.toolId)}
-              className={`rounded-[11px] border px-2.5 py-2 text-left transition ${
-                real ? "border-border bg-card hover:border-primary/40" : "border-dashed border-border bg-muted/40 hover:border-primary/30"
-              }`}
-              aria-label={`${a.label} — ${a.note}`}
+              onClick={() => applyDoor(door)}
+              className="rounded-[11px] border border-border bg-card px-2.5 py-2 text-left transition hover:border-primary/40"
+              aria-label={`${door.title} — ${door.short}`}
             >
-              <span className={`block text-[12px] font-semibold ${real ? "text-foreground" : "text-muted-foreground"}`}>{a.label}</span>
-              <span className="mt-0.5 block text-[10.5px] leading-snug text-muted-foreground">{a.note}</span>
+              <span className="block truncate text-[12px] font-semibold text-foreground" title={door.title}>
+                {door.title}
+              </span>
+              <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{door.short.slice(0, 74)}{door.short.length > 74 ? "…" : ""}</span>
             </button>
           );
         })}
       </div>
 
+      {/* the compact catalogue (the mobile home's last block): every
+          working tool in dense rows, grouped by area — the full studio
+          is one tap away, nothing hidden, nothing removed */}
+      <div className="mt-5 lg:hidden" data-testid="studio-home-catalogue">
+        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Every tool</p>
+        <div className="mt-1.5 flex flex-col gap-1">
+          {STUDIO_TABS.filter((t) => t.id !== "home" && t.id !== "layers").flatMap((t) =>
+            imageToolsForTab(t.id).map((tool) => (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => selectTool(tool.id)}
+                className="flex min-h-[44px] items-center justify-between rounded-[11px] border border-border bg-card px-3 text-left"
+              >
+                <span className="text-[12px] font-semibold text-foreground">{tool.name}</span>
+                <span className="font-mono text-[12px] uppercase text-muted-foreground">{t.label}</span>
+              </button>
+            )),
+          )}
+        </div>
+      </div>
+
       {/* suggested operations — read from the real document */}
       {document && (
         <>
-          <p className="mt-4 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Suggested for this photo</p>
+          <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Suggested for this photo</p>
           <ul className="mt-1.5 flex flex-col gap-1" data-testid="studio-home-suggestions">
             {!layers.some((l) => l.type === "enhance") && (
               <Suggestion text="No enhancement yet — Auto Enhance is the fastest first move." onClick={() => selectTool("enhance-image")} />
@@ -219,11 +283,11 @@ export function HomeOverview() {
       )}
 
       {/* getting started */}
-      <p className="mt-4 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Getting started</p>
+      <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Getting started</p>
       <ol className="mt-1.5 flex flex-col gap-1.5" data-testid="studio-home-getting-started">
         {GETTING_STARTED.map((g) => (
           <li key={g.step} className="flex gap-2 text-[12px] leading-relaxed text-muted-foreground">
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-secondary font-mono text-[10px] font-bold text-primary" aria-hidden>
+            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-secondary font-mono text-[12px] font-bold text-primary" aria-hidden>
               {g.step}
             </span>
             <span className="text-foreground/90">{g.text}</span>
@@ -233,7 +297,7 @@ export function HomeOverview() {
 
       {/* Learn Image Studio (§12.4): the tour, the docs, and the
           recommended tutorials, honest about what exists today */}
-      <p className="mt-4 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Learn Image Studio</p>
+      <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Learn Image Studio</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="studio-home-learn">
         <button
           type="button"
@@ -263,9 +327,9 @@ export function HomeOverview() {
               >
                 <span className="min-w-0">
                   <span className="block truncate text-[12px] font-semibold text-foreground">{t.title}</span>
-                  <span className="block truncate text-[10.5px] text-muted-foreground">{t.short}</span>
+                  <span className="block truncate text-[12px] text-muted-foreground">{t.short}</span>
                 </span>
-                <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground">{t.minutes}m</span>
+                <span className="shrink-0 font-mono text-[12px] text-muted-foreground">{t.minutes}m</span>
               </button>
             </li>
           ))}
@@ -286,5 +350,71 @@ function Suggestion({ text, onClick }: { text: string; onClick: () => void }) {
         {text}
       </button>
     </li>
+  );
+}
+
+/* the mobile sticky job search: doors (the jobs) AND tools, in the
+   user's words — picking a job applies its preset; picking a tool
+   selects it. The input is 44px tall on touch, labelled, and clears
+   with the × when it holds text. */
+function HomeJobSearch() {
+  const selectTool = useStudioDoc((s) => s.selectTool);
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const tools = needle ? searchTools(q).slice(0, 5) : [];
+  const doors = needle
+    ? liveDoors().filter((d) => d.studio === "image" && `${d.title} ${d.short}`.toLowerCase().includes(needle)).slice(0, 3)
+    : [];
+  const empty = needle.length > 0 && tools.length === 0 && doors.length === 0;
+
+  return (
+    <div>
+      <label htmlFor="studio-home-job-search" className="sr-only">
+        Search for a job or a tool
+      </label>
+      <div className="relative">
+        <input
+          id="studio-home-job-search"
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search a job — passport, 20 KB, HEIC…"
+          className="h-[44px] w-full rounded-[12px] border border-border bg-card pl-3.5 pr-3 text-[12px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+        />
+      </div>
+      {(tools.length > 0 || doors.length > 0 || empty) && (
+        <ul className="mt-1.5 flex flex-col gap-1 rounded-[12px] border border-border bg-card p-1.5" data-testid="studio-home-search-results">
+          {doors.map((d) => (
+            <li key={d.id}>
+              <button
+                type="button"
+                onClick={() => applyDoor(d)}
+                className="flex min-h-[44px] w-full flex-col items-start rounded-[10px] px-2.5 py-1.5 text-left transition hover:bg-secondary"
+              >
+                <span className="text-[12px] font-semibold text-foreground">{d.title}</span>
+                <span className="font-mono text-[12px] uppercase text-primary">job · {d.preset ?? "tool"}</span>
+              </button>
+            </li>
+          ))}
+          {tools.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => selectTool(t.id)}
+                className="flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left transition hover:bg-secondary"
+              >
+                <span className="text-[12px] font-semibold text-foreground">{t.name}</span>
+                <span className="font-mono text-[12px] uppercase text-muted-foreground">{t.category}</span>
+              </button>
+            </li>
+          ))}
+          {empty && (
+            <li className="px-2.5 py-2 text-[12px] text-muted-foreground">
+              Nothing matches “{q}” — try the tool names in the list below.
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
   );
 }

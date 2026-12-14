@@ -138,13 +138,13 @@ export function FaviconSettingsPanel() {
   return (
     <div className="flex flex-col gap-2" data-testid="studio-panel-favicon">
       <GroupHeading>The pack</GroupHeading>
-      <ul className="text-[11.5px] leading-relaxed text-muted-foreground">
+      <ul className="text-[12px] leading-relaxed text-muted-foreground">
         <li>{PNG_SIZES.filter((p) => p.kind !== "maskable").length} PNGs — 16 to 512 px, browser + touch + tile</li>
         <li>2 maskable Android icons (logo flattened into the safe zone)</li>
         <li>favicon.ico — a real multi-size ICO ({ICO_SIZES.join("/")} px)</li>
         <li>site.webmanifest + browserconfig.xml + the head snippet</li>
       </ul>
-      <p className="rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+      <p className="rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 text-[12px] leading-relaxed text-muted-foreground">
         The pack is built from the document as it looks right now — layers
         included. Your editing document is untouched.
       </p>
@@ -154,7 +154,7 @@ export function FaviconSettingsPanel() {
         note="A generator: it adds deliverables beside the document — no layer is created and nothing is replaced."
       />
       {generating && (
-        <p className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground" role="status">
+        <p className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground" role="status">
           <Loader2 className="size-3 animate-spin" aria-hidden />
           Building the pack…
         </p>

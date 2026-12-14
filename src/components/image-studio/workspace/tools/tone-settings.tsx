@@ -117,13 +117,13 @@ export function ToneSettingsPanel() {
           <button
             type="button"
             onClick={autoLevels}
-            className="mt-1 w-fit rounded-full border border-primary/40 bg-secondary px-3 py-1 text-[11.5px] font-bold text-secondary-foreground hover:border-primary"
+            className="mt-1 w-fit rounded-full border border-primary/40 bg-secondary px-3 py-1 text-[12px] font-bold text-secondary-foreground hover:border-primary"
             data-testid="studio-tone-auto"
           >
             Auto from histogram
           </button>
           {previewHist && (
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-[12px] leading-relaxed text-muted-foreground">
               Luma mean after settings: {Math.round(histogramMean(previewHist.l, previewHist.total))} / 255.
             </p>
           )}
@@ -138,7 +138,7 @@ export function ToneSettingsPanel() {
                 type="button"
                 onClick={() => setChannelTab(c)}
                 aria-pressed={channel === c}
-                className="flex-1 rounded-lg border border-border px-2 py-1 text-[11.5px] font-bold uppercase text-muted-foreground transition aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
+                className="flex-1 rounded-lg border border-border px-2 py-1 text-[12px] font-bold uppercase text-muted-foreground transition aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
               >
                 {c === "master" ? "RGB" : c}
               </button>
@@ -149,7 +149,7 @@ export function ToneSettingsPanel() {
             channel={channel}
             onChange={(points) => setChannel(channel, points)}
           />
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
             Click to add a point, drag to bend, double-click a point to remove. Empty curve = no change.
           </p>
         </>

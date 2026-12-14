@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageSection, StaticPage } from "@/components/site/static-page";
+import { GuideDoors } from "@/components/site/guide-doors";
 import {
   OPERATOR_NAME,
   SITE_NAME,
@@ -124,7 +125,8 @@ export default function OnlinePhotoEditorGuidePage() {
             the whole point.
           </p>
         </PageSection>
-      </StaticPage>
+            <GuideDoors slug="online-photo-editor-without-upload" />
+    </StaticPage>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}

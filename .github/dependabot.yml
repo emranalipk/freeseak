@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # the site's runtime dependencies (Next, React, pdf-lib, qrcode …)
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    groups:
+      # patch and minor updates ride together; a major waits for its own PR
+      patch-and-minor:
+        update-types:
+          - "patch"
+          - "minor"
+  # the Playwright/CI toolchain
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

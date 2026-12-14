@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { StudioCoreProvider } from "@/image-studio/core/bridge";
 import { ImageStudioWorkspace } from "@/components/image-studio/workspace/image-studio-workspace";
+import { StudioBootstrap } from "./studio-bootstrap";
 import { CATEGORY_SLUG } from "@/lib/tools";
 import { studioImageTools } from "@/lib/studio";
 import { SITE_URL } from "@/lib/site";
@@ -73,6 +74,7 @@ export function StudioPage() {
       {/* ---- the application frame: the tool covers the full screen ---- */}
       <div className="flex h-[100dvh] flex-col overflow-hidden" data-testid="studio-app-frame">
         <StudioCoreProvider>
+          <StudioBootstrap />
           <ImageStudioWorkspace />
         </StudioCoreProvider>
       </div>

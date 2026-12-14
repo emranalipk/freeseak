@@ -6,8 +6,6 @@ import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { TOOLS } from "@/lib/tools";
 import {
-  CF_ANALYTICS_TOKEN,
-  GOOGLE_TAG_ID,
   IS_PREVIEW,
   SITE_NAME,
   SITE_URL,
@@ -120,38 +118,6 @@ export default function RootLayout({
           <Toaster position="bottom-center" />
         </ThemeProvider>
 
-        {/* v0.3: Cloudflare Web Analytics — cookieless, so it fits the
-            privacy promise. Rendered only when a token is set in
-            src/lib/site.ts. */}
-        {CF_ANALYTICS_TOKEN ? (
-          <Script
-            defer
-            src="https://static.cloudflareinsights.com/beacon.min.js"
-            strategy="afterInteractive"
-            data-cf-beacon={JSON.stringify({ token: CF_ANALYTICS_TOKEN })}
-          />
-        ) : null}
-
-        {/* Launch day (Nov 2026): Google Analytics (GA4) — the Google tag
-            (gtag.js). Rendered only when GOOGLE_TAG_ID is set in
-            src/lib/site.ts. Counts pageviews only; files and text typed
-            into tools are never part of it (privacy policy §3). */}
-        {GOOGLE_TAG_ID ? (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_TAG_ID}`}
-              strategy="afterInteractive"
-            />
-            <Script id="ga-init" strategy="afterInteractive">
-              {`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', '${GOOGLE_TAG_ID}');
-              `}
-            </Script>
-          </>
-        ) : null}
       </body>
     </html>
   );

@@ -84,7 +84,7 @@ const faqs = [
   },
   {
     q: "What is the stamp duty rate in Punjab?",
-    a: `1% of the property value for non-constructed property, plus a small base fee (Rs. 500 for values up to Rs. 5 lakh, Rs. 1,000 above). For constructed property, stamp duty is 1% of the combined land + construction value plus 2% of the land value alone, plus the same base fee. A gift of rural land to a legal heir is the special case: a flat Rs. 1,000 stamp duty with the mutation-side fees waived.`,
+    a: `1% of the property value for non-constructed property, plus a small base fee (Rs. 500 for values up to Rs. 5 lakh, Rs. 1,000 above). For constructed property, stamp duty is 1% of the combined land + construction value plus 2% of the land value alone, plus the same base fee. A gift to a legal heir is the special case: no stamp duty at all — see the gift question below for the full breakdown.`,
   },
   {
     q: "What is the CVT rate in Punjab — is it included?",
@@ -100,7 +100,7 @@ const faqs = [
   },
   {
     q: "What is the registry cost for a gift to a legal heir?",
-    a: `Far less than a sale. An urban gift to a legal heir pays a flat Rs. 1,000 stamp duty instead of the percentage rates, FBR's 236K/236C withholding does not apply, and a rural gift to a legal heir goes further — the district council, BOR and mutation-side fees are waived entirely, leaving just the flat stamp duty and the PLRA fee. The estimator applies all of these exemptions automatically once you pick Gift + legal heir.`,
+    a: `Far less than a sale — and the same in urban and rural Punjab. A gift to a legal heir pays no stamp duty and no district council fee: just the PLRA fee (Rs. 3,600), the Board of Revenue fee (Rs. 100), the mutation fee (Rs. 300) and the PLRA mutation fee (Rs. 200) — a fixed Rs. 4,200 in 32-A challan fees at any property value. FBR's 236K/236C withholding never applies to this deed. The estimator applies all of these automatically once you pick Gift + legal heir.`,
   },
   {
     q: "Who charges each fee on the 32-A challan?",
@@ -161,10 +161,11 @@ export default function Page() {
             </li>
           </ul>
           <p>
-            Gifts are treated differently: an urban gift to a legal heir pays a flat Rs. 1,000
-            stamp duty and skips the FBR taxes entirely, and a rural gift to a legal heir is
-            reduced further — the council, BOR and mutation-side fees are waived. The estimator
-            applies every one of these special cases automatically.
+            Gifts are treated differently: a gift to a legal heir — urban or rural — pays no
+            stamp duty, no district council fee and no FBR taxes: a fixed Rs. 4,200 in 32-A
+            fees at any property value (PLRA Rs. 3,600 + BOR Rs. 100 + mutation Rs. 300 + PLRA
+            mutation Rs. 200). The estimator applies every one of these special cases
+            automatically.
           </p>
         </PageSection>
 

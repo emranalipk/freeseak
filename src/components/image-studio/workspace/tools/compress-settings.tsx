@@ -116,7 +116,7 @@ export function CompressSettingsPanel() {
             onChange={(v) => updateExportSettings({ targetKB: v >= 1 ? Math.round(v) : null })}
             suffix="KB"
           />
-          <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
             The engine searches the quality ladder at export — and shrinks the
             dimensions only if even the floor quality can't fit.
           </p>
@@ -134,7 +134,7 @@ export function CompressSettingsPanel() {
         {estimating ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
         {estimating ? "Estimating…" : "Estimate output size"}
       </button>
-      <p className="text-[11.5px] leading-relaxed text-muted-foreground" role="status" data-testid="compress-estimate">
+      <p className="text-[12px] leading-relaxed text-muted-foreground" role="status" data-testid="compress-estimate">
         {estimate != null
           ? `≈ ${(estimate / 1024).toFixed(0)} KB from a preview-resolution sample — the export searches the real file.`
           : `Original: ${originalKB} KB${plan.mime === "image/png" ? " · PNG is lossless — quality doesn't apply." : ""}`}

@@ -71,6 +71,8 @@ export function StudioHeader() {
   const setNewDocPrompt = useStudioDoc((s) => s.setNewDocPrompt);
   const setSaveAsPrompt = useStudioDoc((s) => s.setSaveAsPrompt);
   const openHelpCenter = useStudioDoc((s) => s.openHelpCenter);
+  const job = useStudioDoc((s) => s.job);
+  const dismissJob = useStudioDoc((s) => s.dismissJob);
   const unsavedProject = useStudioDoc(projectUnsaved);
   const openInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -218,6 +220,32 @@ export function StudioHeader() {
               data-testid="studio-unsaved-dot"
             />
           )}
+        </div>
+      )}
+      {/* the job chip (the Doors plan's §6 arrival state): the job a door
+          opened the studio with, in the header so the person knows they
+          are in the right place — and dismissible, because a door is an
+          entrance, not a cage */}
+      {job && (
+        <div
+          className="studio-job-chip-in mx-auto flex min-w-0 items-center gap-1.5 rounded-full border border-primary/45 bg-primary/10 px-2.5 py-1"
+          data-testid="studio-job-chip"
+          title={`Job: ${job.title} — opened by a door link; dismiss it any time`}
+        >
+          <span className="grid size-[18px] shrink-0 place-items-center rounded-full bg-primary font-mono text-[9px] font-bold uppercase text-primary-foreground" aria-hidden>
+            J
+          </span>
+          <span className="min-w-0 max-w-[220px] truncate text-[11px] font-semibold text-foreground">{job.title}</span>
+          <button
+            type="button"
+            onClick={() => dismissJob()}
+            aria-label="Leave the job and use the full studio"
+            title="Leave the job and use the full studio"
+            className="grid size-[18px] shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+            data-testid="studio-job-dismiss"
+          >
+            <X className="size-3" aria-hidden />
+          </button>
         </div>
       )}
       {busy && (

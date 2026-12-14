@@ -9,7 +9,7 @@
  * tools of the selected functional area, never the whole catalogue.
  * Real tools come from the tool registry; the specification's groups
  * whose engines FreeSeak does not ship yet render in place, clearly
- * disabled and honestly labelled (never presented as available).
+ * its tool lands, not before (the master plan's W1 honesty).
  *
  * Behaviours (§4.2): collapsible categories, cross-tab search (finding
  * "Brightness" on the Transform tab says it lives in Edit and navigates
@@ -41,7 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import { imageToolsForTab, imageToolById } from "@/image-studio/registry/tool-registry";
-import { PLANNED_TAB_CATEGORIES, studioTabById, type StudioTabId } from "@/image-studio/registry/studio-tabs";
+import { studioTabById, type StudioTabId } from "@/image-studio/registry/studio-tabs";
 import { searchTools, TOOL_SEARCH_ENTRIES } from "@/image-studio/registry/tool-search";
 import { setLayerState, removeLayer, duplicateLayer, reorderLayer, renameLayer } from "@/image-studio/document/commands";
 import { LAYER_DEFINITIONS } from "@/image-studio/registry/layer-registry";
@@ -60,7 +60,7 @@ export function LeftPanel() {
       <div className="flex-none border-b border-border px-3.5 pb-2.5 pt-3" data-testid="studio-left-panel-header">
         <div className="flex items-center gap-1.5">
           <StudioTabIcon tabId={tab.id} className="size-3.5 text-primary" aria-hidden />
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-foreground" data-testid="studio-left-panel-area">
+          <p className="font-mono text-[12px] font-bold uppercase tracking-[0.2em] text-foreground" data-testid="studio-left-panel-area">
             {tab.label}
           </p>
         </div>
@@ -109,7 +109,7 @@ function SearchResults({ query }: { query: string }) {
   if (results.length === 0) {
     return (
       <p className="px-4 py-3 text-[12.5px] leading-relaxed text-muted-foreground" data-testid="studio-search-empty">
-        No tool matches “{query}”. {TOOL_SEARCH_ENTRIES.length} tools are searched — every tab, including the ones not built yet.
+        No tool matches “{query}”. {TOOL_SEARCH_ENTRIES.length} tools are searched — every tab, every working tool.
       </p>
     );
   }
@@ -121,23 +121,18 @@ function SearchResults({ query }: { query: string }) {
         const tab = studioTabById(r.tab);
         return (
           <li key={r.id}>
-            <div
-              className={`flex items-center gap-1.5 rounded-[10px] border px-2.5 py-2 ${r.available ? "border-border bg-card" : "border-dashed border-border bg-muted/40"}`}
-            >
+            <div className="flex items-center gap-1.5 rounded-[10px] border border-border bg-card px-2.5 py-2">
               <button
                 type="button"
                 onClick={() => selectTool(r.id)}
                 className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                title={r.available ? `${r.category} — ${tab.label} tab` : `Not available yet — it belongs to the ${tab.label} tab`}
+                title={`${r.category} — ${tab.label} tab`}
               >
                 <ImageToolIcon toolId={r.id} className="size-4 shrink-0 text-primary" aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-[12.5px] font-semibold ${r.available ? "text-foreground" : "text-muted-foreground"}`}>
-                    {r.name}
-                  </span>
-                  <span className="block truncate font-mono text-[9.5px] uppercase tracking-wide text-muted-foreground">
+                  <span className="block truncate text-[12.5px] font-semibold text-foreground">{r.name}</span>
+                  <span className="block truncate font-mono text-[12px] uppercase tracking-wide text-muted-foreground">
                     {tab.label} · {r.category}
-                    {!r.available && " · not built yet"}
                   </span>
                 </span>
               </button>
@@ -162,7 +157,7 @@ function SearchResults({ query }: { query: string }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* the tab's body: favourites, recent, real categories, planned ones  */
+/* the tab's body: favourites, recent, real categories               */
 /* ------------------------------------------------------------------ */
 
 function TabToolsBody({ tab }: { tab: StudioTabId }) {
@@ -182,19 +177,14 @@ function TabToolsBody({ tab }: { tab: StudioTabId }) {
     });
   };
 
+  /* group the real tools by their registry panel label — planned tools
+     are gone from the panels (the master plan's W1: hide the wall) */
   const realTools = imageToolsForTab(tab);
-  const planned = PLANNED_TAB_CATEGORIES[tab] ?? [];
-
-  /* group the real tools by their registry panel label */
-  const groups: { label: string; note?: string; tools: { id: string; name: string; available: boolean }[] }[] = [];
+  const groups: { label: string; note?: string; tools: { id: string; name: string }[] }[] = [];
   for (const t of realTools) {
     const existing = groups.find((g) => g.label === t.panel);
-    if (existing) existing.tools.push({ id: t.id, name: t.name, available: true });
-    else groups.push({ label: t.panel, tools: [{ id: t.id, name: t.name, available: true }] });
-  }
-  for (const p of planned) {
-    if (p.tools.length > 0) groups.push({ label: p.category, note: p.note, tools: p.tools.map((t) => ({ id: t.id, name: t.name, available: false as const })) });
-    else groups.push({ label: p.category, note: p.note, tools: [] });
+    if (existing) existing.tools.push({ id: t.id, name: t.name });
+    else groups.push({ label: t.panel, tools: [{ id: t.id, name: t.name }] });
   }
 
   const recent = recentToolIds.map((id) => imageToolById(id)).filter((t): t is NonNullable<typeof t> => Boolean(t)).slice(0, 5);
@@ -228,13 +218,12 @@ function TabToolsBody({ tab }: { tab: StudioTabId }) {
                 name={t.name}
                 selected={t.id === selectedToolId}
                 onSelect={selectTool}
-                available={t.available}
-                starred={t.available && favouriteToolIds.includes(t.id)}
+                starred={favouriteToolIds.includes(t.id)}
                 onStar={toggleFavourite}
               />
             ))}
             {g.tools.length === 0 && !g.note && (
-              <p className="px-2.5 py-1.5 text-[11.5px] leading-relaxed text-muted-foreground">Nothing here yet.</p>
+              <p className="px-2.5 py-1.5 text-[12px] leading-relaxed text-muted-foreground">Nothing here yet.</p>
             )}
           </ToolCategory>
         );
@@ -278,11 +267,11 @@ function ToolCategory({
         ) : (
           <ChevronLeft className="size-3.5 text-muted-foreground" aria-hidden />
         )}
-        <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
+        <span className="text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
       </button>
       {!collapsed && (
         <>
-          {note && <p className="px-2.5 pb-1 text-[11px] leading-relaxed text-muted-foreground">{note}</p>}
+          {note && <p className="px-2.5 pb-1 text-[12px] leading-relaxed text-muted-foreground">{note}</p>}
           <div className="flex flex-col gap-0.5 pb-1">{children}</div>
         </>
       )}
@@ -295,7 +284,6 @@ function ToolRow({
   name,
   selected,
   onSelect,
-  available = true,
   starred,
   onStar,
 }: {
@@ -303,44 +291,34 @@ function ToolRow({
   name: string;
   selected: boolean;
   onSelect: (_id: string) => void;
-  available?: boolean;
   starred?: boolean;
   onStar: (_id: string) => void;
 }) {
   return (
     <div
       className={`flex items-center gap-1.5 rounded-[10px] border px-2 py-1.5 transition ${
-        selected && available ? "border-primary bg-secondary/70" : available ? "border-transparent bg-card hover:border-primary/40" : "border-dashed border-border bg-muted/40"
+        selected ? "border-primary bg-secondary/70" : "border-transparent bg-card hover:border-primary/40"
       }`}
       data-testid="studio-tool-row"
     >
       <button
         type="button"
         onClick={() => onSelect(id)}
-        aria-pressed={selected && available}
-        aria-disabled={!available || undefined}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed"
-        title={available ? undefined : "Not built yet — it arrives with the tools phase; the interface is ready for it."}
+        aria-pressed={selected}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
       >
-        <ImageToolIcon toolId={id} className={`size-4 shrink-0 ${available ? "text-primary" : "text-muted-foreground"}`} aria-hidden />
-        <span className={`min-w-0 flex-1 truncate text-[12.5px] font-semibold ${available ? "text-foreground" : "text-muted-foreground"}`}>{name}</span>
-        {!available && (
-          <span className="shrink-0 rounded-full border border-border px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wide text-muted-foreground" data-testid="studio-planned-badge">
-            planned
-          </span>
-        )}
+        <ImageToolIcon toolId={id} className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">{name}</span>
       </button>
-      {available && (
-        <button
-          type="button"
-          onClick={() => onStar(id)}
-          aria-label={starred ? `Unfavourite ${name}` : `Favourite ${name}`}
-          aria-pressed={starred || undefined}
-          className="shrink-0 text-muted-foreground transition hover:text-primary"
-        >
-          <Star className={`size-3.5 ${starred ? "fill-primary text-primary" : ""}`} aria-hidden />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => onStar(id)}
+        aria-label={starred ? `Unfavourite ${name}` : `Favourite ${name}`}
+        aria-pressed={starred || undefined}
+        className="shrink-0 text-muted-foreground transition hover:text-primary"
+      >
+        <Star className={`size-3.5 ${starred ? "fill-primary text-primary" : ""}`} aria-hidden />
+      </button>
     </div>
   );
 }
@@ -385,10 +363,10 @@ function LayersTabBody() {
       {document && (
         <div className="mt-1 px-1">
           <div className="rounded-[13px] border border-border bg-secondary px-3.5 py-3" data-testid="studio-receipt">
-            <p className="flex items-baseline justify-between font-mono text-[10px] font-bold tracking-[0.14em] text-foreground">
+            <p className="flex items-baseline justify-between font-mono text-[12px] font-bold tracking-[0.14em] text-foreground">
               FREESEAK <span className="text-[8.5px] text-muted-foreground">PAID IN FULL</span>
             </p>
-            <p className="mt-1.5 flex items-baseline justify-between text-[11.5px] text-muted-foreground">
+            <p className="mt-1.5 flex items-baseline justify-between text-[12px] text-muted-foreground">
               <span>Edits this session</span>
               <span className="font-mono font-bold text-foreground">{historyDepth.past}</span>
             </p>
@@ -440,7 +418,7 @@ function LayerListInner({
         <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-muted-foreground">
           {document.asset.fileName}
         </span>
-        <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wide text-secondary-foreground">
+        <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[12px] font-bold uppercase tracking-wide text-secondary-foreground">
           Source
         </span>
       </div>
@@ -494,7 +472,7 @@ function LayerListInner({
                   {layer.name}
                 </button>
               )}
-              <span className="font-mono text-[9.5px] uppercase text-muted-foreground">{layer.type}</span>
+              <span className="font-mono text-[12px] uppercase text-muted-foreground">{layer.type}</span>
             </div>
             <div className="mt-1 flex items-center gap-0.5">
               <IconAction label={layer.visible ? "Hide layer" : "Show layer"} onAct={() => act(() => runCommand((doc) => setLayerState(doc, layer.id, { visible: !layer.visible }), layer.visible ? `Hide “${layer.name}”` : `Show “${layer.name}”`))}>

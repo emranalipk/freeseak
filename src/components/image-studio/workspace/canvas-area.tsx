@@ -263,6 +263,46 @@ export function CanvasArea({
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
+    /* pinch-to-zoom (the master plan's W1): two live pointers measure
+       their span; the delta from the gesture's start span scales the
+       zoom around the gesture's midpoint. It composes with the wheel
+       zoom — same store path, same fit-reset — and never fights a
+       single-pointer drag (this handler only acts on exactly two). */
+    const active = new Map<number, { x: number; y: number }>();
+    let pinchStart: { span: number; pct: number; cx: number; cy: number } | null = null;
+    const spanOf = () => {
+      const pts = [...active.values()];
+      return { span: Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y), cx: (pts[0]!.x + pts[1]!.x) / 2, cy: (pts[0]!.y + pts[1]!.y) / 2 };
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (active.size >= 2) return;
+      active.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (active.size === 2) {
+        const { span, cx, cy } = spanOf();
+        const st = useStudioDoc.getState();
+        const pct = st.zoom.mode === "pct" ? st.zoom.pct : (st.fittedPct ?? 100);
+        pinchStart = { span: Math.max(1, span), pct, cx, cy };
+      }
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!active.has(e.pointerId)) return;
+      active.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (active.size === 2 && pinchStart) {
+        const { span } = spanOf();
+        const next = Math.min(3200, Math.max(10, Math.round((pinchStart.pct * span) / pinchStart.span)));
+        const st = useStudioDoc.getState();
+        st.setZoom({ mode: "pct", pct: next });
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      active.delete(e.pointerId);
+      if (active.size < 2) pinchStart = null;
+    };
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointercancel", onPointerUp);
+
     const onWheel = (e: WheelEvent) => {
       const st = useStudioDoc.getState();
       if (e.ctrlKey || e.metaKey) {
@@ -282,7 +322,13 @@ export function CanvasArea({
       );
     };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointercancel", onPointerUp);
+    };
   }, [fittedPct, zoomTo, setPan, viewKey]);
 
   /* ---- full screen (§6.1) ------------------------------------------- */
@@ -393,13 +439,14 @@ export function CanvasArea({
     <main
       id="studio-stage"
       ref={stageRef}
-      className="relative min-w-0 flex-1 overflow-hidden"
+      className={`relative min-w-0 flex-1 overflow-hidden${rendering ? " studio-shimmer" : ""}`}
       style={{
         background:
           "radial-gradient(900px 520px at 50% 38%, rgba(34,106,229,0.14), transparent 65%), radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1px), #0E1626",
         backgroundSize: "auto, 26px 26px, auto",
       }}
       data-testid="studio-stage"
+      data-rendering={rendering ? "true" : undefined}
       onDragEnter={onStageDragEnter}
       onDragOver={(e) => e.preventDefault()}
       onDragLeave={onStageDragLeave}

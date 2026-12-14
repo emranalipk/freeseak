@@ -70,4 +70,15 @@ export const ROUTE_DATES: Record<string, string> = {
   terms: "2026-12-10", // v1.8.0 M3: shared-shell restyle
   disclaimer: "2026-12-10", // v1.8.0 M3: shared-shell restyle
   guides: "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  /* v1.16.04 (the master-plan release): the marla converter + the door landing pages */
+  "tools/marla-kanal-converter": "2026-12-14",
+  "doors/dgip-passport-photo": "2026-12-14",
+  "doors/ppsc-photo-cnic-front": "2026-12-14",
+  "doors/fpsc-photo-30kb": "2026-12-14",
+  "doors/compress-image-to-20kb-50kb-100kb": "2026-12-14",
+  "doors/heic-to-jpg-no-upload": "2026-12-14",
+  "doors/daraz-product-image-1200x1200": "2026-12-14",
+  "doors/hide-cnic-number-in-photo": "2026-12-14",
+  "doors/cnic-front-back-one-pdf": "2026-12-14",
+  doors: "2026-12-14",
 };

@@ -56,6 +56,16 @@ export class CorruptPdfError extends Error {
   }
 }
 
+/** v1.16.04: the honest page-count guard (2000 pages is the ceiling) */
+export class PageLimitError extends Error {
+  readonly pageCount: number;
+  constructor(pageCount: number) {
+    super("page limit");
+    this.name = "PageLimitError";
+    this.pageCount = pageCount;
+  }
+}
+
 /**
  * Open a File with pdf-lib. Encrypted PDFs are rejected early with a
  * dedicated error type — pdf-lib cannot decrypt (and must not pretend).
@@ -72,15 +82,26 @@ export async function loadPdf(file: File): Promise<LoadedPdf> {
     if (/encrypt/i.test(msg)) throw new PasswordRequiredError();
     throw new CorruptPdfError();
   }
+  /* v1.16.04 (the master plan's W2: "PDF size/page guard"): the page
+     guard. A 4,000-page PDF is not a browser job — refuse it honestly
+     before the memory dies mid-edit, the same way the ~150 MB file
+     size guard in the editor does for bytes. */
+  const pageCount = doc.getPageCount();
+  if (pageCount > 2000) {
+    throw new PageLimitError(pageCount);
+  }
   const first = doc.getPage(0);
   const { width, height } = first.getSize();
-  return { doc, file, pageCount: doc.getPageCount(), width, height };
+  return { doc, file, pageCount, width, height };
 }
 
 /** friendly, actionable error copy for PDF failures */
 export function pdfErrorMessage(err: unknown): string {
   if (err instanceof PasswordRequiredError) {
     return "This PDF is password-protected — remove the protection first (it must open without a password to be processed). Need to edit a protected file? The Edit PDF tool can open it when you type its password.";
+  }
+  if (err instanceof PageLimitError) {
+    return `This PDF has ${err.pageCount.toLocaleString()} pages — FreeSeak works on documents up to 2,000 pages in the browser. Split it first (the Split tool on a page range makes two lighter files), then edit each half.`;
   }
   if (err instanceof CorruptPdfError) {
     return "This PDF couldn't be opened — the file may be damaged or not a PDF at all.";

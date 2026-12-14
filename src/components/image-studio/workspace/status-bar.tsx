@@ -13,6 +13,8 @@ import { studioMemory } from "@/image-studio/core/memory-budget";
 import { planRender } from "@/image-studio/rendering/render-plan";
 import { selectionName } from "@/image-studio/registry/tool-search";
 
+import { ProgressRing } from "./progress-ring";
+
 export function StatusBar() {
   const document = useStudioDoc((s) => s.document);
   const zoom = useStudioDoc((s) => s.zoom);
@@ -24,6 +26,7 @@ export function StatusBar() {
   const opening = useStudioDoc((s) => s.opening);
   const projectSaving = useStudioDoc((s) => s.projectSaving);
   const plan = document ? planRender(document) : null;
+  const jobProgress = useStudioDoc((s) => s.jobProgress);
 
   const zoomLabel = zoom.mode === "pct" ? `${zoom.pct}%` : fittedPct ? `${Math.max(1, Math.round(fittedPct))}%` : "Fit";
   const state = projectSaving
@@ -53,6 +56,13 @@ export function StatusBar() {
         {activeTab === "home" ? "Home" : selectionName(selectedToolId)}
       </span>
       <span className="flex-1" aria-hidden />
+      {jobProgress && (
+        <ProgressRing
+          percent={jobProgress.percent}
+          label={jobProgress.label}
+          onCancel={jobProgress.cancel ? () => jobProgress.cancel?.() : undefined}
+        />
+      )}
       <span className="text-foreground/80" data-testid="studio-status-processing">
         {state}
       </span>

@@ -56,13 +56,6 @@ export const SR_RATES = {
       baseLow: 500,
       baseHigh: 1000,
     },
-    /* Flat stamp duty (rupees) for a GIFT deed to a LEGAL HEIR.
-     * These special cases replace the whole calculation above — no
-     * percentage rates and no constructed-property addition.
-     * NOTE: the rural side keeps its older reduced-fee behaviour (see
-     * ruralGiftHeir overrides below); only the urban side was updated. */
-    ruralGiftHeir: 1000,
-    urbanGiftHeir: 1000,
   },
 
   /* ---- DISTRICT COUNCIL / COMMITTEE FEE -----------------------------------
@@ -86,22 +79,29 @@ export const SR_RATES = {
   },
 
   /* ---- SMALL FIXED FEES (rupees) ------------------------------------------
-   * Charged on every normal deed. The rural-gift-to-legal-heir special case
-   * can zero any of them below. */
+   * Charged on every normal deed. */
   borFee: 100,      // Board of Revenue fee
   mutationFee: 300, // mutation (intqaal) fee
   plraMutation: 200, // PLRA mutation fee
 
-  /* ---- RURAL GIFT TO LEGAL HEIR — FEE OVERRIDES ---------------------------
-   * When the deed is a Gift, the location is Rural, AND the receiver is a
-   * legal heir, these values replace the normal ones. Currently the
-   * government charges only the flat stamp duty + PLRA base fee for this
-   * case, so everything else is zero. */
-  ruralGiftHeir: {
-    borFee: 0,
-    mutationFee: 0,
-    plraMutation: 0,
-    committee: 0,
+  /* ---- GIFT TO A LEGAL HEIR — THE ONE SHARED CASE --------------------------
+   * Owner-confirmed 14 Dec 2026: URBAN and RURAL are IDENTICAL for a gift
+   * deed to a legal heir. These replace the whole normal calculation —
+   * no percentage stamp rates, no constructed-property addition, no
+   * committee percentage, and NO PLRA surcharge at any value.
+   *     stamp Rs. 0 · committee Rs. 0 · PLRA Rs. 3,600 (base only)
+   *     + the three normal small fixed fees (100 / 300 / 200)
+   *     → 32-A total Rs. 4,200 at ANY property value, before the
+   *       user-entered other expenses.
+   * FBR 236K / 236C never applies to this deed (an engine rule, not a
+   * rate — see punjab-registry-engine.ts). */
+  giftHeir: {
+    stamp: 0,         // no stamp duty on a gift to a legal heir
+    committee: 0,     // no district council / committee fee
+    plra: 3600,       // PLRA base only — the surcharge never applies
+    borFee: 100,      // Board of Revenue fee
+    mutationFee: 300, // mutation (intqaal) fee
+    plraMutation: 200, // PLRA mutation fee
   },
 
   /* ---- FBR WITHHOLDING TAXES (applied per person, by their share %) --------

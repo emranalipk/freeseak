@@ -2,7 +2,7 @@
  * run with: bun scripts/test-studio-interface.ts
  * Covers: "Interface.docx" (Top Tabs, Left Panel and Right Panel) — the
  * five workspace areas, the eleven top tabs, the left panel's
- * behaviours (cross-tab search, favourites, recent, honest planned
+ * behaviours (cross-tab search, favourites, recent, the hidden-planned
  * tools), the right panel's tool header + adaptive content, the header
  * controls, the canvas view options, the bottom status bar, the
  * responsive rules, the .fsproj project file, and the interface's own
@@ -12,9 +12,6 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   STUDIO_TABS,
-  PLANNED_TAB_CATEGORIES,
-  PLANNED_TOOL_IDS,
-  plannedToolById,
   type StudioTabId,
 } from "../src/image-studio/registry/studio-tabs";
 import { IMAGE_TOOL_DEFINITIONS, imageToolById, imageToolsForTab } from "../src/image-studio/registry/tool-registry";
@@ -50,22 +47,25 @@ check("the enhance tab's real tool is the auto engine", imageToolsForTab("enhanc
 check("the retouch tab holds both brush retouch and redaction", imageToolsForTab("retouch").map((t) => t.id).sort(), ["privacy-guard", "retouch-image"]);
 check("the deliver tab holds every output and generator tool", imageToolsForTab("deliver").map((t) => t.id).sort(), ["batch-image", "compress-image", "convert-image", "favicon-generator", "passport-photo"]);
 
-/* 3 — planned tools: listed, navigable, never presented as available */
-check("planned ids are unique and prefixed", [PLANNED_TOOL_IDS.length, new Set(PLANNED_TOOL_IDS).size, PLANNED_TOOL_IDS.every((id) => id.startsWith("plan:"))], [PLANNED_TOOL_IDS.length, PLANNED_TOOL_IDS.length, true]);
-check("no planned id collides with a registry tool id", PLANNED_TOOL_IDS.filter((id) => imageToolById(id)), []);
-check("the interface-only tabs have planned groups", ["background", "filters", "effects", "text-graphics"].every((t) => (PLANNED_TAB_CATEGORIES[t as StudioTabId] ?? []).length > 0), true);
-check("the specification's own example is searchable: Brightness belongs to Edit", searchTools("Brightness").map((r) => [r.tab, r.available]).slice(0, 1), [["edit", false]]);
-check("a planned tool knows its tab", plannedToolById("plan:background:auto-removal")?.tab, "background");
+/* 3 — planned tools: HIDDEN (the master plan's W1 — "hide/collapse the
+   planned tools, planned out of search"). The registry data is gone:
+   no planned pseudo ids, no planned groups in any panel, the search
+   index holds the real registry tools only, and a tab renders only
+   when its area has at least one working tool. */
+check("the planned registry is deleted (no planned pseudo tools anywhere)", /PLANNED_TAB_CATEGORIES|plannedToolById/.test(src("src/image-studio/registry/studio-tabs.ts")) || /plannedToolById/.test(src("src/image-studio/registry/tool-search.ts")), false);
+check("tabs render only when their area has real tools (the planned wall is gone)", /STUDIO_TABS\.filter\(\(tab\) => tab\.id === "home" \|\| tab\.id === "layers" \|\| imageToolsForTab\(tab\.id\)\.length > 0\)/.test(src("src/components/image-studio/workspace/top-tabs.tsx")), true);
+check("the specification's own example is searchable: Brightness belongs to the Enhance tool, and it WORKS", searchTools("Brightness").map((r) => [r.tab, r.available]).slice(0, 1), [["enhance", true]]);
+check("the empty area tabs never render: six real tabs, not ten", STUDIO_TABS.filter((t) => t.id !== "home" && t.id !== "layers" && imageToolsForTab(t.id).length === 0).map((t) => t.id), ["background", "filters", "effects", "text-graphics"]);
 check("search reaches real tools across tabs (crop on any tab)", searchTools("crop").some((r) => r.id === "crop-image" && r.tab === "transform"), true);
 check("search matches the description words too", searchTools("clone").some((r) => r.id === "retouch-image"), true);
-check("every search entry is either a registry tool or a planned one", TOOL_SEARCH_ENTRIES.length, IMAGE_TOOL_DEFINITIONS.length + PLANNED_TOOL_IDS.length);
-check("selection routing: pseudo panels answer for themselves", [tabForSelection("home"), tabForSelection("layer-properties"), tabForSelection("plan:effects:glitch")], ["home", "layers", "effects"]);
+check("every search entry is a working registry tool (planned out of search)", [TOOL_SEARCH_ENTRIES.length, TOOL_SEARCH_ENTRIES.every((e) => e.available && imageToolById(e.id) !== null)], [IMAGE_TOOL_DEFINITIONS.length, true]);
+check("selection routing: pseudo panels answer, unknown ids answer null (nothing planned can be selected)", [tabForSelection("home"), tabForSelection("layer-properties"), tabForSelection("plan:effects:glitch")], ["home", "layers", null]);
 check("selection routing: a real tool goes to its tab", tabForSelection("tone-image"), "edit");
 check("an unknown selection has no tab (the store keeps the current one)", tabForSelection("no-such-tool"), null);
 
 /* 4 — the tab strip + left panel sources */
 const tabs = src("src/components/image-studio/workspace/top-tabs.tsx");
-check("the tab strip renders STUDIO_TABS with icons and active state", /STUDIO_TABS\.map/.test(tabs) && /StudioTabIcon/.test(tabs) && /aria-current/.test(tabs), true);
+check("the tab strip renders STUDIO_TABS (content tabs only) with icons, the keyboard strip and the CSS indicator", [/STUDIO_TABS\.filter/.test(tabs), /StudioTabIcon/.test(tabs), /aria-current/.test(tabs), /ArrowRight/.test(tabs), /studio-tab-grow/.test(src("src/app/globals.css"))], [true, true, true, true, true]);
 check("the tab strip scrolls horizontally when narrow (the responsive rule)", /overflow-x-auto/.test(tabs), true);
 
 const left = src("src/components/image-studio/workspace/left-panel.tsx");
@@ -75,21 +75,26 @@ check("search results carry the tab they belong to", /studio-search-results/.tes
 check("categories are expandable and collapsible", /aria-expanded/.test(left) && /ChevronRight/.test(left), true);
 check("favourites and recently used sections exist", /Favourites/.test(left) && /Recently used/.test(left), true);
 check("favourites are star-toggles with pressed state", /studio-favourite-toggle|aria-pressed=\{starred/.test(left), true);
-check("planned rows are disabled and say so", /aria-disabled/.test(left) && /planned/.test(left), true);
+check("no planned rows, no disabled tool rows, no planned badge", [/aria-disabled/.test(left), /studio-planned-badge/.test(left), /not built yet/i.test(left)], [false, false, false]);
 check("the Layers tab body holds the layer list + history", /LayersTabBody/.test(left) && /HistoryPanel/.test(left), true);
 check("picking a layer opens its property sheet", /selectTool\("layer-properties"\)/.test(left), true);
 
 /* 5 — the right panel sources */
 const right = src("src/components/image-studio/workspace/right-panel.tsx");
-check("the right panel adapts to the selection (tool, home, layer, planned)", [/ToolSettingsHost/.test(right), /HomeOverview/.test(right), /LayerPropertiesPanel/.test(right), /PlannedToolPanel/.test(right)], [true, true, true, true]);
+check("the right panel adapts to the selection (tool, home, layer — never a planned panel)", [/ToolSettingsHost/.test(right), /HomeOverview/.test(right), /LayerPropertiesPanel/.test(right), /PlannedToolPanel/.test(right)], [true, true, true, false]);
 check("the tool header: name, description, Reset, Close", /studio-tool-header/.test(right) && /studio-tool-reset/.test(right) && /studio-tool-close/.test(right), true);
 check("the Reset discards only the SELECTED tool's draft (store action)", /resetToolDraft/.test(right) && /disabled=\{!draftsPending\}/.test(right), true);
-check("the planned panel explains honestly and links to working tools", /not built yet/.test(right) && /Working tools on the Home tab/.test(right), true);
+
 
 const home = src("src/components/image-studio/workspace/home-overview.tsx");
 check("the Home overview: doc info, quick actions, suggestions, getting started", [/studio-home-docinfo/.test(home), /Quick actions/.test(home), /studio-home-suggestions/.test(home), /studio-home-getting-started/.test(home)], [true, true, true, true]);
-check("the specification's quick-action list is there, honestly", ["Auto Enhance", "Remove Background", "Crop Image", "Resize Image", "Compress Image", "Improve Sharpness", "Remove Objects"].every((label) => home.includes(label)), true);
-check("Remove Background routes to the planned tool, marked not built", /plan:background:auto-removal/.test(home) && /Not built yet/.test(home), true);
+/* v1.16.03 (the Doors plan): the quick actions are JOB DOORS from the
+   door registry — job titles in the user's words, presets applied on
+   click. The planned-tool card is gone (§12: no doors to planned
+   features; D0: hide the planned-tool wall). */
+check("the quick actions are job doors from the registry", [/QUICK_DOOR_IDS/.test(home), /applyDoor\(door\)/.test(home), /doorById\(id\)/.test(home)], [true, true, true]);
+check("the common jobs are one click: compress-to-KB, DGIP, CNIC, HEIC, Daraz, dark photo", ["compress-to-kb", "dgip-passport-photo", "hide-cnic", "heic-to-jpg", "daraz-product-image", "enhance-dark-photo"].every((id) => home.includes(id)), true);
+check("no quick action points at a planned tool any more (the Doors plan's §12)", /plan:background:auto-removal/.test(home) || /Not built yet/.test(home), false);
 check("the home tab opens .fsproj projects too", /studio-home-open-project/.test(home) && /openProjectFile/.test(home), true);
 
 const layerProps = src("src/components/image-studio/workspace/layer-properties.tsx");
@@ -124,9 +129,15 @@ check("the five areas + the status bar are the frame", [/StudioHeader/.test(ws),
 check("desktop: both panels are resizable columns with drag handles", [/studio-left-resizer/.test(ws), /studio-right-resizer/.test(ws), /startPanelResize/.test(ws)], [true, true, true]);
 check("mobile: the left panel is a drawer, the right panel a bottom sheet", /w-\[88%\]/.test(ws) && /rounded-t-\[20px\]/.test(ws), true);
 check("phones start with the sheets closed, the stage is the screen", /window\.innerWidth < 1024/.test(ws), true);
-check("a phone bar keeps Tools and Settings reachable", /studio-mobile-bar/.test(ws) && /Reset layout/.test(ws), true);
+check("the MobileShell's bottom bar: Tools · Adjust · Download at thumb reach", [/studio-mobile-bar/.test(ws), /studio-mobile-tools/.test(ws), /studio-mobile-adjust/.test(ws), /studio-mobile-export/.test(ws), /Download/.test(ws)], [true, true, true, true, true]);
+check("the settings sheet peeks and expands (peek/expand bottom sheet)", [/studio-sheet-peek/.test(ws), /setRightSheetExpanded/.test(ws), /data-sheet=/.test(ws)], [true, true, true]);
 check("the layout is remembered between sessions (the prefs module)", /loadWorkspacePrefs/.test(ws) && /saveWorkspacePrefs/.test(ws), true);
-check("Reset Workspace Layout restores the default panels", /resetWorkspaceLayout/.test(ws), true);
+check("the skip link is the first Tab stop (a11y)", /studio-skip-link/.test(ws) && /Skip to the editor/.test(ws), true);
+check("pinch-to-zoom drives the store's zoom (two-pointer span)", /pinchStart/.test(src("src/components/image-studio/workspace/canvas-area.tsx")), true);
+check("the progress ring is honest-only: the store publishes, the bar renders", [/jobProgress/.test(src("src/image-studio/document/document-store.ts")), /ProgressRing/.test(src("src/components/image-studio/workspace/status-bar.tsx")), /studio-progress-ring/.test(src("src/components/image-studio/workspace/progress-ring.tsx"))], [true, true, true]);
+check("the canvas shimmers while recompositing (render state)", /studio-shimmer/.test(src("src/components/image-studio/workspace/canvas-area.tsx")), true);
+check("beforeunload guards unsaved work at the browser's exit", /beforeunload/.test(ws), true);
+check("the export receipt prints (mint check + receipt print)", [/studio-receipt/.test(ws), /printReceipt/.test(ws), /studio-receipt/.test(src("src/app/globals.css"))], [true, true, true]);
 check("the dialogs and the help overlays: close, help center, welcome, tour, tips, new document, save as", [/CloseDialog/.test(ws), /HelpCenter/.test(ws), /WelcomeDialog/.test(ws), /TourController/.test(ws), /TipOfTheDay/.test(ws), /NewDocumentDialog/.test(ws), /SaveAsDialog/.test(ws)], [true, true, true, true, true, true, true]);
 check("no fake coming-soon in the workspace", /coming soon/i.test(ws), false);
 
@@ -136,6 +147,14 @@ check("New Document builds a real blank canvas through the ordinary open path", 
 check("New Document warns when the current document would be replaced with unsaved work", /role="alert"/.test(dialogs) && /replaces\s+it/.test(dialogs), true);
 check("Save As renames as one undoable step, then saves", /renameDocument/.test(dialogs) && /saveProjectFile\(\)/.test(dialogs), true);
 check("the help replaces the old dialog: the header opens the Help Center (F1)", /openHelpCenter\(\)/.test(src("src/components/image-studio/workspace/studio-header.tsx")) && /F1/.test(ws), true);
+/* v1.16.03 — the Doors contract's studio wiring */
+check("the workspace parses the arrival once (the Doors contract, §6)", /arriveFromLocation\(window\.location\.search\)/.test(ws) && /Job loaded/.test(ws), true);
+check("an unknown link is gentle, never a broken page (§6)", /opened normally/.test(ws) && /toast\.message/.test(ws), true);
+check("the header shows the job chip, dismissible — an entrance, not a cage", [/studio-job-chip/.test(header), /studio-job-dismiss/.test(header), /dismissJob\(\)/.test(header)], [true, true, true]);
+check("an export offers the continuation door (§3.5)", /Next: /.test(ws) && /doorsForTool/.test(ws), true);
+check("the store holds the job and applies its pending patches at open", [/job: StudioJob \| null/.test(src("src/image-studio/document/document-store.ts")), /applyPendingJobPatches/.test(src("src/image-studio/document/document-store.ts")), /dismissJob: /.test(src("src/image-studio/document/document-store.ts"))], [true, true, true]);
+check("the passport and batch panels consume a door's seed once", [/consumeJobSeed\("passport-photo"\)/.test(src("src/components/image-studio/workspace/tools/passport-settings.tsx")), /consumeJobSeed\("batch-image"\)/.test(src("src/components/image-studio/workspace/tools/batch-settings.tsx"))], [true, true]);
+check("the homepage carries the job-cards grid, PK and global variants", [/DoorsGrid/.test(src("src/components/site/home-page.tsx")), /audience=\{region === "pk" \? "pk" : "global"\}/.test(src("src/components/site/home-page.tsx")), /<HomePage region="pk" \/>/.test(src("src/app/(site)/pk/page.tsx"))], [true, true, true]);
 
 const projectSrc = src("src/image-studio/document/project-file.ts");
 check("a project file embeds the source photo (nothing is uploaded to reopen)", /dataUrl/.test(projectSrc) && /readAsDataURL/.test(projectSrc), true);

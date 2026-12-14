@@ -32,41 +32,11 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "percentage-calculator": tool(() =>
     import("./percentage-calculator").then((m) => ({ default: m.PercentageCalculator })),
   ),
+  "marla-kanal-converter": tool(() =>
+    import("./marla-kanal-converter").then((m) => ({ default: m.MarlaKanalConverter })),
+  ),
   "age-calculator": tool(() =>
     import("./age-calculator").then((m) => ({ default: m.AgeCalculator })),
-  ),
-  "compress-image": tool(() =>
-    import("./image-compressor").then((m) => ({ default: m.ImageCompressor })),
-  ),
-  "resize-image": tool(() =>
-    import("./image-resizer").then((m) => ({ default: m.ImageResizer })),
-  ),
-  "enhance-image": tool(() =>
-    import("./enhance-image/enhance-tool").then((m) => ({ default: m.EnhanceTool })),
-  ),
-  "convert-image": tool(() =>
-    import("./convert-image").then((m) => ({ default: m.ImageConverter })),
-  ),
-  "crop-image": tool(() =>
-    import("./crop-image").then((m) => ({ default: m.ImageCropper })),
-  ),
-  "favicon-generator": tool(() =>
-    import("./favicon-generator").then((m) => ({ default: m.FaviconGenerator })),
-  ),
-  "tone-image": tool(() =>
-    import("./curves-levels").then((m) => ({ default: m.CurvesLevelsTool })),
-  ),
-  "retouch-image": tool(() =>
-    import("./retouch-photo").then((m) => ({ default: m.RetouchPhotoTool })),
-  ),
-  "privacy-guard": tool(() =>
-    import("./privacy-guard").then((m) => ({ default: m.PrivacyGuardTool })),
-  ),
-  "passport-photo": tool(() =>
-    import("./passport-photo").then((m) => ({ default: m.PassportPhotoTool })),
-  ),
-  "batch-image": tool(() =>
-    import("./batch-image").then((m) => ({ default: m.BatchImageTool })),
   ),
   "merge-pdf": tool(() =>
     import("./merge-pdf").then((m) => ({ default: m.MergePdf })),

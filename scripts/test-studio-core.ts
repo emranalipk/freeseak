@@ -17,16 +17,7 @@ import {
 } from "../src/image-studio/core/settings";
 import { JobService } from "../src/image-studio/core/jobs";
 import { SessionStorageService } from "../src/image-studio/core/storage";
-import {
-  detectPlatformCapabilities,
-  platformCapabilities,
-} from "../src/image-studio/core/capability";
-import {
-  clearAiProvider,
-  getAiProvider,
-  registerAiProvider,
-  type StudioAiProvider,
-} from "../src/image-studio/core/ai-provider";
+import { detectPlatformCapabilities } from "../src/image-studio/core/capability";
 import { createDocument } from "../src/image-studio/document/document-factory";
 import { addLayer } from "../src/image-studio/document/commands";
 import { documentWithDrafts } from "../src/image-studio/document/drafts";
@@ -129,31 +120,9 @@ check("defaults carry the schema version", DEFAULT_STUDIO_SETTINGS.schemaVersion
   check("fileSystemAccess is absent when not offered", caps.fileSystemAccess, false);
   const bare = detectPlatformCapabilities({});
   check("a bare environment reports no optional APIs", [bare.faceDetector, bare.offscreenCanvas, bare.fileSystemAccess], [false, false, false]);
-  check("the AI capability exists in the map", bare.ai.available, true);
-  check("THE AI CAPABILITY IS NOT RELEASED", bare.ai.released, false);
-  check("the singleton survives without globals", platformCapabilities().ai.released, false);
 }
 
-/* 5 — the AI seam: built, gated, unreachable while closed */
-{
-  check("no provider is registered at boot", getAiProvider(), null);
-  const provider: StudioAiProvider = {
-    id: "test", label: "Test", processing: "on-device",
-    ops: [{ op: "enhance", cost: "free", maxPixels: 1_000_000 }],
-    run: async (_op, input) => input,
-  };
-  let threw = false;
-  try {
-    registerAiProvider(provider, { available: true, released: false, seam: "capability.ts" });
-  } catch {
-    threw = true;
-  }
-  check("registering against a CLOSED gate fails loudly", threw, true);
-  check("the closed gate registers nothing", getAiProvider(), null);
-  clearAiProvider();
-}
-
-/* 6 — the v1.14.0 audit fix: drafts insert at their RANK position */
+/* 5 — the v1.14.0 audit fix: drafts insert at their RANK position */
 {
   const doc: ImageDocument = createDocument({
     id: "asset-1",

@@ -10,12 +10,15 @@
  *
  * The ten recommended tabs plus "Deliver" (the honest home of the
  * output and generator tools the studio already ships). The strip is
- * registry-driven — STUDIO_TABS is the single list; the strip renders
- * whatever it holds. Tabs stay visible at all times and scroll
- * horizontally on narrow screens (§9).
+ * registry-driven — STUDIO_TABS is the single list. v1.16.04 (the
+ * master plan's W1): a tab renders only when the tool registry holds a
+ * real tool for it — the planned-tool wall is gone, and a future area's
+ * tab lights up the day its first tool ships. Tabs scroll horizontally
+ * on narrow screens (§9) and the strip is a proper tablist (§ a11y:
+ * role=tablist, arrow-key travel, Home/End).
  */
 
-import { STUDIO_TABS } from "@/image-studio/registry/studio-tabs";
+import { STUDIO_TABS, type StudioTabId } from "@/image-studio/registry/studio-tabs";
 import { imageToolsForTab } from "@/image-studio/registry/tool-registry";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import { HelpTooltip } from "@/components/help/help-tooltip";
@@ -32,17 +35,35 @@ export function TopTabs() {
   return (
     <nav
       aria-label="Studio functional areas"
+      onKeyDown={(e) => {
+        /* the tablist keyboard contract (the master plan's W1): Arrow
+           keys walk the areas, Home/End jump, and the walk follows
+           VISUAL order — only tabs that render (content tabs) are in
+           the list, so the walk never lands on a hidden area. */
+        const tabs = STUDIO_TABS.filter((t) => t.id === "home" || t.id === "layers" || imageToolsForTab(t.id).length > 0).map((t) => t.id);
+        const at = tabs.indexOf(activeTab);
+        const move = (next: number) => {
+          const id = tabs[(next + tabs.length) % tabs.length]!;
+          e.preventDefault();
+          setActiveTab(id as StudioTabId);
+          window.requestAnimationFrame(() => {
+            window.document.querySelector<HTMLButtonElement>(`[data-testid="studio-tab-${id}"]`)?.focus();
+          });
+        };
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") move(at + (e.key === "ArrowRight" ? 1 : -1));
+        else if (e.key === "Home") move(0);
+        else if (e.key === "End") move(tabs.length - 1);
+      }}
       className="flex flex-none items-stretch gap-1 overflow-x-auto border-b border-border bg-card px-3 py-[6px] [scrollbar-width:thin] sm:px-4 [&::-webkit-scrollbar]:hidden"
       data-testid="studio-top-tabs"
     >
-      {STUDIO_TABS.map((tab) => {
+      {STUDIO_TABS.filter((tab) => tab.id === "home" || tab.id === "layers" || imageToolsForTab(tab.id).length > 0).map((tab) => {
         const active = tab.id === activeTab;
-        const hasTools = imageToolsForTab(tab.id).length > 0;
         return (
           <HelpTooltip
             key={tab.id}
             term={tab.label}
-            definition={`${tab.description} ${hasTools ? "" : "Its tools are planned, not built yet — clearly marked, never presented as available."}`}
+            definition={tab.description}
             onOpenArticle={() => openHelpCenter(`area-${tab.id}`)}
             enabled={tooltipsEnabled}
             delayMs={tooltipDelayMs}
@@ -52,7 +73,7 @@ export function TopTabs() {
               aria-current={active ? "page" : undefined}
               onClick={() => setActiveTab(tab.id)}
               title={tab.description}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[11px] px-3 py-2 text-[12.5px] font-semibold transition ${
+              className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[11px] px-3 py-2 text-[12.5px] font-semibold transition ${
                 active
                   ? "bg-accent text-foreground shadow-[inset_0_0_0_1px_rgba(34,106,229,0.45)] [&_svg]:text-primary"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"

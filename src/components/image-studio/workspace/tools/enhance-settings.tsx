@@ -14,6 +14,8 @@ import { useStudioDoc } from "@/image-studio/document/document-store";
 import { PRESETS, type EnhanceSettings } from "@/lib/enhance-image";
 import { DEFAULT_HISTORY_CAP } from "@/lib/history";
 import { ApplyRow, GroupHeading, SliderRow, SelectField } from "../controls";
+import { GradientSlider } from "@/components/ui/gradient-slider";
+import { AdvancedDisclosure } from "../advanced-disclosure";
 
 const NEUTRAL: EnhanceSettings = {
   scale: 1,
@@ -64,16 +66,24 @@ export function EnhanceSettingsPanel() {
       </div>
 
       <GroupHeading>Tone</GroupHeading>
-      <SliderRow id="enh-brightness" label="Brightness" value={settings.brightness} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ brightness: v })} />
-      <SliderRow id="enh-contrast" label="Contrast" value={settings.contrast} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ contrast: v })} />
-      <SliderRow id="enh-saturation" label="Saturation" value={settings.saturation} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ saturation: v })} />
-      <SliderRow id="enh-temperature" label="Temperature" value={settings.temperature} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ temperature: v })} />
+      {/* the four basic dials are the master plan's gradient sliders
+          (v1.16.04): meaning-coloured tracks over the real native range
+          control — Brightness yellow→amber, Contrast cool grey,
+          Saturation magenta→blue, Temperature cyan→blue */}
+      <GradientSlider id="enh-brightness" label="Brightness" tone="brightness" value={settings.brightness} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ brightness: v })} />
+      <GradientSlider id="enh-contrast" label="Contrast" tone="contrast" value={settings.contrast} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ contrast: v })} />
+      <GradientSlider id="enh-saturation" label="Saturation" tone="saturation" value={settings.saturation} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ saturation: v })} />
+      <GradientSlider id="enh-temperature" label="Temperature" tone="temperature" value={settings.temperature} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ temperature: v })} />
       <SliderRow id="enh-tint" label="Tint" value={settings.tint} min={-50} max={50} defaultValue={0} onChange={(v) => patch({ tint: v })} />
 
-      <GroupHeading>Detail</GroupHeading>
-      <SliderRow id="enh-denoise" label="Denoise" value={settings.denoise} min={0} max={100} defaultValue={0} onChange={(v) => patch({ denoise: v })} />
-      <SliderRow id="enh-sharpen" label="Sharpen" value={settings.sharpen} min={0} max={100} defaultValue={0} onChange={(v) => patch({ sharpen: v })} />
-      <SliderRow id="enh-clarity" label="Clarity" value={settings.clarity} min={0} max={100} defaultValue={0} onChange={(v) => patch({ clarity: v })} />
+      {/* Advanced: the same controls on every device, COLLAPSED by
+          default on mobile and open on desktop (W2's rule) — nothing is
+          removed, only re-arranged */}
+      <AdvancedDisclosure title="Detail">
+        <SliderRow id="enh-denoise" label="Denoise" value={settings.denoise} min={0} max={100} defaultValue={0} onChange={(v) => patch({ denoise: v })} />
+        <SliderRow id="enh-sharpen" label="Sharpen" value={settings.sharpen} min={0} max={100} defaultValue={0} onChange={(v) => patch({ sharpen: v })} />
+        <SliderRow id="enh-clarity" label="Clarity" value={settings.clarity} min={0} max={100} defaultValue={0} onChange={(v) => patch({ clarity: v })} />
+      </AdvancedDisclosure>
       <label className="mt-1 flex items-center gap-2 text-[12px] font-semibold">
         <input
           type="checkbox"
@@ -84,6 +94,7 @@ export function EnhanceSettingsPanel() {
         Auto levels
       </label>
 
+      <AdvancedDisclosure title="Upscale">
       <GroupHeading>Upscale</GroupHeading>
       <SelectField
         id="enh-scale"
@@ -96,6 +107,7 @@ export function EnhanceSettingsPanel() {
         ]}
         onChange={(v) => patch({ scale: Number(v) as 1 | 2 | 4 })}
       />
+      </AdvancedDisclosure>
 
       <ApplyRow
         onApply={applyEnhanceDraft}

@@ -97,13 +97,16 @@ import type {
   CommandResult,
   CropLayer,
   EnhanceLayer,
+  ExportSettings,
   ImageDocument,
   ImageLayer,
   PrivacyLayer,
   ResizeLayer,
+  ResizeSettings,
   RetouchLayer,
   ToneLayer,
 } from "@/image-studio/document/document-types";
+import type { EnhanceSettings } from "@/lib/enhance-image";
 import type { RetouchMode, RetouchStroke } from "@/lib/retouch-engine";
 import type { PrivacyKind, PrivacyRegion } from "@/lib/privacy-engine";
 
@@ -251,6 +254,15 @@ export interface StudioStoreState extends DirtyState {
   helpPreferences: StudioHelpPreferences;
   /** the onboarding facts that persist between visits (the spec's §3.4) */
   onboarding: StudioOnboardingState;
+  /* ---- the Doors system (v1.16.03) ---- */
+  /** the job a door opened the studio with (null = no job arrived) */
+  job: StudioJob | null;
+  /* ---- the progress system (v1.16.04, the master plan): the status
+     bar's ring renders ONLY from this — a real number when a job has
+     one, indeterminate when it does not, absent for instant work */
+  jobProgress: { label: string; percent: number | null; cancel?: () => void } | null;
+  /** the mobile bottom sheet's peek/expand state (the MobileShell) */
+  rightSheetExpanded: boolean;
 }
 
 /** the Help & Guidance preference switches (the spec's §15) */
@@ -277,6 +289,31 @@ export interface StudioOnboardingState {
   tourSkipped: boolean;
   /** an interrupted workspace tour resumes from here */
   lastTourStep: { tourId: string; step: number } | null;
+}
+
+/* ---- the Doors system (v1.16.03, the Doors plan's §6 contract) ---- */
+
+/** the preset patches a door may carry — applied when a document exists
+ *  at arrival, or right after the photo opens when it does not */
+export interface JobPatches {
+  export?: Partial<Pick<ExportSettings, "format" | "qualityPct" | "targetKB">>;
+  drafts?: { enhance?: EnhanceSettings; resize?: ResizeSettings };
+  privacyBrush?: { kind: PrivacyKind; strength: number };
+}
+
+/** the job a door opened the studio with: the header chip, its seed for
+ *  panels with local state, and the patches still waiting for a photo */
+export interface StudioJob {
+  doorId: string;
+  title: string;
+  toolId: string;
+  presetId: string | null;
+  /** patches applied already (a document was open at arrival)? */
+  applied: boolean;
+  /** patches waiting for the photo to open */
+  pending: JobPatches;
+  /** seeds a tool panel with LOCAL state consumes once (passport, batch) */
+  seed: Record<string, unknown> | null;
 }
 
 export interface StudioStoreActions {
@@ -313,7 +350,6 @@ export interface StudioStoreActions {
   /** resize a side panel (desktop) */
   setPanelWidth: (_side: "left" | "right", _px: number) => void;
   /** panels, widths and view options back to the defaults */
-  resetWorkspaceLayout: () => void;
   /** save the editable project as a .fsproj file (source photo + layers) */
   saveProjectFile: () => Promise<void>;
   /** open a .fsproj back into the studio (validate first, then the open path) */
@@ -341,6 +377,18 @@ export interface StudioStoreActions {
   setGuidanceLevel: (_level: "beginner" | "standard" | "advanced") => void;
   /** one Help & Guidance preference switch */
   setHelpPreference: (_key: keyof StudioHelpPreferences, _value: boolean | number) => void;
+  /* ---- the Doors system (v1.16.03, the §6 contract) ---- */
+  /** record the job a door opened (the orchestrator in image-studio/doors/apply-door) */
+  setJob: (_job: StudioJob | null) => void;
+  /** the user leaves the job — the door was an entrance, not a cage (§6) */
+  dismissJob: () => void;
+  /** a tool panel with local state consumed the job's seed, once */
+  consumeJobSeed: (_toolId: string) => void;
+  /* ---- the progress system (v1.16.04) ---- */
+  /** a running job publishes its honest progress here (null = idle) */
+  setJobProgress: (_progress: { label: string; percent: number | null; cancel?: () => void } | null) => void;
+  /** the mobile sheet: peek or expanded */
+  setRightSheetExpanded: (_expanded: boolean) => void;
   setDrafts: (_patch: Partial<StudioDrafts>) => void;
   clearDrafts: () => void;
   setCropDraftRect: (_rect: CropRect | null) => void;
@@ -744,6 +792,27 @@ function notesLine(result: ExportResult): string {
 
 const KB = (bytes: number): number => Math.max(1, Math.round(bytes / 1024));
 
+/* ---- the Doors slice helpers ---------------------------------------- */
+
+/** a door's preset patches, applied the moment the photo they were
+ *  waiting for opens (or immediately at arrival when a document is
+ *  already open). Through the ordinary paths — drafts the panels show
+ *  and Undo reaches, the export settings, the privacy brush's
+ *  interaction defaults — so a door never injects anything a panel
+ *  could not have written itself. */
+function applyPendingJobPatches(get: () => StudioStore, set: (_partial: Partial<StudioStore>) => void): void {
+  const job = get().job;
+  if (!job || job.applied || !get().document) return;
+  set({ job: { ...job, applied: true } });
+  const st = get();
+  if (job.pending.drafts?.enhance) st.setDrafts({ enhance: job.pending.drafts.enhance });
+  if (job.pending.drafts?.resize) st.setDrafts({ resize: job.pending.drafts.resize });
+  if (job.pending.privacyBrush) {
+    st.setInteraction({ privacyBrush: { ...st.interaction.privacyBrush, ...job.pending.privacyBrush } });
+  }
+  if (job.pending.export) st.updateExportSettings(job.pending.export);
+}
+
 /* ---- the idle UI slice --------------------------------------------- */
 
 const idleUi: Pick<
@@ -940,6 +1009,9 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
     guidanceLevel: "standard",
     helpPreferences: { ...DEFAULT_HELP_PREFERENCES },
     onboarding: { welcomeDone: false, tourDone: false, tourSkipped: false, lastTourStep: null },
+    job: null,
+    jobProgress: null,
+    rightSheetExpanded: false,
     saveAsPrompt: false,
     draftRedo: false,
     exporting: false,
@@ -960,6 +1032,7 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
       set({
         status: hadDocument ? before.status : "loading",
         opening: true,
+        jobProgress: { label: "Opening your photo", percent: null, cancel: () => get().cancelOpen() },
         notice: null,
         closePrompt: false,
         lastCommandError: null,
@@ -1019,7 +1092,12 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
           historyDepth: historyDepth(),
           historyLabels,
           ...idleUi,
+          jobProgress: null,
         });
+        /* a door arrived before the photo: its preset patches apply now,
+         * through the ordinary paths (drafts the panels show, the export
+         * settings, the privacy brush) — labelled, undoable, honest */
+        applyPendingJobPatches(get, set);
       } catch (err) {
         /* the photo never became the document — its pixels go back */
         if (asset) studioAssets().release(asset);
@@ -1028,6 +1106,7 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
         job.fail(openFailureMessage(err));
         set({
           opening: false,
+          jobProgress: null,
           status: get().document ? "ready" : "intake",
           notice: makeNotice("error", openFailureMessage(err)),
         });
@@ -1136,17 +1215,7 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
         leftWidth: side === "left" ? clampPanelWidth(px) : s.leftWidth,
         rightWidth: side === "right" ? clampPanelWidth(px) : s.rightWidth,
       })),
-    resetWorkspaceLayout: () =>
-      set((s) => ({
-        leftOpen: true,
-        rightOpen: true,
-        leftWidth: PANEL_WIDTH_BOUNDS.defaultLeft,
-        rightWidth: PANEL_WIDTH_BOUNDS.defaultRight,
-        viewOptions: { ...DEFAULT_CANVAS_VIEW_OPTIONS },
-        splitPct: 50,
-        zoom: { mode: "fit" as const },
-        viewResetSeq: s.viewResetSeq + 1,
-      })),
+
     saveProjectFile: async () => {
       const s = get();
       const doc = s.document;
@@ -1246,6 +1315,14 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
     setGuidanceLevel: (level) => set({ guidanceLevel: level }),
     setHelpPreference: (key, value) =>
       set((s) => ({ helpPreferences: { ...s.helpPreferences, [key]: value } as StudioHelpPreferences })),
+
+    /* ---- the Doors system (v1.16.03) ---- */
+    setJob: (job) => set({ job }),
+    dismissJob: () => set({ job: null }),
+    consumeJobSeed: (toolId) =>
+      set((s) => (s.job && s.job.toolId === toolId && s.job.seed ? { job: { ...s.job, seed: null } } : {})),
+    setJobProgress: (progress) => set({ jobProgress: progress }),
+    setRightSheetExpanded: (expanded) => set({ rightSheetExpanded: expanded }),
     setDrafts: (patch) => {
       set((s) => withDirty(s, { drafts: { ...s.drafts, ...patch }, draftRev: s.draftRev + 1 }));
     },

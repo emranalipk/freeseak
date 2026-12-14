@@ -99,24 +99,24 @@ export function PrivacySettingsPanel() {
   return (
     <div className="flex flex-col gap-2" data-testid="studio-panel-privacy">
       <GroupHeading>What this photo reveals</GroupHeading>
-      {inspecting && <p className="text-[11.5px] text-muted-foreground">Reading the file's bytes locally…</p>}
+      {inspecting && <p className="text-[12px] text-muted-foreground">Reading the file's bytes locally…</p>}
       {report && (
         <div className="rounded-lg border border-border bg-card p-2.5" data-testid="studio-privacy-report">
-          <p className="flex items-start gap-1.5 text-[11.5px] font-semibold leading-relaxed">
+          <p className="flex items-start gap-1.5 text-[12px] font-semibold leading-relaxed">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
             {report.summary}
           </p>
           {report.fields.length > 0 && (
             <ul className="mt-1.5 space-y-1">
               {report.fields.slice(0, 8).map((f, i) => (
-                <li key={`${f.label}-${i}`} className="flex items-start justify-between gap-2 text-[11px] leading-relaxed">
+                <li key={`${f.label}-${i}`} className="flex items-start justify-between gap-2 text-[12px] leading-relaxed">
                   <span className={f.sensitive ? "font-semibold text-foreground" : "text-muted-foreground"}>{f.label}</span>
                   <span className="min-w-0 truncate text-right text-muted-foreground">{f.value}</span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
             {report.unreadable
               ? "Container not parsed in-browser — the export still strips metadata by re-encoding from pixels."
               : "Every export re-encodes from pixels on your device: EXIF, GPS and thumbnails do not survive it."}
@@ -124,7 +124,7 @@ export function PrivacySettingsPanel() {
         </div>
       )}
       {!report && !inspecting && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[12px] text-muted-foreground">
           The inspector could not parse this container in your browser — the export still removes metadata by re-encoding.
         </p>
       )}
@@ -143,14 +143,14 @@ export function PrivacySettingsPanel() {
           </button>
         ))}
       </div>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">{KINDS.find((k) => k.kind === brush.kind)!.hint}</p>
+      <p className="text-[12px] leading-relaxed text-muted-foreground">{KINDS.find((k) => k.kind === brush.kind)!.hint}</p>
       <SliderRow id="privacy-strength" label="Strength" value={brush.strength} min={1} max={100} unit="%" defaultValue={60} onChange={(v) => setInteraction({ privacyBrush: { ...brush, strength: v } })} />
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
         Drag a rectangle on the picture. Regions preview live and bake into the export pixels — nobody can un-blur the downloaded file.
       </p>
       {faces !== null && (
         <div className="rounded-lg border border-border bg-card p-2.5">
-          <p className="flex items-center gap-1.5 text-[11.5px] font-semibold">
+          <p className="flex items-center gap-1.5 text-[12px] font-semibold">
             <ScanFace className="size-3.5 text-primary" aria-hidden />
             {faces.length === 0
               ? "On-device face detection found no faces — draw the regions yourself."
@@ -164,7 +164,7 @@ export function PrivacySettingsPanel() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 px-2 text-[11px]"
+                  className="h-7 px-2 text-[12px]"
                   onClick={() =>
                     addPrivacyRegion({
                       kind: brush.kind,
@@ -188,7 +188,7 @@ export function PrivacySettingsPanel() {
       {draftRegions.length > 0 && (
         <ul className="space-y-1">
           {draftRegions.map((r, i) => (
-            <li key={`${r.kind}-${i}`} className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1 text-[11px]">
+            <li key={`${r.kind}-${i}`} className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1 text-[12px]">
               <span className="font-semibold">
                 {r.kind} · {Math.round(r.w * 100)}% × {Math.round(r.h * 100)}%
               </span>
@@ -200,7 +200,7 @@ export function PrivacySettingsPanel() {
         </ul>
       )}
       {draftRegions.length === 0 && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[12px] text-muted-foreground">
           No uncommitted regions — {committedRegions > 0 ? `${committedRegions} already applied in layers.` : "drag on the picture to add one."}
         </p>
       )}

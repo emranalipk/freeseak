@@ -126,19 +126,37 @@ export interface SrRow {
   strong?: boolean;
   group?: "c32" | "fbr" | "oth";
   num?: number; // v1.0.4: raw amount — rows with num === 0 are omitted everywhere
+  /* v1.16.04: the gift-to-legal-heir exemption lines stay visible at
+     Rs. 0 (stamp duty, committee, FBR) — the reader should see they
+     were considered, matching how the other zero lines are shown */
+  always?: boolean;
 }
 
 export function buildRows(res: SrRegistryResult, lang: SrLang): SrRow[] {
   const rows: SrRow[] = [];
-  rows.push({ lbl: t(lang, "stampDuty"), val: rs(res.stamp), num: res.stamp, group: "c32" });
-  rows.push({ lbl: t(lang, "committeeLabel"), val: rs(res.committee), num: res.committee, group: "c32" });
+  /* v1.16.04: on a gift to a legal heir the zero lines stay visible —
+     Stamp Duty Rs. 0 and Committee Fee Rs. 0 ARE the exemptions being
+     applied, and the breakdown should show they were considered. */
+  rows.push({ lbl: t(lang, "stampDuty"), val: rs(res.stamp), num: res.stamp, group: "c32", always: res.gh });
+  rows.push({ lbl: t(lang, "committeeLabel"), val: rs(res.committee), num: res.committee, group: "c32", always: res.gh });
   rows.push({ lbl: t(lang, "plraLabel"), val: rs(res.plra), num: res.plra, group: "c32" });
   rows.push({ lbl: t(lang, "borFeeLabel"), val: rs(res.borFee), num: res.borFee, group: "c32" });
   rows.push({ lbl: t(lang, "mutationFeeLabel"), val: rs(res.mutFee), num: res.mutFee, group: "c32" });
   rows.push({ lbl: t(lang, "plraMutLabel"), val: rs(res.plraMut), num: res.plraMut, group: "c32" });
   rows.push({ lbl: t(lang, "challan32ATotal"), val: rs(res.c32Tot), num: res.c32Tot, strong: true, group: "c32" });
 
-  if (res.btDet.length > 1) {
+  if (res.gh) {
+    /* v1.16.04: FBR 236K / 236C never applies to a gift to a legal heir —
+       one honest zero line instead of the per-party rows */
+    rows.push({
+      lbl: `${t(lang, "fbrTotal")} — ${t(lang, "fbrNaGiftHeir")}`,
+      val: rs(res.fbrTot),
+      num: res.fbrTot,
+      always: true,
+      strong: true,
+      group: "fbr",
+    });
+  } else if (res.btDet.length > 1) {
     for (const d of res.btDet) {
       rows.push({
         lbl: `${t(lang, "buyerTaxDetail")} — ${d.name || t(lang, "buyers")} (${d.share}%, ${d.status === "filer" ? t(lang, "filerS") : t(lang, "nonS")})`,
@@ -170,11 +188,13 @@ export function buildRows(res: SrRegistryResult, lang: SrLang): SrRow[] {
   rows.push({ lbl: t(lang, "misc"), val: rs(res.oth.misc), num: res.oth.misc, group: "oth" });
   rows.push({ lbl: t(lang, "stampVendor"), val: rs(res.oth.stampVendor), num: res.oth.stampVendor, group: "oth" });
 
-  /* v1.0.4: a charge that computes to Rs 0 is not an expense — omit the row
-     everywhere (on-screen card, PDF, JPG, print sheet, WhatsApp, clipboard).
-     Subtotals follow their group: an FBR total of 0 disappears with its
-     rows; the 32-A total is always > 0 (stamp duty cannot be zero). */
-  return rows.filter((r) => r.num === undefined || r.num > 0);
+  /* v1.0.4 + v1.16.04: a charge that computes to Rs 0 is not an expense —
+     omit the row everywhere (on-screen card, PDF, JPG, print sheet,
+     WhatsApp, clipboard) — EXCEPT the gift-to-legal-heir exemption lines
+     (always: true), which stay visible at Rs. 0 so the reader sees they
+     were considered. Subtotals follow their group; the 32-A total is
+     always > 0 (the PLRA and fixed fees are non-zero). */
+  return rows.filter((r) => r.num === undefined || r.num > 0 || r.always);
 }
 
 function esc(s: string): string {

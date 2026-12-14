@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { CATEGORIES, TOOLS, type CategoryId } from "@/lib/tools";
+import { SEARCH_INDEX } from "@/lib/search-index";
+import { CATEGORIES, type CategoryId } from "@/lib/tool-categories";
 import { searchAllTools } from "@/lib/search";
 import { ToolIcon } from "./tool-icon";
 
@@ -36,14 +37,14 @@ export function ToolGrid({ hideHeading = false }: { hideHeading?: boolean }) {
     ? new Set(matched.results.map((t) => t.id))
     : null;
 
-  const visible = TOOLS.filter(
+  const visible = SEARCH_INDEX.filter(
     (t) =>
       (cat === "all" || t.category === cat) &&
       (!matchedIds || matchedIds.has(t.id)),
   );
 
   const countFor = (id: CategoryId | "all") =>
-    id === "all" ? TOOLS.length : TOOLS.filter((t) => t.category === id).length;
+    id === "all" ? SEARCH_INDEX.length : SEARCH_INDEX.filter((t) => t.category === id).length;
 
   return (
     <section id="tools" className="scroll-mt-20 px-4 py-8 sm:px-6">
@@ -54,7 +55,7 @@ export function ToolGrid({ hideHeading = false }: { hideHeading?: boolean }) {
               All free tools
             </h2>
             <span className="pb-0.5 text-[12.5px] font-semibold text-muted-foreground">
-              {TOOLS.length} tools · all free
+              {SEARCH_INDEX.length} tools · all free
             </span>
           </div>
         )}

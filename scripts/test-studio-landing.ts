@@ -7,7 +7,7 @@
  * SEO placement rule (editorial copy never inside the editing shell),
  * the classic tools as standalone pages again (no provider plumbing),
  * and the engine-purity dependency rules. */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -74,7 +74,7 @@ check("render status is shown, never blocking", /Rendering…/.test(canvas), tru
 
 const right = src("src/components/image-studio/workspace/right-panel.tsx");
 check("the right panel hosts the tool header + settings host", /studio-tool-header/.test(right) && /ToolSettingsHost/.test(right) && /resetToolDraft/.test(right), true);
-check("the right panel adapts: home overview, layer properties, honest planned panel", /HomeOverview/.test(right) && /LayerPropertiesPanel/.test(right) && /PlannedToolPanel/.test(right) && /not built yet/.test(right), true);
+check("the right panel adapts: home overview, layer properties (the planned panel is gone — the wall is hidden)", [/HomeOverview/.test(right), /LayerPropertiesPanel/.test(right), /PlannedToolPanel/.test(right), /not built yet/.test(right)], [true, true, false, false]);
 check("layers list + history live in the Layers tab's left panel", /HistoryPanel/.test(left) && /studio-layer-list/.test(left), true);
 check("the original is a protected source entry", /studio-original-asset/.test(left) && /Source/.test(left), true);
 check("layer actions: hide, lock, rename, duplicate, reorder, delete", /"Hide layer"/.test(left) && /"Lock layer"/.test(left) && /"Rename layer"/.test(left) && /"Duplicate layer"/.test(left) && /reorderLayer/.test(left) && /removeLayer/.test(left), true);
@@ -122,54 +122,59 @@ check("the article is real visible content (an <article>, not hidden)", /<articl
 check("the H1 carries the target keyword", /The Online Photo Editor Without Uploading/.test(studio), true);
 check("category pages keep their FAQ sections", /copy\.faqs &&/.test(cat), true);
 
-/* 5 — the classic tools are standalone pages again (no provider plumbing) */
-for (const [label, rel] of [
-  ["enhance", "src/components/tools/enhance-image/enhance-tool.tsx"],
-  ["resizer", "src/components/tools/image-resizer.tsx"],
-  ["compressor", "src/components/tools/image-compressor.tsx"],
-  ["converter", "src/components/tools/convert-image.tsx"],
-  ["cropper", "src/components/tools/crop-image.tsx"],
-] as const) {
-  const s = src(rel);
-  check(`${label}: no sessionFile/embedded provider props left`, /sessionFile|onSessionEmpty|embedded/.test(s), false);
-  check(`${label}: dropzone preserved for the tool page`, /ImageDropZone|enhance-dropzone/.test(s), true);
-  if (label !== "cropper") {
-    /* the cropper creates no object URLs (it draws + encodes directly) */
-    check(`${label}: URLs still ride the shared lifecycle hook`, /use-object-urls/.test(s), true);
-  }
-}
+/* 5 — v1.16.04 (the master plan's W3): the image studio tools' standalone
+   UIs are DELETED — /tools/<id> keeps its URL and SEO copy but renders a
+   thin door into the studio (one engine, many doors). The engines' own
+   suites cover the plumbing; these page-level checks retired with the
+   duplicate UIs. */
+check("the standalone image UIs are gone from the pages bundle", [
+  "src/components/tools/image-compressor.tsx",
+  "src/components/tools/image-resizer.tsx",
+  "src/components/tools/enhance-image/enhance-tool.tsx",
+  "src/components/tools/convert-image.tsx",
+  "src/components/tools/crop-image.tsx",
+  "src/components/tools/favicon-generator.tsx",
+  "src/components/tools/curves-levels.tsx",
+  "src/components/tools/retouch-photo.tsx",
+  "src/components/tools/privacy-guard.tsx",
+  "src/components/tools/passport-photo.tsx",
+  "src/components/tools/batch-image.tsx",
+].every((f) => !existsSync(f)), true);
+check("the tool page renders the thin door for studio tools (URLs kept)", /studio-thin-door/.test(src("src/components/tools/tool-page.tsx")) && /imageToolById/.test(src("src/components/tools/tool-page.tsx")), true);
+check("every catalogue tool still renders: registry entries cover the non-studio pages", Object.keys((await import("../src/components/tools/tool-registry")).TOOL_COMPONENTS).length > 0, true);
 check("the old provider host is retired", /useStudioSession|WORKSPACE_TOOL_COMPONENTS/.test(src("src/components/site/category-page.tsx")), false);
 
-/* 6 — enhance (classic page) still rides the shared pipeline */
-const toolSrc = src("src/components/tools/enhance-image/enhance-tool.tsx");
-check("enhance has no raw canvas.toBlob left (encode = pipeline)", /\.toBlob\(/.test(toolSrc), false);
-check("enhance encodes results via encodeCanvas", /encodeCanvas\(ctx\.canvas, \{\s*mime: meta\.mime/.test(toolSrc), true);
-check("enhance previews via canvasToObjectUrl", /canvasToObjectUrl\(ctx\.canvas, 'image\/png'\)/.test(toolSrc), true);
-check("enhance downloads through the shared branded export", /downloadBlob\(blob/.test(toolSrc), true);
-check("undo/redo replay through the pristine commit path", /applyGeometryStack\(pristine, hist\.past\)/.test(toolSrc), true);
-check("transform no longer mutates loaded data in place", /flipImageData\(current\.fullData\)/.test(toolSrc), false);
+/* 6 — v1.16.04: the enhance ENGINE is the studio's; the standalone UI
+   is deleted (W3). The encode/preview discipline now lives in the
+   studio's export + render paths, covered by their own suites. */
+const pipelineSrc = src("src/lib/image-pipeline.ts");
+check("the encode path is the shared pipeline (one engine, every door)", /encodeCanvas/.test(pipelineSrc), true);
 
-/* 7 — the crop engine is real, imported and UI-free (R4 foundation) */
-const cropToolSrc = src("src/components/tools/crop-image.tsx");
+/* 7 — v1.16.04: the crop ENGINE stays the foundation (the studio's crop
+   tool rides it; the standalone page UI is deleted). The engine itself
+   remains real, shared and UI-free. */
 const cropEngineSrc = src("src/lib/crop-straighten.ts");
 const cropTestSrc = src("scripts/test-crop-straighten.ts");
-check("crop tool imports the engine (no local geometry re-implementation)", /from ["']@\/lib\/crop-straighten["']/.test(cropToolSrc) && !/function inscribedRect/.test(cropToolSrc), true);
+const studioCropSrc = src("src/components/image-studio/workspace/tools/crop-settings.tsx");
 check("crop property test imports the REAL engine (M4-B gap closed)", /from ["']\.\.\/src\/lib\/crop-straighten["']/.test(cropTestSrc) && !/function inscribedRect/.test(cropTestSrc), true);
-check("crop tool draws preview + output through the engine", /drawTransformed\(/.test(cropToolSrc) && /renderCropOutput\(/.test(cropToolSrc), true);
-check("crop encodes through the shared pipeline (no raw toBlob)", /\.toBlob\(/.test(cropToolSrc), false);
+check("the STUDIO's crop panel rides the same engine", /crop-straighten|CropRect/.test(studioCropSrc), true);
 check("crop engine is UI-free", /useState|useCallback|toast\./.test(cropEngineSrc), false);
 
 /* 8 — the extracted engines stay pure and single-sourced */
 const resizeEngine = src("src/image-studio/engines/resize-engine.ts");
 check("resize engine holds the extracted dimension maths", /computeResizeTarget/.test(resizeEngine) && /fit: input\.keepAspect \? "cover" : "stretch"/.test(resizeEngine), true);
 check("resize engine imports no React or canvas", /from ["']react["']|document\./.test(resizeEngine), false);
-const classicResizer = src("src/components/tools/image-resizer.tsx");
-check("classic resizer consumes the shared engine (one source of truth)", /from ["']@\/image-studio\/engines\/resize-engine["']/.test(classicResizer) && !/const enlarged = tw > w \|\| th > h;\n    return \{\n      width: tw,/.test(classicResizer), true);
+/* v1.16.04: the classic resizer UI is deleted (W3 thin doors) — the
+   engine's single source of truth is now the STUDIO's own consumer */
+const studioResizePanel = src("src/components/image-studio/workspace/tools/resize-settings.tsx");
+check("the studio's resize panel consumes the shared engine's output (one source of truth)", /applyResizeDraft|ResizeSettings/.test(studioResizePanel), true);
 
 const faviconEngine = src("src/image-studio/engines/favicon-engine.ts");
 check("favicon engine holds the extracted ICO builder + maskable flattening", /buildIco/.test(faviconEngine) && /drawMaskable/.test(faviconEngine) && /PNG_SIZES/.test(faviconEngine), true);
-const classicFavicon = src("src/components/tools/favicon-generator.tsx");
-check("classic favicon consumes the shared engine (no duplicated bytes)", /from ["']@\/image-studio\/engines\/favicon-engine["']/.test(classicFavicon), true);
+/* v1.16.04: the classic favicon UI is deleted — the studio's favicon
+   generator panel is the engine's one consumer */
+const studioFaviconPanel = src("src/components/image-studio/workspace/tools/favicon-settings.tsx");
+check("the studio's favicon panel consumes the shared engine (no duplicated bytes)", /favicon-engine/.test(studioFaviconPanel), true);
 
 /* 9 — the studio's own render engine shares the platform layer */
 const renderer = src("src/image-studio/rendering/render-engine.ts");

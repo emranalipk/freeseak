@@ -71,20 +71,6 @@ export interface ToolDef {
   links?: { href: string; label: string }[];
 }
 
-export const CATEGORIES: { id: CategoryId | "all"; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "pdf", label: "PDF Tools" },
-  { id: "image", label: "Image Studio" },
-  { id: "calc", label: "Calculators" },
-  { id: "prod", label: "Productivity & Business" },
-];
-
-export const CATEGORY_LABEL: Record<CategoryId, string> = {
-  pdf: "PDF Tools",
-  image: "Image Studio",
-  calc: "Calculators",
-  prod: "Productivity & Business",
-};
 
 /**
  * v1.1.0 — the four category landing pages (/pdf-tools etc.). The footer
@@ -92,12 +78,6 @@ export const CATEGORY_LABEL: Record<CategoryId, string> = {
  * this map, so the URL of a category lives in exactly one place (same
  * idea as Rule 3, one level down).
  */
-export const CATEGORY_SLUG: Record<CategoryId, string> = {
-  pdf: "pdf-tools",
-  image: "image-tools",
-  calc: "calculators",
-  prod: "productivity-tools",
-};
 
 /**
  * v1.8.0 (M2) — the one-line summary on the homepage category cards.
@@ -106,12 +86,6 @@ export const CATEGORY_SLUG: Record<CategoryId, string> = {
  * catalogue in M3 as the group record the Studio landing pages will grow
  * from).
  */
-export const CATEGORY_BLURB: Record<CategoryId, string> = {
-  pdf: "Edit text, merge, split, organise, watermark, compress and sign PDFs — the complete suite, all in your browser.",
-  image: "The image workspace: compress to an exact size, resize, sharpen and upscale inside the Studio, convert formats, crop and rotate — even build the full favicon pack. Your photos never leave this tab.",
-  calc: "Percentages, exact ages, and the bilingual Punjab Registry cost estimator — English & اردو.",
-  prod: "Word counting, branded QR codes and the everyday utilities that save real time.",
-};
 
 /* ------------------------------------------------------------------ */
 /* v1.8.0 (M3) — the category pages as catalogue group records.        */
@@ -197,7 +171,7 @@ export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
   calc: {
     heading: "Free Calculators",
     intro:
-      "Three calculators that answer the questions forms and paperwork actually ask. Percentage Calculator handles the three percent questions everyone meets — what is X% of Y, what percent is X of Y, and the change between two numbers. Age Calculator gives exact age in years, months and days, the format school admissions, visas and official forms demand. And the Punjab Registry Estimator, the site's specialist tool, estimates the full cost of registering a property transfer in Pakistan before you ever reach the sub-registrar.",
+      "Four calculators that answer the questions forms and paperwork actually ask. Percentage Calculator handles the three percent questions everyone meets — what is X% of Y, what percent is X of Y, and the change between two numbers. Age Calculator gives exact age in years, months and days, the format school admissions, visas and official forms demand. The Marla / Kanal / Sq Ft Converter carries the honest split between the Punjab Revenue marla and the standard one. And the Punjab Registry Estimator, the site's specialist tool, estimates the full cost of registering a property transfer in Pakistan before you ever reach the sub-registrar.",
     detail:
       "The calculators are instant by design — no calculate button to hunt for, results update as you type — and every one of them runs entirely in your browser. The Registry Estimator goes furthest: it works bilingually in English and اردو, applies the legal special cases (gifts to legal heirs, filer vs non-filer FBR rates), and exports a branded estimate as PDF, image or print sheet. Rates always carry their effective date, and the fee-by-fee breakdown is explained on the Punjab Registry Costs guide.",
     whyPrivate:
@@ -247,6 +221,13 @@ export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
     },
   },
 };
+
+
+/* v1.16.04 (the master plan's W2): the category CONSTANTS moved to
+   lib/tool-categories.ts so client components can import the small
+   half without this file's 117 KB of article text — everything
+   re-exported here so server callers are untouched. */
+export { CATEGORIES, CATEGORY_LABEL, CATEGORY_SLUG, CATEGORY_BLURB } from "./tool-categories";
 
 export const TOOLS: ToolDef[] = [
   {
@@ -1152,6 +1133,39 @@ export const TOOLS: ToolDef[] = [
     ],
   },
   {
+    id: "marla-kanal-converter",
+    name: "Marla / Kanal / Sq Ft Converter",
+    seoTitle: "Marla to Square Feet — Kanal, Gaz, Sq Yd",
+    short:
+      "Free land-unit converter for Pakistan: marla, kanal, square feet, gaz (sq yd), sq m and acres — with the honest split between the Punjab marla (272.25 sq ft) and the standard 225.",
+    tagline: "Marla, kanal, gaz and sq ft — both marla values.",
+    category: "calc",
+    icon: "landmark",
+    keywords:
+      "marla to square feet kanal to sq ft land converter marla kanal gaz square yard sq m acre punjab marla 272.25 standard marla 225 plot size converter zameen area units marla into sq ft 5 marla plot 1 kanal square feet",
+    intro:
+      "Pakistani land listings live in marla and kanal, buyers think in square feet, and the two systems do not even agree on what a marla is: the Punjab Revenue marla is 272.25 sq ft (25 gaz), the standard marla used elsewhere is 225 sq ft (9 karm). This converter carries both, side by side, so a listing can never quietly mean the other one to you. Kanal (20 marla), gaz (square yards), square metres and acres convert in the same table.",
+    howTo: [
+      "Type the number your listing or deed says.",
+      "Pick the unit it is written in — both marla and both kanal are there.",
+      "Read the whole table: every unit, including both square-feet answers.",
+    ],
+    faq: [
+      {
+        q: "How many square feet is one marla?",
+        a: "It depends which marla: 272.25 sq ft in the Punjab Revenue system (25 square gaz), 225 sq ft in the standard/imperial system used in most other areas. A 5-marla plot is therefore 1,361.25 sq ft in Punjab but 1,125 sq ft elsewhere — a real difference the size of a room.",
+      },
+      {
+        q: "How many square feet is one kanal?",
+        a: "20 marla, in both systems: 5,445 sq ft in the Punjab system, 4,500 sq ft in the standard one. The acre (43,560 sq ft) is roughly 8 kanal standard.",
+      },
+      {
+        q: "Why do listings get this wrong?",
+        a: "Because both numbers are in live use and the words are identical. When money is involved, ask which marla the seller means — then check it here before you agree on a rate per square foot.",
+      },
+    ],
+  },
+  {
     id: "age-calculator",
     name: "Age Calculator",
     seoTitle: "Age Calculator — Exact Years, Months & Days",
@@ -1202,7 +1216,7 @@ export const TOOLS: ToolDef[] = [
     keywords:
       "punjab registry calculator registry fee calculator pakistan stamp duty calculator punjab property registry fees stamp duty 1 percent plra fee mutation fee intkaal registry expenses property transfer charges punjab registry cost estimator fbr 236k 236c filer non filer buyer seller withholding tax gift deed registry charges legal heir gift registry fee fard moqa kanal marla calculator registry area to value registry estimate urdu registry calculator zameen registry fees",
     intro:
-      "Know your registry bill before you reach the sub-registrar. Enter the land and construction values (or let the built-in kanal/marla area calculator do it from the plot size and your rate), pick urban or rural, conveyance or gift, and list every buyer and seller with their share and filer status. The estimator then breaks down the complete 32-A challan — stamp duty, district council fee, PLRA fee, BOR, mutation — plus each person's FBR withholding (236K for buyers, 236C for sellers) at their exact filer or non-filer rate, the other expenses you add yourself, and how much a non-filer would save by becoming a filer. Special cases are covered: a rural gift to a legal heir gets the reduced flat-fee treatment, and FBR taxes are skipped where the law skips them. Every rate lives in one editable file and the results always show the effective date. It works in English and اردو, exports to PDF, image, print or WhatsApp with your own firm header — and like every FreeSeak tool, it runs entirely on your device.",
+      "Know your registry bill before you reach the sub-registrar. Enter the land and construction values (or let the built-in kanal/marla area calculator do it from the plot size and your rate), pick urban or rural, conveyance or gift, and list every buyer and seller with their share and filer status. The estimator then breaks down the complete 32-A challan — stamp duty, district council fee, PLRA fee, BOR, mutation — plus each person's FBR withholding (236K for buyers, 236C for sellers) at their exact filer or non-filer rate, the other expenses you add yourself, and how much a non-filer would save by becoming a filer. Special cases are covered: a gift to a legal heir pays a fixed Rs. 4,200 in 32-A fees (urban or rural, whatever the property value), and FBR taxes are skipped where the law skips them. Every rate lives in one editable file and the results always show the effective date. It works in English and اردو, exports to PDF, image, print or WhatsApp with your own firm header — and like every FreeSeak tool, it runs entirely on your device.",
     howTo: [
       "Enter the land value and construction value — or click the ruler button and convert the plot from kanals and marlas at your rate per marla.",
       "Choose urban or rural, conveyance or gift deed, and constructed or non-constructed property; for gifts, say whether the receiver is a legal heir.",
@@ -1212,7 +1226,7 @@ export const TOOLS: ToolDef[] = [
     faq: [
       {
         q: "How is stamp duty calculated in Punjab?",
-        a: "For a constructed property it is 1% of the total value plus 2% of the land value, plus a small base fee (Rs. 500 up to Rs. 5 lakh, Rs. 1,000 above). Non-constructed property pays 1% of the total value plus the same base fee. A gift of rural land to a legal heir is the special case: a flat Rs. 1,000 stamp duty with the mutation-side fees waived.",
+        a: "For a constructed property it is 1% of the total value plus 2% of the land value, plus a small base fee (Rs. 500 up to Rs. 5 lakh, Rs. 1,000 above). Non-constructed property pays 1% of the total value plus the same base fee. A gift to a legal heir is the special case: no stamp duty at all — a fixed Rs. 4,200 in 32-A fees (urban or rural, at any value).",
       },
       {
         q: "What are the FBR taxes 236K and 236C?",

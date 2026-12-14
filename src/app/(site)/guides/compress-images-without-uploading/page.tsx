@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageSection, StaticPage } from "@/components/site/static-page";
+import { GuideDoors } from "@/components/site/guide-doors";
 import {
   OPERATOR_EXPERIENCE,
   OPERATOR_NAME,
@@ -181,7 +182,8 @@ export default function CompressImagesGuidePage() {
         <p className="text-center text-[12px] font-semibold text-muted-foreground/70">
           Built by {OPERATOR_NAME} — {OPERATOR_EXPERIENCE}.
         </p>
-      </StaticPage>
+            <GuideDoors slug="compress-images-without-uploading" />
+    </StaticPage>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}

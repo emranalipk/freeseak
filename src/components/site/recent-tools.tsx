@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import Link from "next/link";
 import { getRecent } from "@/lib/tool-store";
-import { getTool } from "@/lib/tools";
+import { getSlimTool } from "@/lib/search-index";
 import { ToolIcon } from "./tool-icon";
 
 /* v0.2: chips are links to the tool's own page */
@@ -26,7 +26,7 @@ export function RecentTools() {
   if (ids === null || ids.length === 0) return null;
 
   const tools = ids
-    .map((id) => getTool(id))
+    .map((id) => getSlimTool(id))
     .filter((t): t is NonNullable<typeof t> => !!t);
 
   if (tools.length === 0) return null;

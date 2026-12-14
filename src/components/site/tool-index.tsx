@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { searchAllTools } from "@/lib/search";
-import { CATEGORY_LABEL, TOOLS, type CategoryId } from "@/lib/tools";
+import { SEARCH_INDEX } from "@/lib/search-index";
+import { CATEGORY_LABEL, type CategoryId } from "@/lib/tool-categories";
 
 /**
  * v0.9.1 — the numbered index: every tool in the catalogue, grouped by
@@ -37,12 +38,12 @@ export function ToolIndex() {
   }, [trimmed]);
 
   /* stable numbering in registry order, gaps just hide while filtering */
-  const rows = TOOLS.map((t, i) => ({
+  const rows = SEARCH_INDEX.map((t, i) => ({
     tool: t,
     num: String(i + 1).padStart(2, "0"),
   }));
 
-  const total = TOOLS.length;
+  const total = SEARCH_INDEX.length;
   const lastNum = String(total).padStart(2, "0");
 
   return (

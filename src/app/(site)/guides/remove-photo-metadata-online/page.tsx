@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageSection, StaticPage } from "@/components/site/static-page";
+import { GuideDoors } from "@/components/site/guide-doors";
 import {
   OPERATOR_NAME,
   SITE_NAME,
@@ -129,7 +130,8 @@ export default function RemovePhotoMetadataGuidePage() {
             uploads, and the file that leaves your device is exactly — and only — what you chose to show.
           </p>
         </PageSection>
-      </StaticPage>
+            <GuideDoors slug="remove-photo-metadata-online" />
+    </StaticPage>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}

@@ -200,6 +200,31 @@ export const WORKSPACE_ARTICLES: HelpArticle[] = [
 
 export const GETTING_STARTED_ARTICLES: HelpArticle[] = [
   {
+    id: "gs-doors",
+    title: "Doors: start with the job, not the tool",
+    short: "A door opens the studio with the right tool and preset already in place — an entrance, never a cage.",
+    category: "getting-started",
+    keywords: ["door", "doors", "job", "preset", "deep link", "dgip", "fpsc", "ppsc", "nts", "20 kb", "50 kb", "100 kb", "cnic", "heic", "daraz", "signature"],
+    availability: "available",
+    related: ["gs-first-edit", "gs-save-export", "tool:compress-image", "tool:passport-photo"],
+    contentVersion: 1,
+    lastUpdated: "2026-12-14",
+    blocks: [
+      { kind: "p", text: "Most people do not search for tools — they search for jobs: “DGIP passport photo 350×467 under 20 KB”, “compress to 50 KB for the form”, “hide my CNIC number”. A DOOR is the studio's answer: a job-named card or link that opens the Image Studio with the right tool already selected and the right preset already applied." },
+      { kind: "h", text: "How to recognise one" },
+      { kind: "p", text: "You land on /image-tools with a job chip in the header — “DGIP Passport Photo 350×467, Under 20 KB” — and the tool's settings already carry the job's numbers (the KB ceiling, the spec, the redaction strength). A toast confirms the job loaded; opening your photo applies whatever was waiting for it." },
+      { kind: "h", text: "The contract, honestly" },
+      { kind: "list", items: [
+        "Validated, never trusted: the link's tool, preset and values are checked against the studio's registries — an unknown value opens the studio normally with a gentle notice, never a broken page.",
+        "Nothing hidden: a preset is ordinary settings — the drafts, export settings and brush defaults the panels themselves would have written. Nothing is injected into an engine.",
+        "An entrance, not a cage: the × on the job chip leaves the job any time; the full studio is one click away, and every preset value stays editable.",
+        "The continuation: finishing a job offers the next step — after an export, the toast suggests the related door (“Now compress it under 20 KB…”).",
+      ] },
+      { kind: "p", text: "Doors also live on the site: the homepage's job cards (and the Pakistan homepage's PK jobs) open the same deep links. Doors are never separate tools and never separate engines — one engine, many entrances, every bug fixed once." },
+      { kind: "tip", text: "The common jobs are also one click away inside the studio: the Home tab's quick actions are doors — no link needed." },
+    ],
+  },
+  {
     id: "gs-intro",
     title: "What is FreeSeak Image Studio?",
     short: "One workspace, one photo at a time, every edit a reversible layer — and nothing ever uploaded.",

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { FileUp } from "lucide-react";
-import { getTool } from "@/lib/tools";
+import { getSlimTool } from "@/lib/search-index";
 import { useFileHandoff } from "@/lib/file-handoff";
 
 /**
@@ -115,7 +115,7 @@ function FileRouter() {
   };
 
   const picks = (file?.kind === "pdf" ? pdfPicks(file.size) : IMAGE_PICKS)
-    .map((id) => getTool(id))
+    .map((id) => getSlimTool(id))
     .filter((t): t is NonNullable<typeof t> => !!t);
 
   return (

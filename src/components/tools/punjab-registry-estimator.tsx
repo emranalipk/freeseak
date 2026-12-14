@@ -846,6 +846,11 @@ export function PunjabRegistryEstimator() {
               />
             </div>
           </div>
+          {deed === "gift" && legalHeir === "yes" ? (
+            <p className="mt-2.5 text-[11.5px] leading-relaxed text-muted-foreground" data-testid="sr-fbr-na-note">
+              {t("fbrNaGiftHeir")}
+            </p>
+          ) : null}
         </div>
       </div>
 

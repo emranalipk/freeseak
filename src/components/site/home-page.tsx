@@ -9,8 +9,9 @@ import { ManifestoBand } from "./manifesto-band";
 import { PopularTools } from "./popular-tools";
 import { RegionPreference } from "./region-preference";
 import { CategoryCards } from "./category-cards";
+import { DoorsGrid } from "./doors-grid";
 import { Faq } from "./faq";
-import { TOOLS } from "@/lib/tools";
+import { SEARCH_INDEX } from "@/lib/search-index";
 
 /**
  * v1.8.0 (M2) — the homepage, rebuilt to the owner-approved reference
@@ -43,6 +44,10 @@ export function HomePage({ region = "global" }: { region?: "global" | "pk" }) {
       <StatsStrip />
       <RegionPreference region={region} />
       <PopularTools region={region} />
+      {/* the job doors (v1.16.03): generated from the door registry —
+          the /pk variant promotes the Pakistan jobs, the global variant
+          the global ones; neither hides the other (the plan's §5) */}
+      <DoorsGrid audience={region === "pk" ? "pk" : "global"} />
       <CategoryCards />
       <ManifestoBand />
       <TryTools />
@@ -58,7 +63,7 @@ export function HomePage({ region = "global" }: { region?: "global" | "pk" }) {
 /* the numbers under the promise — count comes from the catalogue */
 function StatsStrip() {
   const stats = [
-    { v: String(TOOLS.length), l: "Tools live", zero: false },
+    { v: String(SEARCH_INDEX.length), l: "Tools live", zero: false },
     { v: "0", l: "Files ever uploaded", zero: true },
     { v: "0", l: "Accounts needed", zero: true },
     { v: "$0", l: "Now and forever", zero: false },

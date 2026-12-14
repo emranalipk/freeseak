@@ -87,16 +87,13 @@ for (let i = 0; i < DEFAULT_HISTORY_CAP + 10; i++) vn = pushValue(vn, i + 1);
 check("value cap bounds the trail", vn.past.length, DEFAULT_HISTORY_CAP);
 check("value cap keeps the newest present", vn.present, DEFAULT_HISTORY_CAP + 10);
 
-/* 5 — the Enhance tool now rides the platform seam */
-const tool = readFileSync(join(root, "src/components/tools/enhance-image/enhance-tool.tsx"), "utf8");
-const hook = readFileSync(join(root, "src/components/studio/use-history.ts"), "utf8");
+/* 5 — v1.16.04: the standalone Enhance UI is deleted (thin doors); the
+   history seam is the STUDIO store, riding the same pure lib */
+const store = readFileSync(join(root, "src/image-studio/document/document-store.ts"), "utf8");
 const lib = readFileSync(join(root, "src/lib/history.ts"), "utf8");
-check("enhance uses the shared hook (no hand-rolled stack refs)", /useOpHistory<GeometryOp>/.test(tool) && /geoStackRef|geoFutureRef|geoLen/.test(tool), false);
-check("enhance drives the pure primitives", /pushOp\(geo\.history/.test(tool) && /undoOp\(geo\.history/.test(tool) && /redoOp\(geo\.history/.test(tool), true);
-check("enhance resets through the hook", /geo\.reset\(\)/.test(tool), true);
-check("buttons key off the hook state", /geo\.canUndo/.test(tool) && /geo\.canRedo/.test(tool), true);
+check("the store drives the pure primitives (no hand-rolled stacks)", [/initValueHistory/.test(store), /pushValue/.test(store), /undoValue/.test(store), /redoValue/.test(store), /DEFAULT_HISTORY_CAP/.test(store)], [true, true, true, true, true]);
 check("history lib stays pure (no React)", /from\s+["']react["']/.test(lib), false);
-check("hook wraps the lib, not its own logic", /from "@\/lib\/history"/.test(hook) && /useState<OpHistory<T>>/.test(hook), true);
+check("the undo/redo engine paths are pure lib callers (the panels never own the stack)", /historyDepth|draftRedo/.test(store), true);
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) FAILED`);

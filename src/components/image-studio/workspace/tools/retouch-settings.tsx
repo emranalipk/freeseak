@@ -62,7 +62,7 @@ export function RetouchSettingsPanel() {
           </button>
         ))}
       </div>
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
         {BRUSHES.find((b) => b.mode === brush.mode)!.hint}
       </p>
 
@@ -73,7 +73,7 @@ export function RetouchSettingsPanel() {
         <>
           <SliderRow id="retouch-clone-x" label="Source offset X" value={Number(brush.cloneOffset.x.toFixed(2))} min={-0.5} max={0.5} step={0.02} defaultValue={-0.12} onChange={(v) => patchBrush({ cloneOffset: { ...brush.cloneOffset, x: v } })} />
           <SliderRow id="retouch-clone-y" label="Source offset Y" value={Number(brush.cloneOffset.y.toFixed(2))} min={-0.5} max={0.5} step={0.02} defaultValue={0} onChange={(v) => patchBrush({ cloneOffset: { ...brush.cloneOffset, y: v } })} />
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
             The brush copies from this offset — a negative X takes pixels from the LEFT of where you paint.
           </p>
         </>
@@ -81,24 +81,24 @@ export function RetouchSettingsPanel() {
 
       <GroupHeading>Scope</GroupHeading>
       {selection ? (
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
           A selection is active ({Math.round(selection.w * 100)}% × {Math.round(selection.h * 100)}% of the frame) — strokes are limited to it.{" "}
           <button type="button" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setSelection(null)}>
             Clear selection
           </button>
         </p>
       ) : (
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
           Optional: press “Select area” under the canvas and drag a rectangle to limit strokes to it.
         </p>
       )}
 
       <GroupHeading>Uncommitted strokes</GroupHeading>
       <div className="flex items-center gap-1.5">
-        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11.5px]" onClick={undoRetouchStroke} disabled={draftStrokes.length === 0}>
+        <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-[12px]" onClick={undoRetouchStroke} disabled={draftStrokes.length === 0}>
           <Undo2 className="size-3" aria-hidden /> Undo stroke
         </Button>
-        <span className="font-mono text-[11px] text-muted-foreground" aria-live="polite">
+        <span className="font-mono text-[12px] text-muted-foreground" aria-live="polite">
           {draftStrokes.length}
         </span>
       </div>

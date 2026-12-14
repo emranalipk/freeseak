@@ -32,7 +32,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { Loader2, X } from "lucide-react";
+import { Download, Loader2, SlidersHorizontal, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { ImageDropZone } from "@/components/tools/image-drop";
 import { previewEdgeForZoom, suspendStudioSession, useStudioDoc } from "@/image-studio/document/document-store";
@@ -42,6 +42,9 @@ import { LeftPanel } from "./left-panel";
 import { RightPanel } from "./right-panel";
 import { CanvasArea } from "./canvas-area";
 import { StatusBar } from "./status-bar";
+import { selectionName } from "@/image-studio/registry/tool-search";
+import { planRender } from "@/image-studio/rendering/render-plan";
+import { useCapability } from "@/image-studio/ui/capability";
 import { CloseDialog } from "./close-dialog";
 import { NewDocumentDialog, SaveAsDialog } from "./studio-dialogs";
 import { loadWorkspacePrefs, saveWorkspacePrefs } from "./workspace-prefs";
@@ -50,6 +53,27 @@ import { WelcomeDialog } from "./help/welcome-dialog";
 import { TourController } from "./help/tour-controller";
 import { TipOfTheDay } from "./help/tips";
 import { articleForNotice } from "./help/error-help";
+import { arriveFromLocation, applyDoor } from "@/image-studio/doors/apply-door";
+import { doorById, doorsForTool } from "@/lib/doors";
+
+/** print the export receipt (the plan's receipt print): the hidden
+ *  .studio-receipt block is the only thing the print stylesheet shows */
+function printReceipt() {
+  /* the timestamp lands at print time — never in render, so the
+     server-prerendered and hydrated markup agree (React #418 guard) */
+  const stamp = window.document.querySelector<HTMLElement>('[data-testid="studio-receipt-time"]');
+  if (stamp) stamp.textContent = `Processed entirely on this device · uploaded to servers: 0 files · ${new Date().toLocaleString()}`;
+  window.print();
+}
+
+/** a door title short enough for a toast action button (the full title
+ *  is the card's promise; the button just needs the job's name) */
+function shortDoorTitle(title: string): string {
+  if (title.length <= 34) return title;
+  const cut = title.slice(0, 34);
+  const space = cut.lastIndexOf(" ");
+  return `${cut.slice(0, space > 18 ? space : 34)}…`;
+}
 
 export function ImageStudioWorkspace() {
   const status = useStudioDoc((s) => s.status);
@@ -62,7 +86,6 @@ export function ImageStudioWorkspace() {
   const rightOpen = useStudioDoc((s) => s.rightOpen);
   const leftWidth = useStudioDoc((s) => s.leftWidth);
   const rightWidth = useStudioDoc((s) => s.rightWidth);
-  const resetWorkspaceLayout = useStudioDoc((s) => s.resetWorkspaceLayout);
   const toggleLeft = useStudioDoc((s) => s.toggleLeft);
   const toggleRight = useStudioDoc((s) => s.toggleRight);
   const lastCommandError = useStudioDoc((s) => s.lastCommandError);
@@ -70,6 +93,17 @@ export function ImageStudioWorkspace() {
   const notice = useStudioDoc((s) => s.notice);
   const openFile = useStudioDoc((s) => s.openFile);
   const cancelOpen = useStudioDoc((s) => s.cancelOpen);
+  /* ---- the MobileShell (the master plan's W1): capability, not UA —
+     the sheet's peek state, the export actions the bottom bar needs,
+     and the selection the peek strip names */
+  const rightSheetExpanded = useStudioDoc((s) => s.rightSheetExpanded);
+  const setRightSheetExpanded = useStudioDoc((s) => s.setRightSheetExpanded);
+  const selectedToolId = useStudioDoc((s) => s.selectedToolId);
+  const exportDocument = useStudioDoc((s) => s.exportDocument);
+  const cancelExport = useStudioDoc((s) => s.cancelExport);
+  const exporting = useStudioDoc((s) => s.exporting);
+  const cap = useCapability();
+  const mobile = cap.mobileShell;
 
   /* ---- the preview render loop --------------------------------------
      lives in the store action (renderPreviewInto): re-renders on
@@ -139,11 +173,35 @@ export function ImageStudioWorkspace() {
      the person twice: visible and announced. An error whose cause the
      help system KNOWS gets a "Get help" action that lands on the real
      explanation (the HELP spec's §10.4) — an unknown error simply has
-     no button, never an invented cause. */
+     no button, never an invented cause. An export SUCCESS ends a job,
+     so it offers the continuation (the Doors plan's §3.5): the related
+     door that finishes the next step of the job. */
   useEffect(() => {
     if (!notice) return;
-    if (notice.kind === "success") toast.success("Export ready", { description: notice.text });
-    else if (notice.kind === "info") toast.message(notice.text);
+    if (notice.kind === "success") {
+      const st = useStudioDoc.getState();
+      const job = st.job;
+      /* the mint check + the receipt (the master plan's progress
+         system): success is the one moment mint (#0D7C67) appears, and
+         the receipt prints on demand — never blocking the download. */
+      const related = (job ? (doorById(job.doorId)?.related ?? []) : [])
+        .map((id) => doorById(id))
+        .find((d): d is NonNullable<typeof d> => Boolean(d) && d!.studio === "image");
+      const door = related ?? doorsForTool("image", st.selectedToolId)[0] ?? null;
+      toast.success("Export ready", {
+        description: notice.text,
+        action: {
+          label: door ? `Next: ${shortDoorTitle(door.title)}` : "Print receipt",
+          onClick: () => {
+            if (door) {
+              void applyDoor(door);
+            } else {
+              printReceipt();
+            }
+          },
+        },
+      });
+    } else if (notice.kind === "info") toast.message(notice.text);
     else {
       const article = articleForNotice(notice);
       toast.error(notice.text, {
@@ -158,6 +216,44 @@ export function ImageStudioWorkspace() {
       });
     }
   }, [notice]);
+
+  /* ---- the Doors arrival (the Doors plan's §6 contract) ---------------
+     the location bar's tool/preset/params, validated against the
+     registries; an unknown value opens the studio normally with a
+     gentle notice — never a broken page. Runs once, before anything
+     else has a reason to care. */
+  useEffect(() => {
+    const result = arriveFromLocation(window.location.search);
+    if (result && !result.ok) {
+      toast.message(
+        result.reason === "tool"
+          ? "That link points to a tool this studio doesn't have — opened normally instead."
+          : result.reason === "preset"
+            ? "That link's preset isn't available here — the studio opened with the tool selected."
+            : "That link's settings weren't recognised — the studio opened normally.",
+      );
+    } else if (result?.ok) {
+      const job = useStudioDoc.getState().job;
+      if (job) toast.message(`Job loaded: ${job.title}`, { description: "Open your photo to begin — the preset is already in place." });
+    }
+  }, []);
+
+  /* ---- the browser-level unsaved-work guard (the master plan's W1:
+     "beforeunload unsaved warning"). The in-app close prompt already
+     asks; this one covers reload, tab close and navigations away from
+     the page — the same honest rule (work in no file yet) at the
+     browser's own exit. Browsers show their own generic text; the
+     returnValue only has to be non-empty, never displayed. */
+  useEffect(() => {
+    const guard = (e: BeforeUnloadEvent) => {
+      const st = useStudioDoc.getState();
+      if (!st.document || !(st.unexported || st.draftsPending)) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, []);
 
   /* keyboard: Undo / Redo / fit / 100% (Ctrl or ⌘). Never inside a field. */
   useEffect(() => {
@@ -214,6 +310,16 @@ export function ImageStudioWorkspace() {
       className="flex h-full flex-col overflow-hidden bg-background"
       data-testid="studio-workspace"
     >
+      {/* the skip link (the master plan's W1 a11y): the first thing Tab
+          reaches — the editor, not the chrome. Visually hidden until
+          focused, so it never costs layout. */}
+      <a
+        href="#image-studio-workspace"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:rounded-[10px] focus:bg-primary focus:px-3 focus:py-2 focus:text-[12.5px] focus:font-bold focus:text-primary-foreground"
+        data-testid="studio-skip-link"
+      >
+        Skip to the editor
+      </a>
       <StudioHeader />
       <TopTabs />
       <div className="relative flex min-h-0 flex-1 items-stretch" data-testid="studio-stage-row">
@@ -222,6 +328,7 @@ export function ImageStudioWorkspace() {
           <>
             <aside
               aria-label="Tools"
+              id="studio-left-panel"
               className="absolute inset-y-0 left-0 z-30 w-[88%] max-w-[340px] overflow-y-auto border-r border-border bg-card shadow-2xl lg:static lg:z-auto lg:w-[var(--panel-left)] lg:max-w-none lg:shrink-0 lg:overflow-hidden lg:shadow-none"
               style={{ "--panel-left": `${leftWidth}px` } as React.CSSProperties}
               data-testid="studio-left-panel"
@@ -287,49 +394,115 @@ export function ImageStudioWorkspace() {
             />
             <aside
               aria-label="Tool settings"
-              className="absolute inset-x-0 bottom-0 z-30 max-h-[76%] overflow-y-auto rounded-t-[20px] border-t border-border bg-card shadow-[0_-18px_50px_rgba(2,6,16,0.5)] lg:static lg:inset-auto lg:max-h-none lg:w-[var(--panel-right)] lg:shrink-0 lg:overflow-hidden lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none"
+              className={`absolute inset-x-0 bottom-0 z-30 overflow-y-auto rounded-t-[20px] border-t border-border bg-card shadow-[0_-18px_50px_rgba(2,6,16,0.5)] studio-sheet-in lg:static lg:inset-auto lg:max-h-none lg:w-[var(--panel-right)] lg:shrink-0 lg:overflow-hidden lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none ${
+                rightSheetExpanded ? "max-h-[76%]" : "flex h-[68px] max-h-[68px] flex-col overflow-hidden"
+              }`}
               style={{ "--panel-right": `${rightWidth}px` } as React.CSSProperties}
               data-testid="studio-right-panel"
+              data-sheet={rightSheetExpanded ? "expanded" : "peek"}
             >
+              {/* the peek strip (the MobileShell): the sheet's handle row —
+                  the tool's name, the honest one-word state, and the
+                  expand control. Tapping anywhere on it expands. */}
+              <button
+                type="button"
+                onClick={() => setRightSheetExpanded(!rightSheetExpanded)}
+                aria-expanded={rightSheetExpanded}
+                aria-label={rightSheetExpanded ? "Collapse the settings sheet" : "Expand the settings sheet"}
+                className="flex w-full flex-none items-center gap-2 px-4 pb-1.5 pt-2 text-left lg:hidden"
+                data-testid="studio-sheet-peek"
+              >
+                <div className="mx-auto h-1 w-10 rounded-full bg-border" aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">
+                  {selectionName(selectedToolId)}
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                  {rightSheetExpanded ? "collapse" : "adjust"}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={toggleRight}
                 aria-label="Close the settings panel"
-                className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+                className="absolute right-2 top-2 z-10 hidden size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:grid"
               >
                 ×
               </button>
-              <div className="mx-auto h-1 w-10 rounded-full bg-border lg:hidden" aria-hidden />
-              <RightPanel />
+              {(rightSheetExpanded || !mobile) && (
+                <div className="studio-panel-container flex min-h-0 flex-1 flex-col">
+                  <RightPanel />
+                </div>
+              )}
             </aside>
           </>
         )}
       </div>
       <StatusBar />
-      <div className="flex flex-none items-center justify-end gap-2 border-t border-border bg-card px-3 pb-1 pt-1 lg:hidden" data-testid="studio-mobile-bar">
+      {/* the MobileShell's bottom bar (the master plan's W1): three
+          zones — Tools opens the drawer, Adjust opens and expands the
+          settings sheet, and Download lives at the thumb's reach on the
+          right, always the primary action, mint ONLY on success states
+          (never decoration). On desktop the bar is absent: the panels
+          are columns and the header carries the export. */}
+      <div className="flex flex-none items-stretch gap-1.5 border-t border-border bg-card px-2.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden" data-testid="studio-mobile-bar">
         <button
           type="button"
           onClick={toggleLeft}
           aria-pressed={leftOpen}
-          className="rounded-[10px] border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-semibold text-foreground/80"
+          className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] border border-border bg-secondary px-2 text-[11px] font-semibold text-foreground/80"
+          data-testid="studio-mobile-tools"
         >
+          <Wrench className="size-4" aria-hidden />
           Tools
         </button>
         <button
           type="button"
-          onClick={resetWorkspaceLayout}
-          className="rounded-[10px] border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-semibold text-foreground/80"
-        >
-          Reset layout
-        </button>
-        <button
-          type="button"
-          onClick={toggleRight}
+          onClick={() => {
+            if (!rightOpen) toggleRight();
+            setRightSheetExpanded(true);
+          }}
           aria-pressed={rightOpen}
-          className="rounded-[10px] border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-semibold text-foreground/80"
+          className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] border border-border bg-secondary px-2 text-[11px] font-semibold text-foreground/80"
+          data-testid="studio-mobile-adjust"
         >
-          Settings
+          <SlidersHorizontal className="size-4" aria-hidden />
+          Adjust
         </button>
+        {exporting ? (
+          <button
+            type="button"
+            onClick={cancelExport}
+            className="flex min-h-[44px] flex-[1.4] flex-col items-center justify-center gap-0.5 rounded-[12px] border border-border bg-secondary px-2 text-[11px] font-semibold text-foreground/80"
+            data-testid="studio-mobile-export"
+          >
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            Cancel
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void exportDocument()}
+            disabled={!document}
+            aria-label="Download the result"
+            className="flex min-h-[44px] flex-[1.4] flex-col items-center justify-center gap-0.5 rounded-[12px] bg-primary px-3 text-[11px] font-bold text-primary-foreground disabled:opacity-50"
+            data-testid="studio-mobile-export"
+          >
+            <Download className="size-4" aria-hidden />
+            Download
+          </button>
+        )}
+      </div>
+      {/* the print-only receipt (the plan's "mint check + receipt
+          print"): invisible on screen, the ONLY thing on paper. */}
+      <div data-testid="studio-receipt" className="studio-receipt" aria-hidden>
+        <p style={{ margin: "0 0 6px", font: "700 16px/1.2 serif" }}>FreeSeak — export receipt</p>
+        <p style={{ margin: "0 0 2px" }}>{document?.name ?? "Export"} — {notice?.text ?? "exported"}</p>
+        <p style={{ margin: "0 0 2px" }}>
+          {document ? `${planRender(document).outputW} × ${planRender(document).outputH} px · ${document.layers.length} layers` : ""}
+        </p>
+        <p style={{ margin: "6px 0 0", font: "12px/1.4 monospace" }} data-testid="studio-receipt-time">
+          Processed entirely on this device · uploaded to servers: 0 files
+        </p>
       </div>
       <CloseDialog />
       <NewDocumentDialog />

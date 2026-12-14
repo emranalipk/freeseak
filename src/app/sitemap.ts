@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { CATEGORY_SLUG, TOOLS } from "@/lib/tools";
+import { landingDoors } from "@/lib/doors";
 import { WEDGES } from "@/lib/qr-wedges";
 import { ROUTE_DATES } from "@/lib/route-dates";
 import { SITE_URL } from "@/lib/site";
@@ -37,6 +38,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     /* v1.6.0 (SEO brief Bet A): the five QR use-case landing pages —
        shallow URLs, one entry each, derived from the wedge catalogue */
     ...WEDGES.map((w) => page(w.slug, 0.8, "monthly" as const)),
+    ...landingDoors().map((d) => page(`doors/${d.slug}`, 0.9, "weekly" as const)),
+    page("doors", 0.7, "weekly" as const),
     page("guides", 0.7, "monthly"),
     page("guides/compress-images-without-uploading", 0.7, "monthly"),
     page("guides/how-animated-qr-codes-work", 0.7, "monthly"),

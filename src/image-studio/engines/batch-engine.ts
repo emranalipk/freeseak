@@ -23,6 +23,14 @@ export interface BatchRecipe {
   format: BatchFormat;
   /** 40-100 for the lossy formats; null = encoder default */
   qualityPct: number | null;
+  /* ---- v1.16.04 (the master plan's W3 batch list) ---- */
+  /** exact-KB ceiling per file (lossy formats only); null = quality-driven */
+  targetKB?: number | null;
+  /** a rename pattern with {name} {n} {w} {h} tokens; null = keep the
+   *  planned name (source base + resize suffix + extension) */
+  renamePattern?: string | null;
+  /** a text watermark stamped on every file; null = none */
+  watermark?: { text: string; position: "center" | "corner"; opacity: number } | null;
 }
 
 export const DEFAULT_BATCH_RECIPE: BatchRecipe = {
@@ -70,6 +78,31 @@ export function validateRecipe(recipe: BatchRecipe): string | null {
       return "The resize target enlarges the picture — allow enlarging in the size controls or pick a smaller target.";
     }
   }
+  if (recipe.targetKB != null && !(recipe.targetKB >= 5 && recipe.targetKB <= 5000)) {
+    return "The KB target must be between 5 and 5000.";
+  }
+  if (recipe.targetKB != null && recipe.format === "png") {
+    return "An exact KB target needs a lossy format — pick JPG or WebP (PNG size follows the pixels, not a quality dial).";
+  }
+  if (recipe.renamePattern != null) {
+    if (recipe.renamePattern.trim().length === 0 || recipe.renamePattern.length > 80) {
+      return "The rename pattern must be 1–80 characters.";
+    }
+    if (!recipe.renamePattern.includes("{name}") && !/\{n\}/.test(recipe.renamePattern) && !recipe.renamePattern.includes(".")) {
+      return "The rename pattern should use the {name} or {n} token so files never overwrite each other.";
+    }
+  }
+  if (recipe.watermark != null) {
+    if (recipe.watermark.text.trim().length === 0) {
+      return "The watermark text is empty — write it or turn the watermark off.";
+    }
+    if (recipe.watermark.text.length > 60) {
+      return "Watermark text stays under 60 characters.";
+    }
+    if (!(recipe.watermark.opacity > 0 && recipe.watermark.opacity <= 1)) {
+      return "Watermark opacity must be between 0 and 1.";
+    }
+  }
   return null;
 }
 
@@ -110,7 +143,17 @@ export function planBatchFile(
     notes.push("This file's format can't be encoded in your browser — saved as PNG instead.");
   }
   const base = sourceName.replace(/\.[a-z0-9]+$/i, "") || "image";
-  const outName = `${base}${suffix}.${ext}`;
+  let outName = `${base}${suffix}.${ext}`;
+  if (recipe.renamePattern) {
+    outName = applyRenamePattern(recipe.renamePattern, {
+      base,
+      index: 1,
+      w,
+      h,
+      ext,
+    });
+    notes.push("Renamed by your pattern.");
+  }
   return { sourceName, outName, target, mime, ext, fellBack, notes };
 }
 
@@ -129,4 +172,26 @@ export function batchSummary(results: BatchItemResult[]): { ok: number; failed: 
   const skipped = results.filter((r) => r.status === "skipped").length;
   const totalBytes = results.reduce((acc, r) => acc + (r.bytes ?? 0), 0);
   return { ok, failed, skipped, totalBytes };
+}
+
+
+/**
+ * The rename pattern resolver (v1.16.04): tokens {name} (the source
+ * base name), {n} (the file's 1-based position — the runner passes it),
+ * {w} and {h} (the OUTPUT dimensions), and the extension is appended
+ * unless the pattern already ends in one. Pure: the runner supplies
+ * the numbers.
+ */
+export function applyRenamePattern(pattern: string, input: { base: string; index: number; w: number; h: number; ext: string }): string {
+  let name = pattern
+    .replaceAll("{name}", input.base)
+    .replaceAll("{n}", String(input.index))
+    .replaceAll("{w}", String(input.w))
+    .replaceAll("{h}", String(input.h));
+  if (!/\.[a-z0-9]+$/i.test(name)) {
+    name = `${name}.${input.ext}`;
+  }
+  /* a pattern must never produce an empty name or a path escape */
+  const safe = name.replace(/[/\\\\]/g, "-").trim();
+  return safe.length > 0 ? safe : `file-${input.index}.${input.ext}`;
 }

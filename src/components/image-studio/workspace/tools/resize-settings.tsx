@@ -90,7 +90,7 @@ export function ResizeSettingsPanel() {
         <>
           <GroupHeading>Platform presets</GroupHeading>
           {activePreset && (
-            <p className="text-[11px] leading-relaxed text-muted-foreground" role="status">
+            <p className="text-[12px] leading-relaxed text-muted-foreground" role="status">
               Active: {activePreset.platform} — {activePreset.name} ({activePreset.w} × {activePreset.h}). {activePreset.note}
             </p>
           )}
@@ -104,7 +104,7 @@ export function ResizeSettingsPanel() {
             ["WhatsApp", "wa-status", "wa-profile"],
           ].map(([platform, ...ids]) => (
             <div key={platform}>
-              <p className="mt-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{platform}</p>
+              <p className="mt-1 text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{platform}</p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {ids.map((id) => {
                   const preset = socialPresetById(id)!;
@@ -114,7 +114,7 @@ export function ResizeSettingsPanel() {
                       type="button"
                       onClick={() => applyPreset(id)}
                       aria-pressed={presetId === id}
-                      className="rounded-full border border-border bg-card px-2.5 py-1 text-[11.5px] font-semibold text-muted-foreground transition hover:border-primary/50 hover:text-foreground aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
+                      className="rounded-full border border-border bg-card px-2.5 py-1 text-[12px] font-semibold text-muted-foreground transition hover:border-primary/50 hover:text-foreground aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-secondary-foreground"
                     >
                       {preset.name} · {preset.w}×{preset.h}
                     </button>
@@ -123,7 +123,7 @@ export function ResizeSettingsPanel() {
               </div>
             </div>
           ))}
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
+          <p className="text-[12px] leading-relaxed text-muted-foreground">
             Presets are exact sizes with a centred cover-crop — edges trim, the picture never stretches.
           </p>
         </>
@@ -176,7 +176,7 @@ export function ResizeSettingsPanel() {
         Allow enlarging
       </label>
 
-      <p className="text-[11.5px] leading-relaxed text-muted-foreground" role="status" data-testid="resize-target-note">
+      <p className="text-[12px] leading-relaxed text-muted-foreground" role="status" data-testid="resize-target-note">
         {target.note
           ? target.note
           : `Result: ${target.width} × ${target.height} px (from the current ${plan.outputW} × ${plan.outputH}).`}

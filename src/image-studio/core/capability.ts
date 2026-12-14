@@ -8,23 +8,12 @@
  * tests pin the fallbacks.
  *
  * AI IS PART OF THIS MAP but SHIPPED OFF (released: false): the provider
- * seam in ai-provider.ts is built, typed and idle. No studio surface
  * may read getAiProvider() while the gate is closed — the platform suite
  * scans for violations. Flipping AI on later is a one-line change HERE
  * plus a registered provider, never a rewrite.
  */
 
-export interface AiCapability {
-  /** the architecture is ready (the seam compiles, the contract is typed) */
-  available: true;
-  /** NOT released in 1.15.01 — the owner's release decision */
-  released: false;
-  /** where the flip is documented */
-  seam: "src/image-studio/core/ai-provider.ts";
-}
-
 export interface PlatformCapabilities {
-  ai: AiCapability;
   /** FaceDetector is Chromium-only — privacy tools fall back to manual regions */
   faceDetector: boolean;
   /** OffscreenCanvas — batch runs fine without it, faster with it */
@@ -51,7 +40,6 @@ export function detectPlatformCapabilities(scope: {
     }
   };
   return {
-    ai: { available: true, released: false, seam: "src/image-studio/core/ai-provider.ts" },
     faceDetector: has(nav, "FaceDetector"),
     offscreenCanvas: has(win, "OffscreenCanvas"),
     fileSystemAccess: has(win, "showOpenFilePicker"),
