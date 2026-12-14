@@ -395,7 +395,14 @@ export function ImageStudioWorkspace() {
             <aside
               aria-label="Tool settings"
               className={`absolute inset-x-0 bottom-0 z-30 overflow-y-auto rounded-t-[20px] border-t border-border bg-card shadow-[0_-18px_50px_rgba(2,6,16,0.5)] studio-sheet-in lg:static lg:inset-auto lg:max-h-none lg:w-[var(--panel-right)] lg:shrink-0 lg:overflow-hidden lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none ${
-                rightSheetExpanded ? "max-h-[76%]" : "flex h-[68px] max-h-[68px] flex-col overflow-hidden"
+                /* v1.16.05 fix: the peek height is a PHONE-only state. The
+                   collapsed h-[68px] had no lg: reset, so the desktop panel
+                   collapsed to a 68px sliver and the rest of the column
+                   rendered as a blank box (the owner's V1.16.04 report).
+                   On desktop the panel is always the full-height column. */
+                rightSheetExpanded
+                  ? "max-h-[76%] lg:h-full"
+                  : "flex h-[68px] max-h-[68px] flex-col overflow-hidden lg:h-full lg:max-h-none"
               }`}
               style={{ "--panel-right": `${rightWidth}px` } as React.CSSProperties}
               data-testid="studio-right-panel"

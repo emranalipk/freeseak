@@ -42,7 +42,7 @@ check("eleven tabs, ids unique, every one labelled + described + iconned", [
 check("every registry tool maps to a real tab", IMAGE_TOOL_DEFINITIONS.every((t) => STUDIO_TABS.some((s) => s.id === t.tab)), true);
 check("every registry tool has a left-panel group label", IMAGE_TOOL_DEFINITIONS.every((t) => t.panel.length > 2), true);
 check("no two tools in one tab share a group by accident — groups are deliberate", imageToolsForTab("transform").map((t) => t.panel), ["Crop", "Resize"]);
-check("the edit tab's real tool is the tonal map", imageToolsForTab("edit").map((t) => t.id), ["tone-image"]);
+check("the edit tab carries the selection generators + the tonal map", imageToolsForTab("edit").map((t) => t.id), ["selection-rectangle", "selection-ellipse", "selection-lasso", "selection-wand", "selection-brush", "tone-image"]);
 check("the enhance tab's real tool is the auto engine", imageToolsForTab("enhance").map((t) => t.id), ["enhance-image"]);
 check("the retouch tab holds both brush retouch and redaction", imageToolsForTab("retouch").map((t) => t.id).sort(), ["privacy-guard", "retouch-image"]);
 check("the deliver tab holds every output and generator tool", imageToolsForTab("deliver").map((t) => t.id).sort(), ["batch-image", "compress-image", "convert-image", "favicon-generator", "passport-photo"]);

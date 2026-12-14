@@ -42,6 +42,7 @@ gate() {
 gate tsc 900 npx --no-install tsc --noEmit
 gate eslint 1200 npx --no-install eslint .
 gate test-audit-regressions 300 node --test scripts/test-audit-regressions.test.mjs
+gate test-selection 120 bun scripts/test-selection.ts
 
 # 2 — every bun suite (the worker-edge suite needs the production out/)
 for suite in scripts/test-*.ts; do

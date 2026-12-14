@@ -60,6 +60,7 @@ import { isAbortError, throwIfAborted } from "@/lib/cancel";
 import { imageErrorMessage } from "@/lib/image-pipeline";
 import { inscribedRect, type CropRect } from "@/lib/crop-straighten";
 import { PREVIEW_EDGE_LADDER, StudioRenderer, type RenderOutput } from "@/image-studio/rendering/render-engine";
+import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { fitCropRect, workingDimsBefore } from "@/image-studio/rendering/render-plan";
 import { liveSource, studioAssets, type StudioAsset } from "@/image-studio/assets/asset-manager";
 import {
@@ -438,7 +439,33 @@ let renderer: StudioRenderer | null = null;
 let history: ValueHistory<ImageDocument> | null = null;
 
 export function studioRenderer(): StudioRenderer {
-  if (!renderer) renderer = new StudioRenderer();
+  if (!renderer) {
+    renderer = new StudioRenderer();
+    /* v1.16.05: the live selection feeds every render (preview, export
+       and the one-off generator renders — the same mask everywhere), and
+       a selection change re-renders even though the document did not
+       move (the cache key carries the selection revision, but the
+       cache-entry canvas is dropped here as the belt to the braces).
+       The wiring is guarded: a test double that replaces the renderer
+       module (test-studio-store) may not carry the selection seam, and
+       an open must never fail because of it. */
+    try {
+      renderer.setSelectionProvider(() => {
+        const active = useSelectionStore.getState().active;
+        if (!active || active.width < 1 || active.height < 1) return null;
+        return { data: active.data, width: active.width, height: active.height, revision: useSelectionStore.getState().revision };
+      });
+      let lastSelRevision = useSelectionStore.getState().revision;
+      useSelectionStore.subscribe((selState) => {
+        if (selState.revision !== lastSelRevision) {
+          lastSelRevision = selState.revision;
+          renderer?.dropCache();
+        }
+      });
+    } catch {
+      /* the selection seam is optional at runtime — the store works without it */
+    }
+  }
   return renderer;
 }
 
@@ -1367,6 +1394,17 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
       /* a new applied change closes the redo branch, as any history does */
       clearRedo();
       const next = result.document;
+      /* v1.16.05: a geometry change (crop / transform / resize) clears the
+         selection LOUDLY — a mask pinned to the old frame would silently
+         misalign (the selection plan's §3.1). */
+      const geometryChanged = (() => {
+        const kinds = new Set(["transform", "crop", "resize"]);
+        const before = new Map(s.document.layers.filter((l) => kinds.has(l.type)).map((l) => [l.id, JSON.stringify(l)]));
+        const after = next.layers.filter((l) => kinds.has(l.type));
+        if (after.length !== before.size) return true;
+        return after.some((l) => before.get(l.id) !== JSON.stringify(l));
+      })();
+      if (geometryChanged) useSelectionStore.getState().invalidateForGeometryChange();
       const pastBefore = history.past.length;
       history = pushValue(history, next, historyCap(next));
       historyLabels = labelsAfterPush(historyLabels, pastBefore, label, history.past.length < pastBefore + 1);

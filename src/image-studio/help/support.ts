@@ -282,6 +282,16 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.05",
+    date: "2026-12-14",
+    highlights: [
+      "The Selection System (the Improved Plan's Phase 1): one shared engine, five generators — Rectangle, Ellipse, Freehand Lasso, Magic Wand and the Selection Brush — with the four combine modes (Replace/Add/Subtract/Intersect), feather, invert, select-all and a one-step undo, all in document coordinates. A selection never changes pixels: the next tone, retouch or privacy operation blends only inside it (out = original × (1−M) + edited × M), and crop/rotate/resize clears it loudly. The marching-ants overlay respects reduced motion; the status chip lives in every tab.",
+      "The growing help system: every tool in the registry now has a help record — hand-written ones stay, the rest grow automatically from the tool's definition, so documentation exists the day a tool ships.",
+      "Two fixes from the owner's V1.16.04 report: the right panel no longer collapses to a blank box (the phone peek height had no desktop reset), and the Help button's crash is gone (a selector built a fresh array every render and React tripped into an infinite loop).",
+      "The homepage: the 'Start with the job, not the tool' section now sits directly above the catalogue, and the four figures are centre-aligned.",
+    ],
+  },
+  {
     version: "1.16.04",
     date: "2026-12-14",
     highlights: [

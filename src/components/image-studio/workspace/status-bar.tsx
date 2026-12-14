@@ -9,13 +9,20 @@
  */
 
 import { useStudioDoc } from "@/image-studio/document/document-store";
+import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { studioMemory } from "@/image-studio/core/memory-budget";
 import { planRender } from "@/image-studio/rendering/render-plan";
 import { selectionName } from "@/image-studio/registry/tool-search";
 
 import { ProgressRing } from "./progress-ring";
 
+const useSelectionActive = (): ReturnType<typeof useSelectionStore.getState>["active"] | null => {
+  const active = useSelectionStore((s) => (s.active && s.active.selectedPixels > 0 ? s.active : null));
+  return active;
+};
+
 export function StatusBar() {
+  const selectionActive = useSelectionActive();
   const document = useStudioDoc((s) => s.document);
   const zoom = useStudioDoc((s) => s.zoom);
   const fittedPct = useStudioDoc((s) => s.fittedPct);
@@ -55,6 +62,34 @@ export function StatusBar() {
       <span className="max-w-[30%] truncate" data-testid="studio-status-tool">
         {activeTab === "home" ? "Home" : selectionName(selectedToolId)}
       </span>
+      {/* v1.16.05: the selection status chip — visible in every tab so an
+          active selection can never surprise a forgotten operation
+          (the selection plan's §4.1) */}
+      {selectionActive && (
+        <span
+          className="flex items-center gap-1.5 rounded-full border border-primary/40 bg-secondary px-2 py-0.5 text-[10px] font-bold text-foreground"
+          data-testid="studio-status-selection"
+          title={`${selectionActive.selectedPixels.toLocaleString()} px selected${selectionActive.featherRadius > 0 ? ` · feather ${selectionActive.featherRadius} px` : ""}`}
+        >
+          Selection · {Math.round(selectionActive.bounds.w)}×{Math.round(selectionActive.bounds.h)}
+          <button
+            type="button"
+            className="font-semibold text-primary hover:underline"
+            onClick={() => useSelectionStore.getState().invert()}
+            aria-label="Invert the selection"
+          >
+            Invert
+          </button>
+          <button
+            type="button"
+            className="font-semibold text-primary hover:underline"
+            onClick={() => useSelectionStore.getState().clear()}
+            aria-label="Clear the selection"
+          >
+            Clear
+          </button>
+        </span>
+      )}
       <span className="flex-1" aria-hidden />
       {jobProgress && (
         <ProgressRing

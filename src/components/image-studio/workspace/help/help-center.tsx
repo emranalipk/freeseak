@@ -160,7 +160,16 @@ function HelpCenterDrawer() {
 /* ------------------------------------------------------------------ */
 
 function CategoryRail({ onOpenArticle, onStartTour }: { onOpenArticle: (_id: string) => void; onStartTour: (_tourId: string, _demo?: boolean) => void }) {
-  const recommended = useStudioDoc((s) => (s.helpPreferences.showRecommendedTutorials ? availableOnly(IMAGE_STUDIO_HELP.tours).slice(0, 4) : []));
+  /* v1.16.05 fix: the selector must return a STABLE reference — the old
+     inline `availableOnly(...).slice(0, 4)` built a fresh array on every
+     store read, which zustand v5 treats as a changed snapshot and React
+     turned into an infinite re-render (minified error #185) that crashed
+     the whole page the moment the Help Center opened. */
+  const showRecommended = useStudioDoc((s) => s.helpPreferences.showRecommendedTutorials);
+  const recommended = useMemo(
+    () => (showRecommended ? availableOnly(IMAGE_STUDIO_HELP.tours).slice(0, 4) : []),
+    [showRecommended],
+  );
   return (
     <nav aria-label="Help categories" className="flex flex-col gap-4" data-testid="help-categories">
       {recommended.length > 0 && (

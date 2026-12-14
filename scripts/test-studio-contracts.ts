@@ -65,12 +65,26 @@ check("default workspace tool is in the workspace list", wsTools.some((t) => t.i
 const studioSrc2 = readFileSync(join(root, "src/lib/studio.ts"), "utf8");
 check("the provider contract is retired (no WorkspaceToolProps)", /WorkspaceToolProps/.test(studioSrc2), false);
 const hostSrc = readFileSync(join(root, "src/components/image-studio/workspace/tool-settings-host.tsx"), "utf8");
-const hostKeys = [...hostSrc.matchAll(/"([a-z0-9-]+)": /g)].map((m) => m[1]);
-check("settings host keys == studio-status contracts", hostKeys.sort(), studioStatus.map((t) => t.id).sort());
-/* the studio tool registry agrees with the catalogue contracts */
+/* v1.16.05: the settings-host contract moved below — it now expects the catalogue + the studio-native selection tools */
+/* v1.16.05: the SELECTION SYSTEM adds five STUDIO-NATIVE tools — they
+   live in the workspace registry and nowhere in the site catalogue (no
+   /tools pages, no doors). The contract set is therefore the catalogue
+   contracts PLUS the studio-native set, and both the settings host and
+   the registry must agree with that union exactly. */
+const STUDIO_NATIVE_TOOLS = [
+  "selection-brush",
+  "selection-ellipse",
+  "selection-lasso",
+  "selection-rectangle",
+  "selection-wand",
+];
+const expectedToolIds = [...studioStatus.map((t) => t.id), ...STUDIO_NATIVE_TOOLS].sort();
+const hostKeys2 = [...hostSrc.matchAll(/"([a-z0-9-]+)": /g)].map((m) => m[1]).sort();
+check("settings host keys == catalogue contracts + the studio-native selection tools", hostKeys2, expectedToolIds);
+/* the studio tool registry agrees with the catalogue contracts + the studio-native set */
 const toolRegistrySrc = readFileSync(join(root, "src/image-studio/registry/tool-registry.ts"), "utf8");
 const toolRegIds = [...toolRegistrySrc.matchAll(/id: "([a-z0-9-]+)"/g)].map((m) => m[1]).sort();
-check("studio tool registry ids == studio-status contracts", toolRegIds, studioStatus.map((t) => t.id).sort());
+check("studio tool registry ids == catalogue contracts + the studio-native selection tools", toolRegIds, expectedToolIds);
 
 /* 4 — the R5 rule: one label flip, unchanged address */
 check("group label is now the Studio name", CATEGORY_LABEL.image, "Image Studio");
@@ -112,7 +126,7 @@ const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const versionSrc = readFileSync(join(root, "src/lib/version.ts"), "utf8");
 const siteVersion = versionSrc.match(/SITE_VERSION = "([^"]+)"/)?.[1];
 check("package.json version matches version.ts", pkg.version, siteVersion);
-check("release version is 1.16.04", pkg.version, "1.16.04");
+check("release version is 1.16.05", pkg.version, "1.16.05");
 
 /* 9 — route dates: the Studio-touched routes are dated (v1.15.01:
    the entity page and the five wave tool pages) */

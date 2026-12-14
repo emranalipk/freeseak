@@ -125,8 +125,8 @@ check("ico mime is x-icon", ico.type, "image/x-icon");
 check("the pack table matches the classic generator", PNG_SIZES.length, 10);
 
 /* ── registry invariants ── */
-check("eleven tools registered (v1.15.01)", IMAGE_TOOL_DEFINITIONS.length, 11);
-check("ids are unique", new Set(IMAGE_TOOL_DEFINITIONS.map((t) => t.id)).size, 11);
+check("sixteen tools registered (eleven + the five selection generators, v1.16.05)", IMAGE_TOOL_DEFINITIONS.length, 16);
+check("ids are unique", new Set(IMAGE_TOOL_DEFINITIONS.map((t) => t.id)).size, 16);
 check("every tool except Batch accepts the document (batch has its own intake)", IMAGE_TOOL_DEFINITIONS.filter((t) => t.id !== "batch-image").every((t) => t.capabilities.acceptsDocument), true);
 check("batch does not pretend to accept the document", IMAGE_TOOL_DEFINITIONS.find((t) => t.id === "batch-image")!.capabilities.acceptsDocument, false);
 check("compress/convert modify export settings (no layers)", IMAGE_TOOL_DEFINITIONS.filter((t) => t.outputKind === "output").every((t) => !t.capabilities.createsLayer), true);

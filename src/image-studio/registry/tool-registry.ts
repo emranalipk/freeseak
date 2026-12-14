@@ -78,6 +78,82 @@ const layerCaps = (live: boolean): ToolCapabilities => ({
 });
 
 export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
+  /* ---- v1.16.05: the Selection System (the Improved Plan's Phase 1) ----
+   * One shared engine, five entry tools. A selection never modifies
+   * pixels — it scopes the pixel stages (tone, retouch, privacy) that
+   * the user applies afterwards. Modes and commands are NOT tools:
+   * they live in the settings panel and the status chip. */
+  {
+    id: "selection-rectangle",
+    name: "Rectangle Select",
+    description:
+      "Drag a rectangular selection with numeric position and size fields — the start of scoping any edit to an area. Selection never changes pixels; the next tone, retouch or privacy operation does.",
+    icon: "selection-rectangle",
+    category: "adjust",
+    order: 0.5,
+    group: "Selection",
+    capabilities: {'acceptsDocument': true, 'createsLayer': false, 'modifiesDocument': false, 'producesOutput': false, 'supportsLivePreview': false},
+    outputKind: "generator",
+    tab: "edit",
+    panel: "Selection",
+  },
+  {
+    id: "selection-ellipse",
+    name: "Ellipse Select",
+    description:
+      "Drag an elliptical selection — the natural shape for faces, plates and products. Selection never changes pixels; the next operation you apply respects the boundary.",
+    icon: "selection-ellipse",
+    category: "adjust",
+    order: 0.6,
+    group: "Selection",
+    capabilities: {'acceptsDocument': true, 'createsLayer': false, 'modifiesDocument': false, 'producesOutput': false, 'supportsLivePreview': false},
+    outputKind: "generator",
+    tab: "edit",
+    panel: "Selection",
+  },
+  {
+    id: "selection-lasso",
+    name: "Freehand Lasso",
+    description:
+      "Draw an irregular selection by hand; it closes automatically and smooths your shake. Selection never changes pixels; the next operation you apply respects the boundary.",
+    icon: "selection-lasso",
+    category: "adjust",
+    order: 0.7,
+    group: "Selection",
+    capabilities: {'acceptsDocument': true, 'createsLayer': false, 'modifiesDocument': false, 'producesOutput': false, 'supportsLivePreview': false},
+    outputKind: "generator",
+    tab: "edit",
+    panel: "Selection",
+  },
+  {
+    id: "selection-wand",
+    name: "Magic Wand",
+    description:
+      "Click a colour to select similar pixels — plain backgrounds, sky, product cut-outs. Tolerance and contiguity are yours to set; everything runs locally on the preview you see.",
+    icon: "selection-wand",
+    category: "adjust",
+    order: 0.8,
+    group: "Selection",
+    capabilities: {'acceptsDocument': true, 'createsLayer': false, 'modifiesDocument': false, 'producesOutput': false, 'supportsLivePreview': false},
+    outputKind: "generator",
+    tab: "edit",
+    panel: "Selection",
+  },
+  {
+    id: "selection-brush",
+    name: "Selection Brush",
+    description:
+      "Paint a selection in (or erase it out) with a soft brush — the first-class correction tool for phone-sized screens. Selection never changes pixels; the next operation respects the paint.",
+    icon: "selection-brush",
+    category: "adjust",
+    order: 0.9,
+    group: "Selection",
+    capabilities: {'acceptsDocument': true, 'createsLayer': false, 'modifiesDocument': false, 'producesOutput': false, 'supportsLivePreview': false},
+    outputKind: "generator",
+    tab: "edit",
+    panel: "Selection",
+  },
+
   {
     id: "enhance-image",
     name: "Enhance",

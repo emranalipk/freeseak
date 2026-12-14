@@ -44,14 +44,16 @@ export function HomePage({ region = "global" }: { region?: "global" | "pk" }) {
       <StatsStrip />
       <RegionPreference region={region} />
       <PopularTools region={region} />
-      {/* the job doors (v1.16.03): generated from the door registry —
-          the /pk variant promotes the Pakistan jobs, the global variant
-          the global ones; neither hides the other (the plan's §5) */}
-      <DoorsGrid audience={region === "pk" ? "pk" : "global"} />
       <CategoryCards />
       <ManifestoBand />
       <TryTools />
       <RecentTools />
+      {/* the job doors (v1.16.03): generated from the door registry —
+          the /pk variant promotes the Pakistan jobs, the global variant
+          the global ones; neither hides the other (the plan's §5).
+          v1.16.05: the owner moved this section to sit directly above
+          the catalogue ("Start with the job" → "All N tools") */}
+      <DoorsGrid audience={region === "pk" ? "pk" : "global"} />
       <ToolIndex />
       <AdSlot />
       <Faq />
@@ -75,7 +77,7 @@ function StatsStrip() {
         {stats.map((s, i) => (
           <div
             key={s.l}
-            className={`border-border p-6 sm:p-8 lg:p-10 ${
+            className={`border-border p-6 text-center sm:p-8 lg:p-10 ${
               i % 2 === 1 ? "border-l" : ""
             } ${i === 2 ? "lg:border-l" : ""} ${
               i >= 2 ? "border-t lg:border-t-0" : ""

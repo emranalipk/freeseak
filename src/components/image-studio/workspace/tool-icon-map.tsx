@@ -11,6 +11,12 @@
  */
 
 import {
+  SquareDashed,
+  Circle,
+  Lasso,
+  Wand2,
+  WandSparkles,
+  Paintbrush,
   Activity,
   Brush,
   Contact,
@@ -28,11 +34,15 @@ import {
   Sparkles,
   Sun,
   Type,
-  Wand2,
   type LucideIcon,
 } from "lucide-react";
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
+  "selection-rectangle": SquareDashed,
+  "selection-ellipse": Circle,
+  "selection-lasso": Lasso,
+  "selection-wand": WandSparkles,
+  "selection-brush": Paintbrush,
   "enhance-image": Sparkles,
   "tone-image": Activity,
   "crop-image": Crop,

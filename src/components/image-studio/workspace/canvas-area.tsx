@@ -53,6 +53,7 @@ import {
 import { useStudioDoc, type ZoomState } from "@/image-studio/document/document-store";
 import { liveSource } from "@/image-studio/assets/asset-manager";
 import { planRender, type RenderPlan } from "@/image-studio/rendering/render-plan";
+import { SelectionOverlay } from "./selection-overlay";
 import { tooltipById } from "@/lib/help/help-registry";
 import { IMAGE_STUDIO_HELP } from "@/image-studio/help";
 import { HelpTooltip } from "@/components/help/help-tooltip";
@@ -516,6 +517,9 @@ export function CanvasArea({
                 style={{ ...style, cursor, touchAction: "none" }}
                 aria-label="Image preview"
               />
+              {/* v1.16.05: the selection overlay — marching ants + the
+                  generator gestures, in document coordinates */}
+              <SelectionOverlay bitmapRef={canvasRef} />
               {/* the split: the original, clipped to the divider's left */}
               {viewOptions.splitView && (
                 <>

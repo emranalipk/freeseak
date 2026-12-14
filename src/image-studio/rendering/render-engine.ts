@@ -102,6 +102,17 @@ export interface RenderRequest {
   compare?: boolean;
   /** the caller's cache key (document id + revision + draft revision + flags) */
   cacheKey?: string;
+  /**
+   * v1.16.05: the active selection's grayscale mask, in the DOCUMENT
+   * frame (post transform/crop — the same frame the layer rects use).
+   * When present, the pixel stages (tone / retouch / privacy) blend
+   * their output with the untouched pixels by this mask:
+   *   out = original × (1 − M) + edited × M
+   * so the operation applies only inside the selection. Callers may
+   * pass it explicitly; otherwise the renderer asks the wired provider
+   * (the selection store, via document-store's studioRenderer()).
+   */
+  selectionMask?: { data: Uint8Array; width: number; height: number; revision: number } | null;
 }
 
 export interface RenderOptions {
@@ -154,6 +165,12 @@ interface Frame {
   sourceScale: number;
   /** per stage, the least scale its output must carry (export passes; zero in previews) */
   needs: number[];
+  /** v1.16.05: the selection blend state (null when no selection applies) */
+  sel: {
+    mask: { data: Uint8Array; width: number; height: number; revision: number };
+    /** the mask scaled to THIS render's working canvas, read once */
+    scaled: { data: Uint8ClampedArray; width: number; height: number } | null;
+  } | null;
 }
 
 /** the scale that brings a longest edge inside an edge budget (never above 1) */
@@ -303,32 +320,97 @@ function inPlaceStage(frame: Frame, canvas: HTMLCanvasElement, stage: Stage, lay
     else if (stage === "retouch" && layer.type === "retouch") applyRetouchStrokes(data, w, h, layer.strokes);
     else if (stage === "privacy" && layer.type === "privacy") applyPrivacyRegions(data, w, h, layer.regions);
   };
+  /* v1.16.05: with an active selection the stage's output blends with the
+     untouched pixels — out = original × (1 − M) + edited × M (M 0-1).
+     The filter still reads the FULL source (the mask controls the final
+     blend, not the engine's sampling), so blur/sharpen edges stay natural
+     at the boundary. The blend is alpha-honest: the mask never invents
+     colour on transparent pixels. */
+  const selMask = frame.sel?.mask ?? null;
   const pixels = canvas.width * canvas.height;
   if (stage === "tone" && pixels > STRIP_THRESHOLD_PIXELS) {
     const stripH = Math.max(1, Math.floor(STRIP_PIXELS / canvas.width));
     const bytes = reserveBuffer(frame, canvas.width, stripH);
+    const preBytes = selMask ? reserveBuffer(frame, canvas.width, stripH) : 0;
     try {
       for (let y = 0; y < canvas.height; y += stripH) {
         throwIfAborted(frame.signal); /* the chunk boundary */
         const h = Math.min(stripH, canvas.height - y);
+        const pre = selMask ? ctx.getImageData(0, y, canvas.width, h) : null;
         const strip = ctx.getImageData(0, y, canvas.width, h);
         apply(strip.data, canvas.width, h);
+        if (pre) blendByMask(strip.data, pre.data, maskValuesFor(frame, canvas.width, canvas.height, y, h));
         ctx.putImageData(strip, 0, y);
       }
     } finally {
       releaseBuffer(frame, bytes);
+      if (preBytes) releaseBuffer(frame, preBytes);
     }
     return canvas;
   }
   const bytes = reserveBuffer(frame, canvas.width, canvas.height);
+  const preBytes = selMask ? reserveBuffer(frame, canvas.width, canvas.height) : 0;
   try {
+    const pre = selMask ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     apply(imageData.data, canvas.width, canvas.height);
+    if (pre) blendByMask(imageData.data, pre.data, maskValuesFor(frame, canvas.width, canvas.height, 0, 0));
     ctx.putImageData(imageData, 0, 0);
   } finally {
     releaseBuffer(frame, bytes);
+    if (preBytes) releaseBuffer(frame, preBytes);
   }
   return canvas;
+}
+
+/**
+ * the mask values at THIS render's working scale, read once per render:
+ * the document-frame mask is drawn into a working-size canvas (smoothly
+ * scaled — a feathered edge stays feathered at every zoom), then read as
+ * alpha. Cached on the frame; released with the render's canvases.
+ */
+function maskValuesFor(frame: Frame, w: number, h: number, offsetY: number, sliceH: number): Uint8ClampedArray | null {
+  const sel = frame.sel;
+  if (!sel) return null;
+  if (!sel.scaled) {
+    const src = allocate(frame, sel.mask.width, sel.mask.height, "intermediate");
+    const sctx = context(frame, src);
+    const md = new ImageData(sel.mask.width, sel.mask.height);
+    for (let p = 0; p < sel.mask.data.length; p += 1) md.data[p * 4 + 3] = sel.mask.data[p]!;
+    sctx.putImageData(md, 0, 0);
+    const scaled = allocate(frame, w, h, "intermediate");
+    const dctx = context(frame, scaled);
+    dctx.imageSmoothingEnabled = true;
+    dctx.imageSmoothingQuality = "high";
+    dctx.drawImage(src, 0, 0, w, h);
+    const read = dctx.getImageData(0, 0, w, h);
+    sel.scaled = { data: new Uint8ClampedArray(read.data), width: w, height: h };
+    releaseCanvas(frame, src);
+    releaseCanvas(frame, scaled);
+  }
+  if (offsetY === 0 && sliceH === 0) return sel.scaled.data;
+  /* a strip: slice the cached full-size mask alpha */
+  const out = new Uint8ClampedArray(sliceH * w * 4);
+  const row = sel.scaled.width;
+  for (let y = 0; y < sliceH; y += 1) {
+    const from = ((offsetY + y) * row) * 4;
+    out.set(sel.scaled.data.subarray(from, from + w * 4), y * w * 4);
+  }
+  return out;
+}
+
+/** out = pre × (1 − m) + post × m — the plan's §3.3 blend, per channel */
+function blendByMask(post: Uint8ClampedArray, pre: Uint8ClampedArray, mask: Uint8ClampedArray | null): void {
+  if (!mask) return;
+  for (let i = 0; i < post.length; i += 4) {
+    const m = mask[i + 3]! / 255;
+    if (m === 0) continue; /* outside: the edited value is discarded */
+    if (m === 1) continue; /* fully inside: keep the edited value */
+    post[i] = pre[i]! * (1 - m) + post[i]! * m;
+    post[i + 1] = pre[i + 1]! * (1 - m) + post[i + 1]! * m;
+    post[i + 2] = pre[i + 2]! * (1 - m) + post[i + 2]! * m;
+    post[i + 3] = pre[i + 3]! * (1 - m) + post[i + 3]! * m;
+  }
 }
 
 /**
@@ -374,6 +456,8 @@ function outScaleOf(canvas: HTMLCanvasElement, op: PlanOp, fallback: number): nu
 const releaseNothing = (): void => undefined;
 
 export class StudioRenderer {
+  /** v1.16.05: wired by document-store — returns the live selection mask */
+  private selectionProvider: (() => { data: Uint8Array; width: number; height: number; revision: number } | null) | null = null;
   private idleClients: EnhanceClient[] = [];
   private cacheKey: string | null = null;
   private cacheCanvas: HTMLCanvasElement | null = null;
@@ -389,6 +473,11 @@ export class StudioRenderer {
   constructor(options: { ledger?: MemoryLedger; limits?: () => MemoryLimits } = {}) {
     this.ledger = options.ledger ?? studioMemory();
     this.limits = options.limits ?? (() => studioMemoryLimits());
+  }
+
+  /** v1.16.05: wire the live selection provider (the selection store) */
+  setSelectionProvider(provider: (() => { data: Uint8Array; width: number; height: number; revision: number } | null) | null): void {
+    this.selectionProvider = provider;
   }
 
   /**
@@ -457,10 +546,26 @@ export class StudioRenderer {
     const rung = Math.min(wanted, this.affordablePreviewEdge(plan, this.ledger, limits, wanted));
     const edge = Math.max(1, req.mode === "export" ? Math.max(passScale * longest, rung) : rung);
 
+    /* v1.16.05: the selection blend — an explicit request mask wins, then
+       the wired provider. The mask lives in the DOCUMENT frame: it only
+       applies when the plan is geometry-identity (no transform / crop /
+       resize before the pixel stages) — the store clears the selection
+       loudly when geometry changes, this is the defensive backstop. */
+    const selFrame = req.selectionMask ?? this.selectionProvider?.() ?? null;
+    const geometryBeforePixels = plan.ops.some((op) => {
+      const l = doc.layers.find((layer) => layer.id === op.layerId);
+      return l != null && (l.type === "transform" || l.type === "crop" || l.type === "resize");
+    });
+    const sel =
+      selFrame && selFrame.width === plan.sourceW && selFrame.height === plan.sourceH && !geometryBeforePixels
+        ? { mask: selFrame, scaled: null }
+        : null;
+    const selCacheKey = sel ? `:sel${sel.mask.revision}` : "";
+
     /* cache hit: nothing to compute, nothing to own. A cache rendered at
        a reduced edge during a low-memory moment is not a hit once the
        full edge is affordable again — it is re-rendered sharper */
-    if (req.mode === "preview" && req.cacheKey && req.cacheKey === this.cacheKey && this.cacheCanvas) {
+    if (req.mode === "preview" && req.cacheKey && req.cacheKey + selCacheKey === this.cacheKey && this.cacheCanvas) {
       const cachedEdge = Math.max(this.cacheCanvas.width, this.cacheCanvas.height);
       const fullEdge = Math.min(PREVIEW_EDGE, longest);
       if (cachedEdge >= edge - 1 || cachedEdge >= fullEdge - 1) {
@@ -483,6 +588,7 @@ export class StudioRenderer {
       /* an export never draws a stage below what the later stages need;
          a preview follows its edge alone (its scale is reported) */
       needs: req.mode === "export" ? stageNeeds(plan, passScale) : plan.ops.map(() => 0),
+      sel,
     };
 
     /* the worker client this render is using right now — the abort
@@ -564,7 +670,7 @@ export class StudioRenderer {
           this.ledger.reserve("cache", bytes);
           this.dropCache();
           this.cacheCanvas = finalCanvas;
-          this.cacheKey = req.cacheKey;
+          this.cacheKey = req.cacheKey + selCacheKey;
           this.cacheBytes = bytes;
           return this.wrap(finalCanvas, plan, seq, passScale, warnings, releaseNothing);
         }

@@ -22,8 +22,15 @@ import { ConvertSettingsPanel } from "./tools/convert-settings";
 import { FaviconSettingsPanel } from "./tools/favicon-settings";
 import { PassportSettingsPanel } from "./tools/passport-settings";
 import { BatchSettingsPanel } from "./tools/batch-settings";
+import { SelectionSettingsPanel } from "./tools/selection-settings";
 
-const SETTINGS_COMPONENTS: Record<string, ComponentType> = {
+/* v1.16.05: panels may take the toolId (the selection panel serves five ids) */
+const SETTINGS_COMPONENTS: Record<string, ComponentType<{ toolId?: string }>> = {
+  "selection-rectangle": SelectionSettingsPanel,
+  "selection-ellipse": SelectionSettingsPanel,
+  "selection-lasso": SelectionSettingsPanel,
+  "selection-wand": SelectionSettingsPanel,
+  "selection-brush": SelectionSettingsPanel,
   "enhance-image": EnhanceSettingsPanel,
   "tone-image": ToneSettingsPanel,
   "crop-image": CropSettingsPanel,
@@ -46,5 +53,5 @@ export function ToolSettingsHost({ toolId }: { toolId: string }) {
       </p>
     );
   }
-  return <Component />;
+  return <Component toolId={toolId} />;
 }

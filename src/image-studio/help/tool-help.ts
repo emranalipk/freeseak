@@ -15,6 +15,169 @@
 import type { ToolHelpRecord } from "@/lib/help/help-types";
 
 export const IMAGE_STUDIO_TOOL_HELP: ToolHelpRecord[] = [
+  /* ---- v1.16.05: the Selection System (hand-written — the standard the
+     grown records summarise towards) ---- */
+  {
+    toolId: "selection-rectangle",
+    summary: "Drag a rectangular selection; scope the next edit to exactly that area.",
+    simple: {
+      what: "Rectangle Select marks an area of the picture. The selection itself never changes a pixel — the NEXT operation you apply (tone, retouch, privacy) works only inside the marked area, and the rest of the photo keeps its pixels exactly.",
+      howToUse: [
+        "Pick Rectangle Select from the Edit tab.",
+        "Drag across the picture — a live outline shows the area; hold Shift for a square.",
+        "Choose a combine mode (Replace / Add / Subtract / Intersect) to build complex selections from several drags.",
+        "Switch to the tool you actually want (Curves, Retouch, Privacy Guard) and apply — the selection scopes it.",
+      ],
+    },
+    technical: {
+      detailed: "The selection is a grayscale mask in document coordinates: 255 = fully selected, 0 = untouched, in-between = feathered edge. The render engine blends every pixel stage with this mask — output = original × (1 − M) + edited × M — so filters still sample their full neighbourhood and edges stay natural. The mask lives in its own store; crop, rotate or resize clear it loudly instead of letting it silently misalign.",
+      settings: [
+        { name: "Combine mode", meaning: "Replace swaps the whole selection; Add unions; Subtract removes the dragged shape from the selection; Intersect keeps only the overlap." },
+        { name: "Feather radius (px)", meaning: "Softens the boundary so the next operation blends rather than cuts — preview the exact values in the status chip." },
+        { name: "Select all / Invert / Clear", meaning: "The commands: everything, the opposite, or nothing. Invert is how you target a background after selecting a subject." },
+      ],
+    },
+    recommended: "Crop-area scoping, social-size previews, privacy boxes — any edit you want bounded by straight edges.",
+    mistakes: [
+      "Forgetting the selection is active — the status chip shows it in every tab, with Invert and Clear one click away.",
+      "Expecting the selection itself to blur or delete — it never modifies pixels; apply a tool afterwards.",
+    ],
+    tips: [
+      "Select the subject, then Invert, then apply Privacy blur — the background softens while the subject stays sharp.",
+      "Feather 2-4 px on small selections keeps the boundary invisible.",
+    ],
+    relatedTools: ["tone-image", "retouch-image", "privacy-guard"],
+    relatedTutorials: [],
+    limitations:
+      "The selection applies while the document geometry is unchanged — crop, rotate or resize clears it (with a visible notice) rather than silently misaligning. Over 24 MP the generator refuses honestly before allocating.",
+    keywords: ["select area", "marquee", "rectangle", "selection", "select region"],
+  },
+  {
+    toolId: "selection-ellipse",
+    summary: "Drag an elliptical selection — the natural shape for faces, plates and products.",
+    simple: {
+      what: "Ellipse Select marks an oval area. It never changes pixels by itself; the next operation you apply respects the oval boundary.",
+      howToUse: [
+        "Pick Ellipse Select from the Edit tab.",
+        "Drag the oval; hold Shift for a circle.",
+        "Feather it a little for faces — a hard oval edge reads as edited.",
+        "Apply your real operation (Privacy blur, tone) — only the oval is affected.",
+      ],
+    },
+    technical: {
+      detailed: "The ellipse rasterises with a one-pixel soft rim (partial mask values at the boundary), so even without feathering the edge carries a small transition. The mask blends the pixel stages by the same output = original × (1 − M) + edited × M rule as every other selection shape.",
+      settings: [
+        { name: "Combine mode", meaning: "Build complex areas from several ovals with Add; carve out with Subtract." },
+        { name: "Feather radius (px)", meaning: "How far the oval edge transitions — faces usually want 3-6 px." },
+      ],
+    },
+    recommended: "Face blur, licence plates, profile-picture framing, product highlights.",
+    mistakes: [
+      "A zero-feather face blur — the oval rim betrays the edit; feather it.",
+    ],
+    tips: [
+      "Two overlapping ellipses with Add mode cover a tilted face better than one stretched oval.",
+    ],
+    relatedTools: ["privacy-guard", "selection-rectangle"],
+    relatedTutorials: [],
+    limitations: "Same document-frame rule as every selection: geometry changes clear it loudly.",
+    keywords: ["select circle", "oval", "face", "ellipse selection"],
+  },
+  {
+    toolId: "selection-lasso",
+    summary: "Draw an irregular selection by hand; it closes and smooths automatically.",
+    simple: {
+      what: "The Freehand Lasso lets you outline any shape — a building, packaging, an object with edges no preset shape matches. Release and the outline closes itself into a selection.",
+      howToUse: [
+        "Pick Freehand Lasso from the Edit tab.",
+        "Draw around the subject; the polyline follows your pointer.",
+        "Release — the shape closes and the selection is made.",
+        "Smoothness (Advanced) cuts the shake: raise it for wobbly hands, lower it for sharp corners.",
+      ],
+    },
+    technical: {
+      detailed: "The polygon closes from first to last point and fills by an even-odd scanline rule; smoothing applies Chaikin corner-cutting rounds BEFORE the fill, so the mask matches what you saw drawn. Esc cancels a draft mid-stroke.",
+      settings: [
+        { name: "Edge smoothing 0-10", meaning: "Rounds of corner cutting applied to the drawn outline — 0 keeps your exact path, 10 heavily smooths." },
+        { name: "Combine mode / Feather", meaning: "Shared with every selection tool — combine lassos with other shapes freely." },
+      ],
+    },
+    recommended: "Irregular regions: buildings, products at an angle, a stain with a boundary no rectangle fits.",
+    mistakes: [
+      "Very fast strokes with smoothing 0 — the mask is honest about every wobble; raise smoothing.",
+    ],
+    tips: ["Esc abandons a bad stroke without touching the committed selection."],
+    relatedTools: ["selection-brush", "selection-rectangle"],
+    relatedTutorials: [],
+    limitations: "A lasso needs at least three points; fewer is refused with an honest message.",
+    keywords: ["lasso", "freehand select", "draw selection", "irregular"],
+  },
+  {
+    toolId: "selection-wand",
+    summary: "Click a colour to select similar pixels — plain backgrounds and skies in one click.",
+    simple: {
+      what: "The Magic Wand selects pixels similar to the one you click. On a plain background one click selects the whole backdrop — then Invert targets the subject. It reads the preview you see and runs entirely on your device.",
+      howToUse: [
+        "Pick Magic Wand from the Edit tab.",
+        "Set Tolerance: 0-20 for tight colours, 30-80 for gradients, higher for noisy photos.",
+        "Click the colour. Contiguous (on) selects the connected patch; off selects every matching pixel in the frame.",
+        "Invert or Subtract to refine, then apply your real operation.",
+      ],
+    },
+    technical: {
+      detailed: "The wand flood-fills (or scans globally) by RGB distance from the seed colour — tolerance 0-255 maps onto the colour cube's diagonal so the scale is perceptually even. It runs on the CURRENT preview pixels (what you see is what it reads); the resulting mask upscales to document size nearest-neighbour so hard edges stay hard.",
+      settings: [
+        { name: "Tolerance 0-255", meaning: "How far from the clicked colour a pixel may sit and still match — the single control that changes most." },
+        { name: "Contiguous on/off", meaning: "Connected-only (the classic wand) versus every matching pixel anywhere in the frame." },
+      ],
+    },
+    recommended: "Plain backgrounds (Daraz white), skies, uniform product shots — the click-select job.",
+    mistakes: [
+      "Huge tolerance on a gradient sky — it eats the subject; walk the tolerance up instead.",
+      "Forgetting contiguity — with it off, every similar pixel anywhere joins in.",
+    ],
+    tips: [
+      "Wand the background, Invert, then feather 1-2 px — a subject selection with a natural edge.",
+      "Click a DIFFERENT spot if the first seed sits on a JPEG-smudged pixel.",
+    ],
+    relatedTools: ["selection-brush", "privacy-guard"],
+    relatedTutorials: [],
+    limitations: "Deterministic colour matching — no subject understanding, no model. Busy photos need the brush afterwards; that honesty is the feature.",
+    keywords: ["magic wand", "select colour", "select background", "similar pixels"],
+  },
+  {
+    toolId: "selection-brush",
+    summary: "Paint a selection in or out with a soft brush — the phone-first correction tool.",
+    simple: {
+      what: "The Selection Brush paints the selection with a soft round brush — in with Paint, out with Erase. It is the first-class correction for everything the shape tools get wrong, and it works naturally with a finger on a phone.",
+      howToUse: [
+        "Pick Selection Brush from the Edit tab.",
+        "Set the size; keep Paint in.",
+        "Paint over the area — the tint and outline follow your strokes live.",
+        "Switch to Erase out to trim mistakes, then apply your real operation.",
+      ],
+    },
+    technical: {
+      detailed: "Stamps are soft circles falling off linearly to the radius edge, painted into the active mask (copy-on-write per gesture — history keeps the pre-stroke mask by reference). Painting with nothing active creates an empty full-frame base first; erasing with nothing active says so instead of pretending.",
+      settings: [
+        { name: "Brush size 4-200 px", meaning: "The stamp diameter — document pixels, so it tracks the zoomed preview honestly." },
+        { name: "Paint in / Erase out", meaning: "The direction: grow the selection or remove from it. Large buttons, never a hidden modifier." },
+      ],
+    },
+    recommended: "Refining wand results, phone-sized corrections, hairline details no shape tool fits.",
+    mistakes: [
+      "Erasing with nothing selected — there is nothing to erase; the studio says so instead of inventing a selection.",
+    ],
+    tips: [
+      "Paint IN with a big brush, then ERASE the overshoot with a small one — faster than careful painting.",
+      "Feather after painting for edges that blend.",
+    ],
+    relatedTools: ["selection-wand", "selection-lasso"],
+    relatedTutorials: [],
+    limitations: "Soft stamps make soft edges — for pixel-exact boundaries use the rectangle with numeric fields.",
+    keywords: ["brush select", "paint selection", "refine selection", "erase selection"],
+  },
+
   {
     toolId: "enhance-image",
     summary: "Auto-tune, tone sliders, denoise, sharpen, clarity and upscaling — one reversible Enhance layer.",

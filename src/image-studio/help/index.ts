@@ -22,6 +22,7 @@
 import type { StudioHelpBundle } from "@/lib/help/help-types";
 import { WORKSPACE_ARTICLES, GETTING_STARTED_ARTICLES, AREA_ARTICLES } from "./articles";
 import { IMAGE_STUDIO_TOOL_HELP } from "./tool-help";
+import { growToolHelp } from "./grow";
 import { IMAGE_STUDIO_TOURS } from "./tours";
 import {
   IMAGE_STUDIO_TOOLTIPS,
@@ -37,7 +38,9 @@ export const IMAGE_STUDIO_HELP: StudioHelpBundle = {
   studioId: "image-studio",
   studioName: "FreeSeak Image Studio",
   articles: [...GETTING_STARTED_ARTICLES, ...WORKSPACE_ARTICLES, ...AREA_ARTICLES],
-  toolHelp: IMAGE_STUDIO_TOOL_HELP,
+  /* v1.16.05: the growing help — every registry tool gets a record;
+     hand-written ones stay, the rest grow from the definitions */
+  toolHelp: growToolHelp(IMAGE_STUDIO_TOOL_HELP),
   tours: IMAGE_STUDIO_TOURS,
   tooltips: IMAGE_STUDIO_TOOLTIPS,
   shortcuts: IMAGE_STUDIO_SHORTCUTS,
@@ -62,6 +65,11 @@ export const IMAGE_STUDIO_HELP: StudioHelpBundle = {
     "passport-photo": ["passport size", "visa photo", "id photo", "application photo", "dgip", "nadra", "350 467", "fpsc", "ppsc", "nts", "form photo", "pk passport", "pakistan photo"],
     "gs-doors": ["dgip", "nadra", "350 467", "20kb", "50kb", "100kb", "fpsc", "ppsc", "nts", "cnic", "daraz", "heic", "job", "job link", "preset link", "form photo", "signature"],
     "batch-image": ["many files", "all at once", "bulk", "multiple", "folder of images", "zip"],
+    "selection-rectangle": ["select area", "selection", "marquee", "select part", "select region"],
+    "selection-ellipse": ["select circle", "select face", "oval selection", "elliptical"],
+    "selection-lasso": ["select by hand", "draw selection", "freehand select", "lasso"],
+    "selection-wand": ["select colour", "select background", "magic wand", "similar pixels", "click select"],
+    "selection-brush": ["paint selection", "select by brush", "refine selection", "brush select"],
     "ts-memory": ["memory", "ram", "crash", "slow", "degraded"],
     "ws-undo-redo": ["go back", "revert", "undo"],
     "area-background": ["remove background", "background remover", "cut out", "transparent"],

@@ -11,6 +11,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { IMAGE_TOOL_DEFINITIONS } from "../src/image-studio/registry/tool-registry";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let failures = 0;
 function check(label: string, got: unknown, want: unknown) {
@@ -88,7 +90,7 @@ check("close dialog warns before discarding edits", /export first/i.test(close),
 
 /* 3 — the document engine: registries, store, non-destructive core */
 const toolReg = src("src/image-studio/registry/tool-registry.ts");
-check("tool registry defines exactly eleven tools", (toolReg.match(/id: "/g) ?? []).length === 11, true);
+check("tool registry defines exactly sixteen tools (eleven + the five selection generators)", IMAGE_TOOL_DEFINITIONS.length, 16);
 check("registry separates the three capability classes", /"layer"/.test(toolReg) && /"output"/.test(toolReg) && /"generator"/.test(toolReg), true);
 check("registry supports future categories without rendering them", /ToolCategory/.test(toolReg) && /category: "/.test(toolReg), true);
 check("metadata stays React-free (importable without a component tree)", /from ["']react["']/.test(toolReg), false);
