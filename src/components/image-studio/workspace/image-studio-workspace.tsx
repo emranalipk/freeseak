@@ -1,25 +1,34 @@
 "use client";
 
 /**
- * FreeSeak Image Studio — the application frame (v1.15.02, the reference
- * interface). The studio IS the page: its own header and grouped tool
- * strip are always on, the dark stage owns the rest of the viewport, and
- * the settings/layers panels are side columns on desktop, slide-over
- * sheets on phones.
+ * FreeSeak Image Studio — the application frame (v1.16.01, the
+ * interface specification "Interface.docx": Top Tabs, Left Panel and
+ * Right Panel).
  *
- *   app header (brand · doc chip · privacy chip · undo/redo · open/export)
- *   tool navigation (grouped pills from the registry)
- *   [ settings | DARK STAGE (framed photo, floating pill) | layers/history ]
+ * The five areas of the specification's §1, one workspace, one document:
+ *
+ *   top header (identity, file ops, document info, global controls)
+ *   top tabs (the functional areas: Home, Edit, Transform, …)
+ *   [ tool navigation | DARK STAGE (framed photo) | tool settings ]
+ *   bottom status bar (dimensions, zoom, tool, processing, memory)
+ *
+ * The left panel helps the person choose WHAT to do; the right panel
+ * controls HOW. Switching a tab changes the left panel's contents —
+ * never the document, never the edits (the specification's core rule;
+ * the store's design enforces it: tabs are UI state only).
+ *
+ * RESPONSIVE (§9): desktop keeps both panels as resizable columns; a
+ * tablet collapses them; a phone turns the left panel into a drawer and
+ * the right panel into a bottom sheet, the stage stays the focus.
+ *
+ * WORKSPACE MEMORY (§8): the layout (panels, widths, favourites, recent
+ * tools, the last tab) persists between sessions through
+ * workspace-prefs — the ONLY storage the studio touches; the document,
+ * its history and every photo stay in-tab and unrecorded, as always.
  *
  * Intake shows the start-card centred on the same stage — no second
  * layout. The SEO article lives BELOW the app (out of the user's
  * vision — the owner's placement rule), rendered by the studio page.
- *
- * v1.16.0 (reliability plan): the frame owns the session's LIFETIME. An
- * open can be cancelled, the store's notices reach the person as a
- * toast AND the live region, a failed open is explained on the intake
- * card it happened from, and leaving the studio suspends the stage
- * (jobs cancelled, pixels released) without destroying the document.
  */
 
 import { useEffect, useRef } from "react";
@@ -28,11 +37,14 @@ import { toast } from "sonner";
 import { ImageDropZone } from "@/components/tools/image-drop";
 import { previewEdgeForZoom, suspendStudioSession, useStudioDoc } from "@/image-studio/document/document-store";
 import { StudioHeader } from "./studio-header";
-import { ToolNavigation } from "./tool-navigation";
-import { SettingsPanel } from "./settings-panel";
-import { CanvasArea } from "./canvas-area";
+import { TopTabs } from "./top-tabs";
+import { LeftPanel } from "./left-panel";
 import { RightPanel } from "./right-panel";
+import { CanvasArea } from "./canvas-area";
+import { StatusBar } from "./status-bar";
 import { CloseDialog } from "./close-dialog";
+import { HelpDialog, NewDocumentDialog, SaveAsDialog } from "./studio-dialogs";
+import { loadWorkspacePrefs, saveWorkspacePrefs } from "./workspace-prefs";
 
 export function ImageStudioWorkspace() {
   const status = useStudioDoc((s) => s.status);
@@ -43,6 +55,9 @@ export function ImageStudioWorkspace() {
   const zoom = useStudioDoc((s) => s.zoom);
   const leftOpen = useStudioDoc((s) => s.leftOpen);
   const rightOpen = useStudioDoc((s) => s.rightOpen);
+  const leftWidth = useStudioDoc((s) => s.leftWidth);
+  const rightWidth = useStudioDoc((s) => s.rightWidth);
+  const resetWorkspaceLayout = useStudioDoc((s) => s.resetWorkspaceLayout);
   const toggleLeft = useStudioDoc((s) => s.toggleLeft);
   const toggleRight = useStudioDoc((s) => s.toggleRight);
   const lastCommandError = useStudioDoc((s) => s.lastCommandError);
@@ -64,6 +79,41 @@ export function ImageStudioWorkspace() {
   useEffect(() => {
     void renderPreviewInto(canvasRef.current, { maxEdge: zoomEdge });
   }, [renderPreviewInto, document, drafts, compare, zoomEdge]);
+
+  /* ---- the workspace layout memory (§8) -------------------------------
+     hydrate once on mount, persist on every change. This is the only
+     place the studio reads or writes browser storage. */
+  useEffect(() => {
+    const prefs = loadWorkspacePrefs();
+    useStudioDoc.setState({
+      leftOpen: prefs.leftOpen,
+      rightOpen: prefs.rightOpen,
+      leftWidth: prefs.leftWidth,
+      rightWidth: prefs.rightWidth,
+      favouriteToolIds: prefs.favouriteToolIds,
+      recentToolIds: prefs.recentToolIds,
+      activeTab: prefs.activeTab,
+    });
+    /* phones start with both sheets closed — the stage is the screen */
+    if (window.innerWidth < 1024) {
+      const st = useStudioDoc.getState();
+      if (st.leftOpen) st.toggleLeft();
+      if (st.rightOpen) st.toggleRight();
+    }
+    const save = (s: ReturnType<typeof useStudioDoc.getState>) => {
+      saveWorkspacePrefs({
+        leftOpen: s.leftOpen,
+        rightOpen: s.rightOpen,
+        leftWidth: s.leftWidth,
+        rightWidth: s.rightWidth,
+        favouriteToolIds: s.favouriteToolIds,
+        recentToolIds: s.recentToolIds,
+        activeTab: s.activeTab,
+      });
+    };
+    useStudioDoc.subscribe(save);
+    return () => undefined;
+  }, []);
 
   /* leaving the studio: stop what feeds the stage and free the preview's
      memory. The document itself stays — coming straight back resumes. */
@@ -107,15 +157,6 @@ export function ImageStudioWorkspace() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  /* phones start with both sheets closed — the stage is the screen */
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      if (useStudioDoc.getState().leftOpen) toggleLeft();
-      if (useStudioDoc.getState().rightOpen) toggleRight();
-    }
-    // run once on mount
-  }, []);
-
   const acceptFile = (files: File[]) => {
     const image = files.find((f) => f.type.startsWith("image/"));
     if (image) void openFile(image);
@@ -137,25 +178,37 @@ export function ImageStudioWorkspace() {
       data-testid="studio-workspace"
     >
       <StudioHeader />
-      <ToolNavigation />
+      <TopTabs />
       <div className="relative flex min-h-0 flex-1 items-stretch" data-testid="studio-stage-row">
-        {/* left settings column (desktop) / slide-over sheet (phones) */}
-        {status === "ready" && leftOpen && (
-          <aside
-            aria-label="Tool settings"
-            className="absolute inset-y-0 left-0 z-30 w-[88%] max-w-[340px] overflow-y-auto border-r border-border bg-card shadow-2xl lg:static lg:z-auto lg:w-[306px] lg:max-w-none lg:shrink-0 lg:shadow-none"
-            data-testid="studio-left-panel"
-          >
-            <button
-              type="button"
-              onClick={toggleLeft}
-              aria-label="Close settings"
-              className="absolute right-2 top-2 grid size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+        {/* the LEFT PANEL: tool navigation (desktop column / phone drawer) */}
+        {leftOpen && (
+          <>
+            <aside
+              aria-label="Tools"
+              className="absolute inset-y-0 left-0 z-30 w-[88%] max-w-[340px] overflow-y-auto border-r border-border bg-card shadow-2xl lg:static lg:z-auto lg:w-[var(--panel-left)] lg:max-w-none lg:shrink-0 lg:overflow-hidden lg:shadow-none"
+              style={{ "--panel-left": `${leftWidth}px` } as React.CSSProperties}
+              data-testid="studio-left-panel"
             >
-              ×
-            </button>
-            <SettingsPanel />
-          </aside>
+              <button
+                type="button"
+                onClick={toggleLeft}
+                aria-label="Close the tools panel"
+                className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+              >
+                ×
+              </button>
+              <LeftPanel />
+            </aside>
+            {/* the desktop resize handle — dragging never interrupts an
+                operation (it only changes this column's width) */}
+            <div
+              className="absolute inset-y-0 z-30 hidden w-1 cursor-col-resize bg-transparent transition hover:bg-primary/30 lg:block"
+              aria-hidden
+              onPointerDown={(e) => startPanelResize(e, "left", leftWidth)}
+              data-testid="studio-left-resizer"
+              style={{ left: `${leftWidth - 2}px` }}
+            />
+          </>
         )}
 
         {/* the dark stage — intake card, loading state or the framed photo */}
@@ -183,31 +236,90 @@ export function ImageStudioWorkspace() {
           <CanvasArea canvasRef={canvasRef} renderError={renderError} />
         )}
 
-        {/* right layers/history column (desktop) / slide-over sheet (phones) */}
-        {status === "ready" && rightOpen && (
-          <aside
-            aria-label="Layers and history"
-            className="absolute inset-y-0 right-0 z-30 flex w-[88%] max-w-[340px] flex-col overflow-y-auto border-l border-border bg-card shadow-2xl lg:static lg:z-auto lg:w-[294px] lg:max-w-none lg:shrink-0 lg:shadow-none"
-            data-testid="studio-right-panel"
-          >
-            <button
-              type="button"
-              onClick={toggleRight}
-              aria-label="Close layers"
-              className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+        {/* the RIGHT PANEL: the selected tool's settings (desktop column /
+            phone bottom sheet) */}
+        {rightOpen && (
+          <>
+            {/* the desktop resize handle on the panel's left edge */}
+            <div
+              className="absolute inset-y-0 z-30 hidden w-1 cursor-col-resize bg-transparent transition hover:bg-primary/30 lg:block"
+              aria-hidden
+              onPointerDown={(e) => startPanelResize(e, "right", rightWidth)}
+              data-testid="studio-right-resizer"
+              style={{ right: `${rightWidth - 2}px` }}
+            />
+            <aside
+              aria-label="Tool settings"
+              className="absolute inset-x-0 bottom-0 z-30 max-h-[76%] overflow-y-auto rounded-t-[20px] border-t border-border bg-card shadow-[0_-18px_50px_rgba(2,6,16,0.5)] lg:static lg:inset-auto lg:max-h-none lg:w-[var(--panel-right)] lg:shrink-0 lg:overflow-hidden lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none"
+              style={{ "--panel-right": `${rightWidth}px` } as React.CSSProperties}
+              data-testid="studio-right-panel"
             >
-              ×
-            </button>
-            <RightPanel />
-          </aside>
+              <button
+                type="button"
+                onClick={toggleRight}
+                aria-label="Close the settings panel"
+                className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+              >
+                ×
+              </button>
+              <div className="mx-auto h-1 w-10 rounded-full bg-border lg:hidden" aria-hidden />
+              <RightPanel />
+            </aside>
+          </>
         )}
       </div>
+      <StatusBar />
+      <div className="flex flex-none items-center justify-end gap-2 border-t border-border bg-card px-3 pb-1 pt-1 lg:hidden" data-testid="studio-mobile-bar">
+        <button
+          type="button"
+          onClick={toggleLeft}
+          aria-pressed={leftOpen}
+          className="rounded-[10px] border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-semibold text-foreground/80"
+        >
+          Tools
+        </button>
+        <button
+          type="button"
+          onClick={resetWorkspaceLayout}
+          className="rounded-[10px] border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-semibold text-foreground/80"
+        >
+          Reset layout
+        </button>
+        <button
+          type="button"
+          onClick={toggleRight}
+          aria-pressed={rightOpen}
+          className="rounded-[10px] border border-border bg-secondary px-3 py-1.5 text-[11.5px] font-semibold text-foreground/80"
+        >
+          Settings
+        </button>
+      </div>
       <CloseDialog />
+      <HelpDialog />
+      <NewDocumentDialog />
+      <SaveAsDialog />
       <p aria-live="polite" className="sr-only" data-testid="studio-live-region">
         {lastCommandError ?? notice?.text ?? ""}
       </p>
     </section>
   );
+}
+
+/* the panel resize: a plain pointer drag on the 1px strip — the width
+   is written to the store, the canvas reflows, and nothing about the
+   document or any running job changes (the specification's §10 rule) */
+function startPanelResize(e: React.PointerEvent, side: "left" | "right", baseWidth: number) {
+  const startX = e.clientX;
+  const set = (ev: PointerEvent) => {
+    const delta = side === "left" ? ev.clientX - startX : startX - ev.clientX;
+    useStudioDoc.getState().setPanelWidth(side, baseWidth + delta);
+  };
+  const finish = () => {
+    window.removeEventListener("pointermove", set);
+    window.removeEventListener("pointerup", finish);
+  };
+  window.addEventListener("pointermove", set);
+  window.addEventListener("pointerup", finish);
 }
 
 /**
@@ -237,8 +349,8 @@ function StartCard({ onFiles, error }: { onFiles: (_files: File[]) => void; erro
           <em className="text-primary">without the upload.</em>
         </h2>
         <p className="mx-auto mt-2.5 max-w-[440px] text-[13px] leading-relaxed text-muted-foreground">
-          Enhance, retouch, redact, compose and export — eleven tools around one
-          document, all processed in this tab. Nothing is ever uploaded.
+          Eleven tools around one document — pick a tab, pick a tool, adjust on the right. Every
+          edit is a reversible layer, all processed in this tab. Nothing is ever uploaded.
         </p>
 
         {error && (

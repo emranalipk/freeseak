@@ -318,7 +318,19 @@
    under prefers-reduced-motion, transitions stop and animations run once
    at effectively zero duration, so pulse/spin indicators end in their
    steady state. Smooth scrolling is also switched off (it can be a
-   trigger). All theme colours and visible states are unchanged. */
+   trigger). All theme colours and visible states are unchanged.
+
+   v1.16.01 fix: `transition-duration: 0.01ms` with the default
+   `transition-property: all` CREATES a transition on every element,
+   including <html> and <body> that never had one. When the root was
+   style-resolved before the theme class landed, a light-to-dark colour
+   transition started — and on a starved main thread (a 4x-slow CPU
+   during hydration) it sat at its start value for ~450 ms, painting the
+   light theme's text on the dark theme (contrast 1.11:1; the v1.16.0
+   axe audit caught it in one of five runs). Duration AND delay of zero
+   start no transition at all, which is what "transitions stop" always
+   meant. Probes: 0 of 16 loads showed the state with this rule, 8 of 16
+   without. Nothing on the site listens to transitionend. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -328,6 +340,7 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }

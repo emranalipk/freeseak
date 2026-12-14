@@ -42,8 +42,8 @@ check("workspace section carries the anchor id", /id="image-studio-workspace"/.t
 check("workspace section is labelled for a11y", /aria-label="Image Studio"/.test(ws), true);
 check("empty state is a real intake (no stub)", /<ImageDropZone/.test(ws) && /data-testid="studio-intake"/.test(ws), true);
 check("intake filters to images", /f\.type\.startsWith\("image\/"\)/.test(ws), true);
-check("the app chrome states the privacy truth (Nothing uploaded chip + receipt)", /Nothing uploaded/.test(src("src/components/image-studio/workspace/studio-header.tsx")) && /Uploaded to servers/.test(src("src/components/image-studio/workspace/right-panel.tsx")), true);
-check("shell renders header, navigation, stage, panels", /<StudioHeader \/>/.test(ws) && /<ToolNavigation \/>/.test(ws) && /<CanvasArea/.test(ws) && /<RightPanel \/>/.test(ws), true);
+check("the app chrome states the privacy truth (Nothing uploaded chip + receipt)", /Nothing uploaded/.test(src("src/components/image-studio/workspace/studio-header.tsx")) && /Uploaded to servers/.test(src("src/components/image-studio/workspace/status-bar.tsx")), true);
+check("shell renders header, tabs, panels, stage, status bar", /<StudioHeader \/>/.test(ws) && /<TopTabs \/>/.test(ws) && /<LeftPanel \/>/.test(ws) && /<CanvasArea/.test(ws) && /<RightPanel \/>/.test(ws) && /<StatusBar \/>/.test(ws), true);
 check("close-with-confirm guards unsaved work", /<CloseDialog \/>/.test(ws), true);
 check("command feedback is aria-live", /aria-live="polite"/.test(ws), true);
 check("the preview loop renders draft-aware documents", /renderPreviewInto/.test(ws), true);
@@ -54,10 +54,15 @@ check("header carries undo/redo/export + open-photo", /aria-label="Undo"/.test(h
 check("header shows the unsaved-edit indicator", /Edits not exported yet/.test(header), true);
 check("export goes through the export manager", /exportDocument\(/.test(header), true);
 
-const nav = src("src/components/image-studio/workspace/tool-navigation.tsx");
-check("navigation is registry-driven (no hardcoded tool ids)", /"enhance-image"|"crop-image"|"resize-image"|"compress-image"|"convert-image"|"favicon-generator"/.test(nav), false);
-check("navigation reads the tool registry", /imageToolsInNavOrder\(\)/.test(nav), true);
-check("tool buttons carry pressed state + accessible names", /aria-pressed=\{selected\}/.test(nav) && /aria-label|title/.test(nav), true);
+const tabs = src("src/components/image-studio/workspace/top-tabs.tsx");
+const left = src("src/components/image-studio/workspace/left-panel.tsx");
+check("the tab strip is registry-driven (no hardcoded tool ids)", /"enhance-image"|"crop-image"|"resize-image"|"compress-image"|"convert-image"|"favicon-generator"/.test(tabs), false);
+check("the tab strip renders the STUDIO_TABS list", /STUDIO_TABS/.test(tabs) && /studio-tab-/.test(tabs), true);
+check("the tab strip marks the active area and scrolls when narrow", /aria-current/.test(tabs) && /overflow-x-auto/.test(tabs), true);
+check("the left panel is registry-driven (tools come from the registry, not a hardcoded list)", /imageToolsForTab\(tab\)/.test(left) && !/\{\s*id:\s*"\w|-+.*,\s*name:/.test(left), true);
+check("the left panel reads the tool registry per tab", /imageToolsForTab/.test(left), true);
+check("the left panel searches across every tab (the spec's rule)", /searchTools/.test(left) && /Search all tools/.test(left), true);
+check("tool rows carry pressed state + accessible names", /aria-pressed=\{selected/.test(left) && /aria-label|title/.test(left), true);
 
 const host = src("src/components/image-studio/workspace/tool-settings-host.tsx");
 check("settings host maps eleven panels through the registry", (host.match(/": /g) ?? []).length >= 11, true);
@@ -68,10 +73,12 @@ check("compare toggle never mutates the document", /CompareToggle/.test(canvas),
 check("render status is shown, never blocking", /Rendering…/.test(canvas), true);
 
 const right = src("src/components/image-studio/workspace/right-panel.tsx");
-check("layers tab + history tab", /role="tab"/.test(right) && /HistoryPanel/.test(right), true);
-check("the original is a protected source entry", /studio-original-asset/.test(right) && /Source/.test(right), true);
-check("layer actions: hide, lock, rename, duplicate, reorder, delete", /"Hide layer"/.test(right) && /"Lock layer"/.test(right) && /"Rename layer"/.test(right) && /"Duplicate layer"/.test(right) && /reorderLayer/.test(right) && /removeLayer/.test(right), true);
-check("reorder refusals surface via toast + live region", /toast\.error\(err\)/.test(right), true);
+check("the right panel hosts the tool header + settings host", /studio-tool-header/.test(right) && /ToolSettingsHost/.test(right) && /resetToolDraft/.test(right), true);
+check("the right panel adapts: home overview, layer properties, honest planned panel", /HomeOverview/.test(right) && /LayerPropertiesPanel/.test(right) && /PlannedToolPanel/.test(right) && /not built yet/.test(right), true);
+check("layers list + history live in the Layers tab's left panel", /HistoryPanel/.test(left) && /studio-layer-list/.test(left), true);
+check("the original is a protected source entry", /studio-original-asset/.test(left) && /Source/.test(left), true);
+check("layer actions: hide, lock, rename, duplicate, reorder, delete", /"Hide layer"/.test(left) && /"Lock layer"/.test(left) && /"Rename layer"/.test(left) && /"Duplicate layer"/.test(left) && /reorderLayer/.test(left) && /removeLayer/.test(left), true);
+check("reorder refusals surface via toast + live region", /toast\.error\(err\)/.test(left), true);
 
 const history = src("src/components/image-studio/workspace/history-panel.tsx");
 check("history lists labelled document states with jump", /historyLabels/.test(history) && /aria-current/.test(history), true);

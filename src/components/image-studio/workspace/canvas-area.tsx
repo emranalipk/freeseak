@@ -2,13 +2,15 @@
 
 /**
  * FreeSeak Image Studio — the STAGE (v1.15.02, the reference interface;
- * v1.16.0, zoom + pan rebuilt).
+ * v1.16.0, zoom + pan rebuilt; v1.16.01, the interface specification's
+ * canvas controls §6).
  *
  * A dark navy surface (radial blue glow + 26px dot grid) with the photo
  * floating in a framed card, a floating bottom toolbar pill (zoom,
- * hand, fit, compare) and the panel toggles pinned to the top corners —
- * the studio looks like an editor, not a webpage. Drop a photo anywhere
- * on the stage and the veil lights up; the file opens in this tab only.
+ * hand, fit, before/after, split) and the panel toggles pinned to the
+ * top corners — the studio looks like an editor, not a webpage. Drop a
+ * photo anywhere on the stage and the veil lights up; the file opens in
+ * this tab only.
  *
  * ZOOM (v1.16.0 fix). The picture is sized by ONE number: at a percent
  * zoom its CSS width is outputW × pct and its height follows the bitmap's
@@ -17,16 +19,39 @@
  * the width, so any zoom above the viewport stretched the photo upright.
  *
  * PAN (v1.16.0, the Hand tool). Dragging moves the picture when the
- * Hand is on (toolbar button, or Space held) — and ONLY then. The old
- * stage captured every pointer drag itself whenever the zoom was above
- * fit, which stole drags from the crop box and the retouch brushes.
- * Wheel: Ctrl/⌘ + wheel zooms around the cursor, plain wheel pans when
- * zoomed in.
+ * Hand is on (toolbar button, or Space held) — and ONLY then. Wheel:
+ * Ctrl/⌘ + wheel zooms around the cursor, plain wheel pans when zoomed
+ * in.
+ *
+ * v1.16.01 (the interface specification §6.1): the canvas gains its
+ * view options — GRID (a composition grid over the picture), RULERS
+ * (document-pixel rulers on the top and left edges), GUIDES (rule-of-
+ * thirds lines), the transparency CHECKERBOARD toggle, FULL SCREEN,
+ * and the SPLIT comparison: the original on the left of a draggable
+ * divider, the current document on the right. None of these touches a
+ * pixel of the document — they are viewports, not edits, and Reset
+ * View (the header) restores the default fit without touching them.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Hand, Maximize, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  Columns2,
+  Expand,
+  Grid3x3,
+  Hand,
+  Maximize,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Ruler,
+  Scan,
+  SquareDashedBottom,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { useStudioDoc, type ZoomState } from "@/image-studio/document/document-store";
+import { liveSource } from "@/image-studio/assets/asset-manager";
 import { planRender, type RenderPlan } from "@/image-studio/rendering/render-plan";
 import { CropOverlay } from "./crop-overlay";
 import { InteractionOverlay } from "./canvas-overlay";
@@ -61,6 +86,7 @@ export function CanvasArea({
   renderError: string | null;
 }) {
   const document = useStudioDoc((s) => s.document);
+  const asset = useStudioDoc((s) => s.asset);
   const zoom = useStudioDoc((s) => s.zoom);
   const rendering = useStudioDoc((s) => s.rendering);
   const handActive = useStudioDoc((s) => s.handActive);
@@ -70,7 +96,16 @@ export function CanvasArea({
   const toggleLeft = useStudioDoc((s) => s.toggleLeft);
   const toggleRight = useStudioDoc((s) => s.toggleRight);
   const openFile = useStudioDoc((s) => s.openFile);
+  const viewOptions = useStudioDoc((s) => s.viewOptions);
+  const setViewOption = useStudioDoc((s) => s.setViewOption);
+  const splitPct = useStudioDoc((s) => s.splitPct);
+  const setSplitPct = useStudioDoc((s) => s.setSplitPct);
+  const viewResetSeq = useStudioDoc((s) => s.viewResetSeq);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
+  const splitCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+
   /* the pan belongs to ONE view — a picture AND a zoom mode. Another
      photo, or back to fit, is a new view whose pan is zero until the
      person moves it; so a reset needs no effect, only the key */
@@ -95,6 +130,7 @@ export function CanvasArea({
   const [dragging, setDragging] = useState(false);
   const [dropping, setDropping] = useState(false);
   const dragDepth = useRef(0);
+  const [fullScreen, setFullScreen] = useState(false);
 
   const plan: RenderPlan | null = useMemo(
     () => (document ? planRender(document) : null),
@@ -143,6 +179,22 @@ export function CanvasArea({
     return (box.width / plan.outputW) * 100;
   }, [canvasRef]);
 
+  /* the header and the status bar show the effective percent — report it
+     whenever the view or the frame changes (a ResizeObserver catches
+     panel resizes and window changes) */
+  useEffect(() => {
+    const report = () => {
+      const st = useStudioDoc.getState();
+      if (st.zoom.mode === "fit") st.setFittedPct(fittedPct());
+    };
+    report();
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(report);
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, [canvasRef, fittedPct, zoom, document, leftOpen, rightOpen]);
+
   const currentPct = (): number => {
     const st = useStudioDoc.getState();
     return st.zoom.mode === "pct" ? st.zoom.pct : fittedPct();
@@ -151,6 +203,12 @@ export function CanvasArea({
   const step = (direction: 1 | -1) => {
     zoomTo({ mode: "pct", pct: nextLevel(currentPct(), direction) });
   };
+
+  /* Reset View (the header) — the store bumps viewResetSeq; the pan is
+     this component's, so it resets here. Image edits are untouched. */
+  useEffect(() => {
+    setPan({ x: 0, y: 0 }, viewKeyRef.current);
+  }, [viewResetSeq, setPan]);
 
   /* ---- the Hand tool ------------------------------------------------- */
   const onPanDown = (e: React.PointerEvent) => {
@@ -220,6 +278,81 @@ export function CanvasArea({
     return () => el.removeEventListener("wheel", onWheel);
   }, [fittedPct, zoomTo, setPan, viewKey]);
 
+  /* ---- full screen (§6.1) ------------------------------------------- */
+  /* (the component's `document` is the STORE's — the DOM one is reached
+     through globalThis to stay unshadowed) */
+  const domDocument = typeof globalThis.document === "object" ? globalThis.document : null;
+  const toggleFullScreen = async () => {
+    const stage = stageRef.current;
+    if (!stage || !domDocument) return;
+    try {
+      if (domDocument.fullscreenElement === stage) await domDocument.exitFullscreen();
+      else await stage.requestFullscreen();
+    } catch {
+      /* the browser refused (embedder, permission) — the stage stays as it is */
+    }
+  };
+  useEffect(() => {
+    if (!domDocument) return;
+    const onChange = () => setFullScreen(domDocument.fullscreenElement === stageRef.current);
+    domDocument.addEventListener("fullscreenchange", onChange);
+    return () => domDocument.removeEventListener("fullscreenchange", onChange);
+  }, [domDocument]);
+
+  /* ---- the split comparison (§6.1) ------------------------------------
+     The original (the source bitmap, no layers) is drawn into a second
+     canvas that shares the preview's box, clipped to the left of the
+     divider; the preview canvas shows the current document on the
+     right. Cover-fit: when the document's framing differs from the
+     source's, both stay centred and comparable. A ResizeObserver keeps
+     the box in step with zoom, fit and panel resizes. */
+  useEffect(() => {
+    const draw = () => {
+      const split = splitCanvasRef.current;
+      const preview = canvasRef.current;
+      const source = asset ? liveSource(asset) : null;
+      if (!split || !preview || !source) return;
+      const w = preview.width;
+      const h = preview.height;
+      if (w <= 0 || h <= 0) return;
+      split.width = w;
+      split.height = h;
+      const ctx = split.getContext("2d");
+      if (!ctx) return;
+      const scale = Math.max(w / source.width, h / source.height);
+      const sw = w / scale;
+      const sh = h / scale;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(source, (source.width - sw) / 2, (source.height - sh) / 2, sw, sh, 0, 0, w, h);
+    };
+    draw();
+    const preview = canvasRef.current;
+    if (!preview || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(draw);
+    ro.observe(preview);
+    return () => ro.disconnect();
+  }, [viewOptions.splitView, asset, canvasRef]);
+
+  /* the divider drag — a pointer capture strip over the frame */
+  const dividerDrag = useRef<{ pointerId: number; frameLeft: number; frameWidth: number } | null>(null);
+  const onDividerDown = (e: React.PointerEvent) => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const box = frame.getBoundingClientRect();
+    dividerDrag.current = { pointerId: e.pointerId, frameLeft: box.left, frameWidth: box.width };
+  };
+  const onDividerMove = (e: React.PointerEvent) => {
+    const drag = dividerDrag.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const pct = ((e.clientX - drag.frameLeft) / drag.frameWidth) * 100;
+    setSplitPct(pct);
+  };
+  const onDividerEnd = () => {
+    dividerDrag.current = null;
+  };
+
   /* drop a photo anywhere on the stage — the veil confirms the catch */
   const onStageDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
@@ -252,6 +385,7 @@ export function CanvasArea({
   return (
     <main
       id="studio-stage"
+      ref={stageRef}
       className="relative min-w-0 flex-1 overflow-hidden"
       style={{
         background:
@@ -268,7 +402,7 @@ export function CanvasArea({
       <button
         type="button"
         onClick={toggleLeft}
-        aria-label={leftOpen ? "Hide the tool settings panel" : "Show the tool settings panel"}
+        aria-label={leftOpen ? "Hide the tool navigation panel" : "Show the tool navigation panel"}
         aria-pressed={leftOpen}
         className="absolute left-4 top-4 z-20 hidden size-[38px] place-items-center rounded-[11px] border border-white/15 bg-[rgba(14,22,38,0.9)] text-slate-300 transition hover:text-white lg:grid"
         data-testid="studio-toggle-left"
@@ -278,13 +412,18 @@ export function CanvasArea({
       <button
         type="button"
         onClick={toggleRight}
-        aria-label={rightOpen ? "Hide the layers panel" : "Show the layers panel"}
+        aria-label={rightOpen ? "Hide the tool settings panel" : "Show the tool settings panel"}
         aria-pressed={rightOpen}
         className="absolute right-4 top-4 z-20 hidden size-[38px] place-items-center rounded-[11px] border border-white/15 bg-[rgba(14,22,38,0.9)] text-slate-300 transition hover:text-white lg:grid"
         data-testid="studio-toggle-right"
       >
         {rightOpen ? <PanelRightClose className="size-4" aria-hidden /> : <PanelRightOpen className="size-4" aria-hidden />}
       </button>
+
+      {/* the rulers (§6.1) — document-pixel scales on the top and left edges */}
+      {viewOptions.rulers && document && plan && (
+        <StageRulers plan={plan} canvasRef={canvasRef} zoom={zoom} leftOpen={leftOpen} />
+      )}
 
       <div
         ref={viewportRef}
@@ -305,11 +444,13 @@ export function CanvasArea({
           >
             {/* the floating frame: the photo card on the dark stage */}
             <div
+              ref={frameRef}
               className="relative overflow-hidden rounded-md shadow-[0_30px_70px_rgba(2,6,16,0.65),0_6px_22px_rgba(2,6,16,0.5)] ring-1 ring-white/15"
               style={{
                 backgroundColor: "#0E1626",
-                backgroundImage:
-                  "linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%), linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%)",
+                backgroundImage: viewOptions.checkerboard
+                  ? "linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%), linear-gradient(45deg, rgba(255,255,255,0.05) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.05) 75%)"
+                  : undefined,
                 backgroundSize: "20px 20px",
                 backgroundPosition: "0 0, 10px 10px",
               }}
@@ -321,6 +462,65 @@ export function CanvasArea({
                 style={{ ...style, cursor, touchAction: "none" }}
                 aria-label="Image preview"
               />
+              {/* the split: the original, clipped to the divider's left */}
+              {viewOptions.splitView && (
+                <>
+                  <canvas
+                    ref={splitCanvasRef}
+                    className="pointer-events-none absolute inset-0 block h-full w-full select-none"
+                    style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+                    aria-hidden
+                    data-testid="studio-split-original"
+                  />
+                  <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-full bg-[rgba(14,22,38,0.85)] px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wide text-slate-200">
+                    Original
+                  </span>
+                  <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-primary px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wide text-white">
+                    Current
+                  </span>
+                  {/* the divider and its drag handle */}
+                  <div
+                    className="absolute inset-y-0 z-10 w-6 -translate-x-1/2 cursor-col-resize"
+                    style={{ left: `${splitPct}%` }}
+                    onPointerDown={onDividerDown}
+                    onPointerMove={onDividerMove}
+                    onPointerUp={onDividerEnd}
+                    onPointerCancel={onDividerEnd}
+                    role="separator"
+                    aria-label="Comparison divider — drag to move"
+                    aria-valuenow={splitPct}
+                    data-testid="studio-split-divider"
+                  >
+                    <div className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white/70 shadow-[0_0_6px_rgba(2,6,16,0.8)]" />
+                    <div className="pointer-events-none absolute left-1/2 top-1/2 grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/40 bg-[rgba(14,22,38,0.95)] text-white shadow-[0_2px_10px_rgba(2,6,16,0.9)]">
+                      <Columns2 className="size-3.5" aria-hidden />
+                    </div>
+                  </div>
+                </>
+              )}
+              {/* the composition grid (§6.1) — a viewport over the picture */}
+              {viewOptions.grid && (
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px)",
+                    backgroundSize: `${100 / 12}% ${100 / 8}%`,
+                  }}
+                  data-testid="studio-grid-overlay"
+                  aria-hidden
+                />
+              )}
+              {/* the guides (§6.1) — rule of thirds + centre */}
+              {viewOptions.guides && (
+                <div className="pointer-events-none absolute inset-0" data-testid="studio-guides-overlay" aria-hidden>
+                  <div className="absolute inset-y-0 left-1/3 w-px bg-white/25" />
+                  <div className="absolute inset-y-0 left-2/3 w-px bg-white/25" />
+                  <div className="absolute inset-x-0 top-1/3 h-px bg-white/25" />
+                  <div className="absolute inset-x-0 top-2/3 h-px bg-white/25" />
+                  <div className="absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary/70" />
+                </div>
+              )}
               <InteractionOverlay canvasRef={canvasRef} handActive={handActive} />
               {renderError && (
                 <p className="absolute inset-x-0 bottom-0 bg-destructive px-3 py-1.5 text-[11px] font-semibold text-destructive-foreground" role="alert">
@@ -337,7 +537,7 @@ export function CanvasArea({
       {/* the floating toolbar pill */}
       {document && (
         <div
-          className="absolute bottom-[18px] left-1/2 z-10 flex max-w-[96%] -translate-x-1/2 items-center gap-0.5 rounded-full border border-white/15 bg-[rgba(14,22,38,0.92)] p-1 shadow-[0_14px_34px_rgba(2,6,16,0.55)] backdrop-blur"
+          className="absolute bottom-[18px] left-1/2 z-10 flex max-w-[96%] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-full border border-white/15 bg-[rgba(14,22,38,0.92)] p-1 shadow-[0_14px_34px_rgba(2,6,16,0.55)] backdrop-blur"
           role="toolbar"
           aria-label="Canvas tools"
           data-testid="studio-stage-tools"
@@ -376,6 +576,45 @@ export function CanvasArea({
           </PillButton>
           <span className="mx-1 h-5 w-px bg-white/15" aria-hidden />
           <CompareToggle dark />
+          {/* the view options (§6.1): grid, rulers, guides, checkerboard, split, full screen */}
+          <PillButton
+            onClick={() => setViewOption("grid", !viewOptions.grid)}
+            ariaLabel="Composition grid over the picture"
+            active={viewOptions.grid}
+          >
+            <Grid3x3 className="size-3.5" aria-hidden />
+          </PillButton>
+          <PillButton
+            onClick={() => setViewOption("rulers", !viewOptions.rulers)}
+            ariaLabel="Rulers — document-pixel scales on the edges"
+            active={viewOptions.rulers}
+          >
+            <Ruler className="size-3.5" aria-hidden />
+          </PillButton>
+          <PillButton
+            onClick={() => setViewOption("guides", !viewOptions.guides)}
+            ariaLabel="Rule-of-thirds guides over the picture"
+            active={viewOptions.guides}
+          >
+            <Scan className="size-3.5" aria-hidden />
+          </PillButton>
+          <PillButton
+            onClick={() => setViewOption("checkerboard", !viewOptions.checkerboard)}
+            ariaLabel="Transparency checkerboard background"
+            active={viewOptions.checkerboard}
+          >
+            <SquareDashedBottom className="size-3.5" aria-hidden />
+          </PillButton>
+          <PillButton
+            onClick={() => setViewOption("splitView", !viewOptions.splitView)}
+            ariaLabel="Split comparison — original left, current right"
+            active={viewOptions.splitView}
+          >
+            <Columns2 className="size-3.5" aria-hidden />
+          </PillButton>
+          <PillButton onClick={() => void toggleFullScreen()} ariaLabel="Full screen canvas" active={fullScreen}>
+            <Expand className="size-3.5" aria-hidden />
+          </PillButton>
           <span className="ml-1.5 pr-1.5 font-mono text-[10.5px] text-slate-400" data-testid="studio-render-state">
             {rendering ? "Rendering…" : "Ready"}
           </span>
@@ -413,6 +652,7 @@ function PillButton({
       onClick={onClick}
       aria-label={ariaLabel}
       aria-pressed={active || undefined}
+      title={ariaLabel}
       className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[7px] text-[12px] font-semibold transition ${
         active ? "bg-primary text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"
       }`}
@@ -427,4 +667,89 @@ function CropOverlayHost({ plan }: { plan: RenderPlan }) {
   const selectedToolId = useStudioDoc((s) => s.selectedToolId);
   if (selectedToolId !== "crop-image") return null;
   return <CropOverlay plan={plan} />;
+}
+
+/**
+ * the stage rulers (§6.1): document-pixel scales along the top and left
+ * edges of the stage. The ticks are computed from the REAL displayed
+ * size of the preview canvas, so they track zoom, fit and panel resizes.
+ */
+function StageRulers({
+  plan,
+  canvasRef,
+  zoom,
+  leftOpen,
+}: {
+  plan: RenderPlan;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  zoom: ZoomState;
+  leftOpen: boolean;
+}) {
+  const [scale, setScale] = useState<{ cssPerDoc: number; canvasLeft: number; canvasTop: number } | null>(null);
+
+  useEffect(() => {
+    const measure = () => {
+      const box = canvasRef.current?.getBoundingClientRect();
+      const stage = (canvasRef.current?.closest("#studio-stage") as HTMLElement | null)?.getBoundingClientRect();
+      if (!box || !stage || box.width <= 0) return;
+      setScale({ cssPerDoc: box.width / plan.outputW, canvasLeft: box.left - stage.left, canvasTop: box.top - stage.top });
+    };
+    measure();
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(canvas);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [canvasRef, plan.outputW, zoom, leftOpen]);
+
+  if (!scale) return null;
+
+  /* a "nice" document-px step whose on-screen distance stays 60-140px */
+  const niceStep = (): number => {
+    const candidates = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+    return candidates.find((c) => c * scale.cssPerDoc >= 60) ?? 10000;
+  };
+  const stepDoc = niceStep();
+  const stepCss = stepDoc * scale.cssPerDoc;
+
+  const ticks: number[] = [];
+  for (let i = 0; i * stepCss + scale.canvasLeft < 4000; i += 1) {
+    ticks.push(i);
+    if (i > 200) break;
+  }
+
+  return (
+    <div data-testid="studio-rulers" aria-hidden className="pointer-events-none absolute inset-0 z-10">
+      {/* the top scale */}
+      <div className="absolute left-0 right-0 top-0 h-5 bg-[rgba(10,16,28,0.88)] text-slate-400">
+        <div className="relative h-full" style={{ marginLeft: scale.canvasLeft }}>
+          {ticks.map((i) => (
+            <div key={i} className="absolute top-0 h-full" style={{ left: i * stepCss }}>
+              <div className="h-1.5 w-px bg-white/25" />
+              {i % 2 === 0 && (
+                <span className="absolute left-1 top-1 font-mono text-[8px] leading-none text-slate-400">{i * stepDoc}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* the left scale */}
+      <div className="absolute bottom-0 left-0 top-5 w-5 bg-[rgba(10,16,28,0.88)] text-slate-400">
+        <div className="relative h-full w-full" style={{ marginTop: scale.canvasTop }}>
+          {ticks.map((i) => (
+            <div key={i} className="absolute left-0 w-full" style={{ top: i * stepCss }}>
+              <div className="h-px w-1.5 bg-white/25" />
+              {i % 2 === 0 && (
+                <span className="absolute left-1.5 top-0.5 font-mono text-[8px] leading-none text-slate-400">{i * stepDoc}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }

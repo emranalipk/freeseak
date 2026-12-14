@@ -80,6 +80,18 @@ import { refusalFor } from "@/image-studio/document/validate";
 import { documentWithDrafts, type StudioDrafts } from "@/image-studio/document/drafts";
 import { layerRank } from "@/image-studio/registry/layer-registry";
 import { imageToolById } from "@/image-studio/registry/tool-registry";
+import { tabForSelection } from "@/image-studio/registry/tool-search";
+import type { StudioTabId } from "@/image-studio/registry/studio-tabs";
+import {
+  adoptProjectLayers,
+  parseProjectFile,
+  projectSourceFile,
+  ProjectRestoreError,
+  serializeProject,
+  PROJECT_EXTENSION,
+  PROJECT_MEDIA_TYPE,
+} from "@/image-studio/document/project-file";
+import { downloadBlob } from "@/lib/image-pipeline";
 import { exportDocument as exportFile, exportFailureMessage, type ExportResult } from "@/image-studio/export/export-manager";
 import type {
   CommandResult,
@@ -110,6 +122,31 @@ export const DEFAULT_CANVAS_INTERACTION: CanvasInteraction = {
 
 export type ZoomState = { mode: "fit" } | { mode: "pct"; pct: number };
 
+/**
+ * the canvas view options (v1.16.01, the interface specification §6.1):
+ * grid, rulers, guides, the transparency checkerboard and the split
+ * comparison. Pure UI state — none of them touches a pixel of the
+ * document, and every one is reversible with one click.
+ */
+export interface CanvasViewOptions {
+  grid: boolean;
+  rulers: boolean;
+  guides: boolean;
+  checkerboard: boolean;
+  splitView: boolean;
+}
+
+export const DEFAULT_CANVAS_VIEW_OPTIONS: CanvasViewOptions = {
+  grid: false,
+  rulers: false,
+  guides: false,
+  checkerboard: true,
+  splitView: false,
+};
+
+/** the workspace layout's desktop defaults (resizable within these bounds) */
+export const PANEL_WIDTH_BOUNDS = { min: 248, max: 460, defaultLeft: 288, defaultRight: 330 } as const;
+
 /** something the studio must tell the person: shown as a toast and announced */
 export interface StudioNotice {
   kind: "error" | "info" | "success";
@@ -138,6 +175,30 @@ export interface StudioStoreState extends DirtyState {
   rightTab: "layers" | "history";
   zoom: ZoomState;
   compare: boolean;
+  /* ---- the interface specification (v1.16.01) ---- */
+  /** the active functional area of the top tab strip */
+  activeTab: StudioTabId;
+  /** the tools the person used most recently (registry ids, newest first) */
+  recentToolIds: string[];
+  /** the tools the person starred in the left panel */
+  favouriteToolIds: string[];
+  /** desktop panel widths in px (drag-resizable within PANEL_WIDTH_BOUNDS) */
+  leftWidth: number;
+  rightWidth: number;
+  /** canvas view options — grid, rulers, guides, checkerboard, split */
+  viewOptions: CanvasViewOptions;
+  /** where the split-comparison divider sits, 0-100 (% of the frame width) */
+  splitPct: number;
+  /** the percent a FITTED picture is displayed at right now (null = no picture) */
+  fittedPct: number | null;
+  /** bumps on Reset View — the canvas zeroes its pan and re-fits */
+  viewResetSeq: number;
+  /** the revision the last .fsproj project file was saved from (null = never) */
+  projectSavedRevision: number | null;
+  /** the draft counter of that save — drafted adjustments in the file too */
+  projectSavedDraftRev: number | null;
+  /** a project save is in flight (the header shows its state) */
+  projectSaving: boolean;
   drafts: StudioDrafts;
   /** bumps with every draft change that alters the preview — the cache key uses it */
   draftRev: number;
@@ -156,6 +217,13 @@ export interface StudioStoreState extends DirtyState {
   lastCommandError: string | null;
   /** open/close confirmation for unexported work (section 15) */
   closePrompt: boolean;
+  /* the interface specification's header dialogs (v1.16.01) */
+  /** the New Document dialog (blank canvas) */
+  newDocPrompt: boolean;
+  /** the Help dialog (shortcuts + the honest capability list) */
+  helpOpen: boolean;
+  /** the Save As dialog (project file under a new name) */
+  saveAsPrompt: boolean;
   /** the revision the document was opened in — the "pristine" mark, never moved by an export */
   checkpointRevision: number | null;
   /** the revision of the last file the person received */
@@ -175,8 +243,10 @@ export interface StudioStoreState extends DirtyState {
 }
 
 export interface StudioStoreActions {
-  /** decode, validate and register — atomically replaces the document */
-  openFile: (_file: File) => Promise<void>;
+  /** decode, validate and register — atomically replaces the document.
+   * `adopt` (project restore) folds saved layers into the fresh document
+   * inside the open's success path, after the decode and before history. */
+  openFile: (_file: File, _adopt?: (_doc: ImageDocument) => ImageDocument) => Promise<void>;
   /** stop the open in flight; the current document (if any) stays */
   cancelOpen: () => void;
   requestClose: () => void;
@@ -190,6 +260,33 @@ export interface StudioStoreActions {
   setRightTab: (_tab: "layers" | "history") => void;
   setZoom: (_zoom: ZoomState) => void;
   setCompare: (_compare: boolean) => void;
+  /* ---- the interface specification (v1.16.01) ---- */
+  /** switch the active functional area (never touches the document) */
+  setActiveTab: (_tab: StudioTabId) => void;
+  /** star or unstar a tool in the left panel */
+  toggleFavourite: (_toolId: string) => void;
+  /** one canvas view option at a time */
+  setViewOption: (_option: keyof CanvasViewOptions, _value: boolean) => void;
+  /** move the split-comparison divider (0-100) */
+  setSplitPct: (_pct: number) => void;
+  /** the canvas reports the percent a fitted picture occupies */
+  setFittedPct: (_pct: number | null) => void;
+  /** restore the default viewport: fit + zero pan, image edits untouched */
+  resetView: () => void;
+  /** resize a side panel (desktop) */
+  setPanelWidth: (_side: "left" | "right", _px: number) => void;
+  /** panels, widths and view options back to the defaults */
+  resetWorkspaceLayout: () => void;
+  /** save the editable project as a .fsproj file (source photo + layers) */
+  saveProjectFile: () => Promise<void>;
+  /** open a .fsproj back into the studio (validate first, then the open path) */
+  openProjectFile: (_file: File) => Promise<void>;
+  /** discard the SELECTED tool's uncommitted adjustments (the right panel's Reset) */
+  resetToolDraft: () => void;
+  /* the interface specification's header dialogs (v1.16.01) */
+  setNewDocPrompt: (_open: boolean) => void;
+  setHelpOpen: (_open: boolean) => void;
+  setSaveAsPrompt: (_open: boolean) => void;
   setDrafts: (_patch: Partial<StudioDrafts>) => void;
   clearDrafts: () => void;
   setCropDraftRect: (_rect: CropRect | null) => void;
@@ -574,6 +671,7 @@ function reconcileHistoryBytes(): void {
 /* ---- messages ------------------------------------------------------ */
 
 function openFailureMessage(err: unknown): string {
+  if (err instanceof ProjectRestoreError) return `The project could not be restored: ${err.message}`;
   const memory = memoryFailureMessage(err);
   if (memory) return memory;
   return `That photo couldn't be opened. ${imageErrorMessage(err)}`;
@@ -691,6 +789,33 @@ export function activeToolDefinition(id: string) {
   return imageToolById(id);
 }
 
+/** a side panel never shrinks under its floor or grows past its ceiling */
+function clampPanelWidth(px: number): number {
+  return Math.min(PANEL_WIDTH_BOUNDS.max, Math.max(PANEL_WIDTH_BOUNDS.min, Math.round(px)));
+}
+
+/**
+ * "changes exist that are in no project file the person holds" — the
+ * header's modified indicator (the interface specification §2.1B).
+ * Mirrors `unexported`'s three-part honesty: committed since the last
+ * save, drafted only, or a crop rectangle still waiting to be applied.
+ * Never saved (null) falls back to the never-exported shape, because a
+ * freshly opened photo with no edits is clean either way.
+ */
+export function projectUnsaved(s: Pick<StudioStoreState, "document" | "drafts" | "draftRev" | "cropDraftRect" | "projectSavedRevision" | "projectSavedDraftRev" | "checkpointRevision">): boolean {
+  const doc = s.document;
+  if (!doc) return false;
+  const dirty = doc.revision !== s.checkpointRevision;
+  const draftsPending = draftsPendingIn(s.drafts, doc, s.cropDraftRect);
+  const viewPending = draftsPendingIn(s.drafts, doc, null);
+  const rectPending = draftsPending && !viewPending;
+  return (
+    (dirty && doc.revision !== s.projectSavedRevision) ||
+    (viewPending && s.draftRev !== s.projectSavedDraftRev) ||
+    rectPending
+  );
+}
+
 export const useStudioDoc = create<StudioStore>((set, get) => {
   /** step the DOCUMENT history to a neighbouring snapshot */
   const applyHistory = (next: ValueHistory<ImageDocument>): void => {
@@ -732,22 +857,37 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
 
   return {
     ...noDocument,
-    selectedToolId: "enhance-image",
+    selectedToolId: "home",
     selectedLayerId: null,
     leftOpen: true,
     rightOpen: true,
     rightTab: "layers",
+    activeTab: "home",
+    recentToolIds: [],
+    favouriteToolIds: [],
+    leftWidth: PANEL_WIDTH_BOUNDS.defaultLeft,
+    rightWidth: PANEL_WIDTH_BOUNDS.defaultRight,
+    viewOptions: { ...DEFAULT_CANVAS_VIEW_OPTIONS },
+    splitPct: 50,
+    fittedPct: null,
+    viewResetSeq: 0,
+    projectSavedRevision: null,
+    projectSavedDraftRev: null,
+    projectSaving: false,
     historyDepth: NO_HISTORY,
     historyLabels: OPENED_LABELS.slice(),
     lastCommandError: null,
     closePrompt: false,
+    newDocPrompt: false,
+    helpOpen: false,
+    saveAsPrompt: false,
     draftRedo: false,
     exporting: false,
     notice: null,
     previewSeq: 0,
     ...idleUi,
 
-    openFile: async (file) => {
+    openFile: async (file, adopt) => {
       const jobs = studioJobs();
       const generation = ++openGeneration;
       const before = get();
@@ -776,7 +916,7 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
           return;
         }
 
-        const doc = createDocument({
+        let doc = createDocument({
           id: asset.id,
           fileName: asset.file.name,
           mimeType: file.type || "image/png",
@@ -784,6 +924,11 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
           width: asset.width,
           height: asset.height,
         });
+
+        /* a project restore folds its saved layers in HERE — the decode is
+           done, so the layer geometry is validated against the real photo;
+           a refusal fails the whole open, never half of it */
+        if (adopt) doc = adopt(doc);
 
         /* the new document is whole: NOW the old one may go */
         const previous = before.asset;
@@ -805,6 +950,8 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
           checkpointRevision: doc.revision,
           exportedRevision: null,
           exportedDraftRev: null,
+          projectSavedRevision: null,
+          projectSavedDraftRev: null,
           dirty: false,
           unexported: false,
           draftsPending: false,
@@ -884,7 +1031,21 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
       });
     },
 
-    selectTool: (id) => set({ selectedToolId: id, lastCommandError: null }),
+    selectTool: (id) =>
+      set((s) => {
+        /* a registry tool becomes the most recently used one; pseudo
+           selections (Home, layer properties, planned tools) never pollute
+           the list. Selecting a tool from search or cross-tab navigation
+           moves the active tab with it — the specification's §4.2 rule. */
+        const isRegistryTool = Boolean(imageToolById(id));
+        const tab = tabForSelection(id);
+        return {
+          selectedToolId: id,
+          lastCommandError: null,
+          recentToolIds: isRegistryTool ? [id, ...s.recentToolIds.filter((t) => t !== id)].slice(0, 8) : s.recentToolIds,
+          activeTab: tab ?? s.activeTab,
+        };
+      }),
     selectLayer: (id) => set({ selectedLayerId: id }),
     toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
     toggleRight: () => set((s) => ({ rightOpen: !s.rightOpen })),
@@ -892,6 +1053,114 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
     setZoom: (zoom) => set({ zoom }),
     setCompare: (compare) => set({ compare }),
 
+    /* ---- the interface specification (v1.16.01) ---- */
+    setActiveTab: (tab) => set({ activeTab: tab }),
+    toggleFavourite: (toolId) =>
+      set((s) => ({
+        favouriteToolIds: s.favouriteToolIds.includes(toolId)
+          ? s.favouriteToolIds.filter((t) => t !== toolId)
+          : [...s.favouriteToolIds, toolId],
+      })),
+    setViewOption: (option, value) => set((s) => ({ viewOptions: { ...s.viewOptions, [option]: value } })),
+    setSplitPct: (pct) => set({ splitPct: Math.min(100, Math.max(0, Math.round(pct))) }),
+    setFittedPct: (pct) => set({ fittedPct: pct }),
+    resetView: () =>
+      set((s) => ({
+        zoom: { mode: "fit" as const },
+        viewResetSeq: s.viewResetSeq + 1,
+        compare: false,
+        viewOptions: { ...s.viewOptions, splitView: false },
+      })),
+    setPanelWidth: (side, px) =>
+      set((s) => ({
+        leftWidth: side === "left" ? clampPanelWidth(px) : s.leftWidth,
+        rightWidth: side === "right" ? clampPanelWidth(px) : s.rightWidth,
+      })),
+    resetWorkspaceLayout: () =>
+      set((s) => ({
+        leftOpen: true,
+        rightOpen: true,
+        leftWidth: PANEL_WIDTH_BOUNDS.defaultLeft,
+        rightWidth: PANEL_WIDTH_BOUNDS.defaultRight,
+        viewOptions: { ...DEFAULT_CANVAS_VIEW_OPTIONS },
+        splitPct: 50,
+        zoom: { mode: "fit" as const },
+        viewResetSeq: s.viewResetSeq + 1,
+      })),
+    saveProjectFile: async () => {
+      const s = get();
+      const doc = s.document;
+      const asset = s.asset;
+      if (!doc || !asset) return;
+      set({ projectSaving: true });
+      try {
+        /* what the person sees is what the file holds: the drafted
+           adjustments the preview shows are folded in as layers, exactly
+           the way an export treats them */
+        const whole = documentWithDrafts(doc, s.drafts);
+        const text = await serializeProject(whole, asset);
+        const safe = doc.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim() || "freeseak-project";
+        downloadBlob(new Blob([text], { type: PROJECT_MEDIA_TYPE }), `${safe}${PROJECT_EXTENSION}`);
+        set({
+          projectSaving: false,
+          projectSavedRevision: doc.revision,
+          projectSavedDraftRev: s.draftRev,
+          notice: makeNotice("success", "Project saved — the .fsproj file holds the photo and every layer, ready to reopen."),
+        });
+      } catch (err) {
+        set({
+          projectSaving: false,
+          notice: makeNotice("error", `The project could not be saved. ${imageErrorMessage(err)}`),
+        });
+      }
+    },
+    openProjectFile: async (file) => {
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        set({ notice: makeNotice("error", "The project file could not be read.") });
+        return;
+      }
+      const parsed = parseProjectFile(text);
+      if (!parsed.ok) {
+        set({ notice: makeNotice("error", parsed.reason) });
+        return;
+      }
+      try {
+        const source = await projectSourceFile(parsed.project);
+        /* the ordinary open path does the rest — decode job, atomic
+           replacement, the reliability guarantees — with the saved layers
+           folded in after the decode */
+        await get().openFile(source, (doc) => adoptProjectLayers(doc, parsed.project));
+        const now = get();
+        /* a freshly restored project IS its file: nothing unsaved yet */
+        if (now.document) {
+          set({ projectSavedRevision: now.document.revision, projectSavedDraftRev: now.draftRev });
+        }
+      } catch (err) {
+        set({ notice: makeNotice("error", `The project could not be opened. ${imageErrorMessage(err)}`) });
+      }
+    },
+
+    resetToolDraft: () =>
+      set((s) => {
+        if (!s.document) return {};
+        const kind = TOOL_KIND[s.selectedToolId];        if (!kind) return {};
+        if (kind === "crop") {
+          return withDirty(s, { drafts: { ...s.drafts, cropStraighten: undefined }, cropDraftRect: null, draftRev: s.draftRev + 1 });
+        }
+        if (kind === "retouch") {
+          return withDirty(s, { drafts: { ...s.drafts, retouchStrokes: [] }, draftRev: s.draftRev + 1 });
+        }
+        if (kind === "privacy") {
+          return withDirty(s, { drafts: { ...s.drafts, privacyRegions: [] }, draftRev: s.draftRev + 1 });
+        }
+        return withDirty(s, { drafts: { ...s.drafts, [kind]: undefined }, draftRev: s.draftRev + 1 });
+      }),
+    setNewDocPrompt: (open) => set({ newDocPrompt: open }),
+    setHelpOpen: (open) => set({ helpOpen: open }),
+    setSaveAsPrompt: (open) => set({ saveAsPrompt: open }),
     setDrafts: (patch) => {
       set((s) => withDirty(s, { drafts: { ...s.drafts, ...patch }, draftRev: s.draftRev + 1 }));
     },

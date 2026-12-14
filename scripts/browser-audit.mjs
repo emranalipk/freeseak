@@ -273,6 +273,21 @@ if (AXE_SRC) {
     const page = await ctx.newPage();
     for (const path of AXE_PAGES) {
       await page.goto(`${base}${path}`, { waitUntil: "load" });
+      /* measure the SETTLED page, not a mid-hydration frame: a page that
+         is still painting (root elements mid-transition, content fading
+         in) can legitimately fail contrast for a few hundred ms. Wait for
+         every animation and transition to stop, then a beat — capped, so
+         an animation that never ends cannot hang the audit. (v1.16.01:
+         the v1.16.0 run sampled the home page mid-hydration and saw the
+         FAQ text in the light theme's colours.) */
+      await page
+        .waitForFunction(
+          () => document.getAnimations().every((a) => a.playState !== "running"),
+          null,
+          { timeout: 3000 },
+        )
+        .catch(() => {});
+      await page.waitForTimeout(250);
       await page.addScriptTag({ content: AXE_SRC });
       const v = await page.evaluate(() =>
         axe.run(document, { resultTypes: ["violations"] }).then((r) =>
@@ -286,18 +301,26 @@ if (AXE_SRC) {
       results.axe.push({ path, theme, violations: v });
       for (const x of v) {
         if (x.impact === "serious" || x.impact === "critical") {
-          const targetStr = x.targets.join(" ");
           /* documented WCAG 1.4.3 "incidental" exception: the aria-hidden
              decorative wordmark sinking into the footer (v1.7.0 decision —
-             pure decoration, no contrast requirement; axe cannot know it is
-             decorative). Kept visible in results, adjudicated here. */
-          if (x.id === "color-contrast" && path === "/" && targetStr.includes("translate-y-")) {
+             pure decoration, no contrast requirement; axe cannot know it
+             is decorative). Adjudicated PER NODE (v1.16.01): only the
+             wordmark's own nodes are excused — any other node in the same
+             violation is a real finding and fails the audit. The v1.16.0
+             rule excused the whole violation, which let seven real
+             mid-hydration nodes pass unexamined in one run. */
+          if (x.id === "color-contrast" && path === "/" && x.targets.some((t) => t.includes("translate-y-"))) {
+            const wordmark = x.targets.filter((t) => t.includes("translate-y-"));
+            const others = x.targets.filter((t) => !t.includes("translate-y-"));
             results.adjudicated = results.adjudicated ?? [];
-            results.adjudicated.push({ path, theme, id: x.id, target: targetStr, ruling: "WCAG 1.4.3 incidental decoration — aria-hidden wordmark, v1.7.0 documented decision" });
-            console.log(`  ◇ axe ${theme} ${path}: ${x.id} × ${x.count} — DOCUMENTED EXCEPTION: decorative wordmark (WCAG 1.4.3 incidental, aria-hidden)`);
+            results.adjudicated.push({ path, theme, id: x.id, target: wordmark.join(" "), ruling: "WCAG 1.4.3 incidental decoration — aria-hidden wordmark, v1.7.0 documented decision" });
+            console.log(`  ◇ axe ${theme} ${path}: ${x.id} × ${wordmark.length} — DOCUMENTED EXCEPTION: decorative wordmark (WCAG 1.4.3 incidental, aria-hidden)`);
+            if (others.length > 0) {
+              hardFail(`axe ${theme} ${path}: ${x.id} (${x.impact}) × ${others.length} — ${others.slice(0, 4).join(" ").slice(0, 160)}`);
+            }
             continue;
           }
-          hardFail(`axe ${theme} ${path}: ${x.id} (${x.impact}) × ${x.count} — ${targetStr.slice(0, 120)}`);
+          hardFail(`axe ${theme} ${path}: ${x.id} (${x.impact}) × ${x.count} — ${x.targets.join(" ").slice(0, 120)}`);
         }
       }
     }

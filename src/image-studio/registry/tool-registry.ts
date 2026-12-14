@@ -19,6 +19,7 @@
  */
 
 import type { LayerType } from "@/image-studio/document/document-types";
+import type { StudioTabId } from "@/image-studio/registry/studio-tabs";
 
 export type ToolCategory =
   | "adjust"
@@ -57,6 +58,15 @@ export interface ImageToolDefinition {
   outputKind: ToolOutputKind;
   /** the layer type a "layer" tool commits to */
   layerType?: LayerType;
+  /**
+   * the TOP TAB this tool lives under (v1.16.01, the interface
+   * specification): the tab strip navigates functional areas, the left
+   * panel lists the tools of the active tab, the right panel shows the
+   * selected tool's settings.
+   */
+  tab: StudioTabId;
+  /** the left-panel category label this tool renders under */
+  panel: string;
 }
 
 const layerCaps = (live: boolean): ToolCapabilities => ({
@@ -80,6 +90,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "enhance",
+    tab: "enhance",
+    panel: "Automatic Enhancement",
   },
   {
     id: "tone-image",
@@ -93,6 +105,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "tone",
+    tab: "edit",
+    panel: "Light and Tone",
   },
   {
     id: "crop-image",
@@ -106,6 +120,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "crop",
+    tab: "transform",
+    panel: "Crop",
   },
   {
     id: "retouch-image",
@@ -119,6 +135,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "retouch",
+    tab: "retouch",
+    panel: "Object Removal",
   },
   {
     id: "privacy-guard",
@@ -132,6 +150,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     capabilities: layerCaps(true),
     outputKind: "layer",
     layerType: "privacy",
+    tab: "retouch",
+    panel: "Object Removal",
   },
   {
     id: "resize-image",
@@ -145,6 +165,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     capabilities: layerCaps(false),
     outputKind: "layer",
     layerType: "resize",
+    tab: "transform",
+    panel: "Resize",
   },
   {
     id: "compress-image",
@@ -163,6 +185,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
       supportsLivePreview: false,
     },
     outputKind: "output",
+    tab: "deliver",
+    panel: "Output",
   },
   {
     id: "convert-image",
@@ -181,6 +205,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
       supportsLivePreview: false,
     },
     outputKind: "output",
+    tab: "deliver",
+    panel: "Output",
   },
   {
     id: "favicon-generator",
@@ -199,6 +225,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
       supportsLivePreview: false,
     },
     outputKind: "generator",
+    tab: "deliver",
+    panel: "Deliverables",
   },
   {
     id: "passport-photo",
@@ -217,6 +245,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
       supportsLivePreview: false,
     },
     outputKind: "generator",
+    tab: "deliver",
+    panel: "Deliverables",
   },
   {
     id: "batch-image",
@@ -235,6 +265,8 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
       supportsLivePreview: false,
     },
     outputKind: "generator",
+    tab: "deliver",
+    panel: "Batch",
   },
 ];
 
@@ -245,4 +277,9 @@ export function imageToolById(id: string): ImageToolDefinition | undefined {
 /** navigation order = definition order */
 export function imageToolsInNavOrder(): ImageToolDefinition[] {
   return [...IMAGE_TOOL_DEFINITIONS].sort((a, b) => a.order - b.order);
+}
+
+/** the real tools of one top tab, in registry order — the left panel's list */
+export function imageToolsForTab(tab: StudioTabId): ImageToolDefinition[] {
+  return [...IMAGE_TOOL_DEFINITIONS].sort((a, b) => a.order - b.order).filter((t) => t.tab === tab);
 }
