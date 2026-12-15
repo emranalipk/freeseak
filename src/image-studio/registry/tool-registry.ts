@@ -158,7 +158,7 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
     id: "enhance-image",
     name: "Enhance",
     description:
-      "Auto levels, brightness, contrast, saturation, temperature, denoise and sharpening — committed as a reversible Enhance layer over the original pixels.",
+      "Auto Tune analyses the photo and applies a balanced correction in one click, with a master Intensity slider, per-effect control and manual brightness, contrast, clarity and white balance — committed as a reversible Enhance layer. Automatic adjustments, not AI.",
     icon: "sparkles",
     category: "adjust",
     order: 1,

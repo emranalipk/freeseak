@@ -73,6 +73,11 @@ export const ROUTE_DATES: Record<string, string> = {
   /* v1.16.04 (the master-plan release): the marla converter + the door landing pages */
   "tools/marla-kanal-converter": "2026-12-14",
   "doors/dgip-passport-photo": "2026-12-14",
+  "doors/enhance-photo": "2026-12-14",
+  "doors/sharpen-blurry-photo": "2026-12-14",
+  "doors/fix-dark-photo": "2026-12-14",
+  "doors/document-photo-enhance": "2026-12-14",
+  "doors/daraz-product-photo-enhance": "2026-12-14",
   "doors/ppsc-photo-cnic-front": "2026-12-14",
   "doors/fpsc-photo-30kb": "2026-12-14",
   "doors/compress-image-to-20kb-50kb-100kb": "2026-12-14",

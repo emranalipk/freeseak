@@ -126,7 +126,7 @@ const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const versionSrc = readFileSync(join(root, "src/lib/version.ts"), "utf8");
 const siteVersion = versionSrc.match(/SITE_VERSION = "([^"]+)"/)?.[1];
 check("package.json version matches version.ts", pkg.version, siteVersion);
-check("release version is 1.16.05", pkg.version, "1.16.05");
+check("release version is 1.16.06", pkg.version, "1.16.06");
 
 /* 9 — route dates: the Studio-touched routes are dated (v1.15.01:
    the entity page and the five wave tool pages) */

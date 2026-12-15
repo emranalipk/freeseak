@@ -282,6 +282,17 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.06",
+    date: "2026-12-14",
+    highlights: [
+      "The Auto Tune product: one click analyses the photo and applies a balanced correction; a master Intensity slider (0-100) scales the whole recipe proportionally; each effect detaches with its own slider; and eight named recipes — Fix Dark, Smart Sharpen, Night Denoise, Portrait, Document Enhance, Product Pop, Restore Faded, Vivid — are visible starting points. Deterministic, local, honestly labelled: automatic adjustments, not AI.",
+      "Five researched doors ship with the recipes pre-applied: enhance photo, sharpen blurry image, fix dark photo, document/CNIC readability and Daraz product pop — each with the honesty box, FAQs and Roman Urdu lines where PK.",
+      "The selection system fixed: every generator now behaves as itself (the v1.16.05 overlay branched on an unsynced field, so everything acted as a rectangle and the wand did nothing). All five verified distinct in the browser.",
+      "The quality gates from the enhance plan run in CI against the shipped engine: determinism, the clipping budget, the skin guard, the halo budget, the denoise texture trade, document readability and the already-balanced honesty — plus the help-vs-registry sync check (F3).",
+      "The empty tabs are gone (F8): the strip carries only tabs with tools — Background, Filters, Effects and Text & Graphics return the day their engines ship.",
+    ],
+  },
+  {
     version: "1.16.05",
     date: "2026-12-14",
     highlights: [

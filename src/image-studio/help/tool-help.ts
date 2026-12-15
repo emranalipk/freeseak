@@ -180,13 +180,13 @@ export const IMAGE_STUDIO_TOOL_HELP: ToolHelpRecord[] = [
 
   {
     toolId: "enhance-image",
-    summary: "Auto-tune, tone sliders, denoise, sharpen, clarity and upscaling — one reversible Enhance layer.",
+    summary: "Auto Tune in one click, a master Intensity slider, per-effect control and 1×/2×/4× enlargement — one reversible Enhance layer.",
     simple: {
-      what: "The Enhance tool improves the whole picture at once. Auto-tune finds a good starting point in one click; the sliders then refine brightness, colour and detail; upscaling re-renders the picture at 2× or 4× for printing or large screens.",
+      what: "Auto Tune analyses the photo and applies a balanced correction in one click. The Intensity slider scales the whole correction (0 = the original, 100 = the full analysis), each effect has its own slider, and the named presets — Fix Dark, Smart Sharpen, Night Denoise, Portrait, Document Enhance, Product Pop, Restore Faded, Vivid — are starting points you can see and change. Automatic adjustments, not AI.",
       howToUse: [
-        "Pick a preset (Auto-tune, Vivid, Soft, Warm, Cool) — or start from zero and use the sliders.",
-        "Move a slider and watch the preview: nothing is committed until Apply.",
-        "For a noisy or soft photo, raise Denoise and/or Sharpen; Clarity adds mid-tone punch.",
+        "Press Auto Tune — the analysis runs on your device and the correction previews instantly.",
+        "Dial the Intensity to taste; moving one effect's own slider detaches just that effect.",
+        "Or start from a preset chip — every value it sets is visible and adjustable.",
         "Press Apply. Everything becomes one Enhance layer you can hide, edit or delete later.",
       ],
     },

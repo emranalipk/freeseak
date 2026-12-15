@@ -52,7 +52,6 @@ export interface SelectionNotice {
 interface SelectionStore {
   active: ActiveSelection | null;
   mode: SelectionMode;
-  tool: SelectionToolId;
   draft: SelectionDraft | null;
   /* tool settings (the right panel binds them; Auto-first defaults) */
   wandTolerance: number;
@@ -68,7 +67,6 @@ interface SelectionStore {
   revision: number;
 
   setMode: (_mode: SelectionMode) => void;
-  setTool: (_tool: SelectionToolId) => void;
   setWandTolerance: (_v: number) => void;
   setWandContiguous: (_v: boolean) => void;
   setLassoSmoothing: (_v: number) => void;
@@ -108,7 +106,6 @@ let noticeSeq = 0;
 export const useSelectionStore = create<SelectionStore>((set, get) => ({
   active: null,
   mode: "replace",
-  tool: "selection-rectangle",
   draft: null,
   wandTolerance: 32,
   wandContiguous: true,
@@ -121,7 +118,6 @@ export const useSelectionStore = create<SelectionStore>((set, get) => ({
   revision: 0,
 
   setMode: (mode) => set({ mode }),
-  setTool: (tool) => set({ tool, draft: null }),
   setWandTolerance: (wandTolerance) => set({ wandTolerance }),
   setWandContiguous: (wandContiguous) => set({ wandContiguous }),
   setLassoSmoothing: (lassoSmoothing) => set({ lassoSmoothing }),

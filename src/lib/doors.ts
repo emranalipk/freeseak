@@ -90,6 +90,191 @@ export interface DoorDef {
 }
 
 export const DOORS: DoorDef[] = [
+  /* ======== v1.16.06 — the Auto Tune & Enhance doors (the plan's §5.1) ====
+   * Wave 1: the researched jobs in the user's own words, each opening the
+   * Studio with the recipe pre-applied through the job-preset registry.
+   * The honesty rule rides every door: automatic adjustments, not AI;
+   * sharpening cannot fix heavy blur; nothing is uploaded. */
+  {
+    id: "enhance-photo",
+    studio: "image",
+    tool: "enhance-image",
+    preset: "enhance-auto-tune",
+    type: "landing",
+    slug: "enhance-photo",
+    title: "Enhance Photo Online — One Click, No Upload",
+    short: "Auto Tune analyses your photo and applies a balanced correction in one click, with an Intensity slider so you choose how much. Automatic adjustments, not AI — and the file never leaves your device.",
+    audience: "global",
+    language: ["en"],
+    status: "live",
+    related: ["compress-to-kb", "daraz-product-image"],
+    landing: {
+      mistakes: [
+        "Stacking saturation on a dull photo until skin turns orange — vibrance with a guard is the honest fix.",
+        "Sharpening a blurry photo harder and harder: soft detail sharpens, heavy blur does not come back.",
+        "Re-saving a JPEG over and over — each save compounds the artefacts; edit the original once.",
+      ],
+      howto: [
+        "Open the photo — Auto Tune runs on your device and shows what it found.",
+        "Dial the Intensity slider: 0 is the original, 100 is the full correction; most photos sit near 70.",
+        "Apply (one reversible layer), then download at full resolution — the export runs the same pipeline you previewed.",
+      ],
+      faqs: [
+        { q: "Is this AI?", a: "No. Auto Tune is deterministic analysis — histograms, white balance, noise and edge measurements — with named sliders you can see and change. It cannot invent detail, and we don't claim it does." },
+        { q: "Does the intensity slider change what the analysis found?", a: "It scales the whole correction proportionally, so the balance holds: 0 returns your original, 100 applies the full analysed recipe, and moving one effect's own slider detaches just that effect." },
+        { q: "What about my photo's privacy?", a: "The analysis and the correction both run in your browser. There is no upload, no account and no watermark — the download is your photo, full size." },
+      ],
+    },
+  },
+  {
+    id: "sharpen-blurry-photo",
+    studio: "image",
+    tool: "enhance-image",
+    preset: "enhance-smart-sharpen",
+    type: "landing",
+    slug: "sharpen-blurry-photo",
+    title: "Sharpen a Blurry Image Online",
+    short: "Light denoise first, then unsharp sharpening with the honest line: soft detail comes back, heavy blur does not. No upload, no sign-up.",
+    audience: "global",
+    language: ["en"],
+    status: "live",
+    related: ["enhance-photo", "compress-to-kb"],
+    landing: {
+      mistakes: [
+        "Expecting focus recovery: sharpening raises edge contrast; it cannot rebuild detail the sensor never recorded.",
+        "Sharpening a noisy photo — grain gets sharpened into crunch; denoise comes first, which is why this preset runs it.",
+        "Oversharpening until halos appear — the Intensity slider keeps the amount honest; below 100 the halos stay home.",
+      ],
+      howto: [
+        "Open the soft photo — the preset has denoise-first sharpening ready.",
+        "Raise the Intensity until the detail reads well; stop before edges look crunchy.",
+        "Apply and download — one reversible layer, full resolution.",
+      ],
+      faqs: [
+        { q: "Can you unblur anything?", a: "No — and anyone claiming that is selling hope. Motion blur and hard out-of-focus shots cannot be truly recovered without inventing pixels. This tool makes SOFT photos read sharp again." },
+        { q: "Why denoise before sharpening?", a: "Sharpening amplifies noise. A light denoise pass first means the unsharp mask works on the photo, not the grain — the same order professional workflows use." },
+        { q: "Will it work on text?", a: "Yes — scanned or photographed text sharpens well. For scans, the Document Enhance door next to this one adds contrast for readability." },
+      ],
+    },
+  },
+  {
+    id: "fix-dark-photo",
+    studio: "image",
+    tool: "enhance-image",
+    preset: "enhance-fix-dark",
+    type: "landing",
+    slug: "fix-dark-photo",
+    title: "Fix a Dark Photo Online — Shadows Up, Highlights Safe",
+    short: "Lift the shadows and add gentle contrast without blowing the whites — the gate-checked recipe. Automatic adjustments, not AI, nothing uploaded.",
+    audience: "global",
+    language: ["en"],
+    status: "live",
+    related: ["enhance-photo", "compress-to-kb"],
+    romanUrdu: {
+      title: "Andheri photo roshan karen — online, upload ke bina",
+      steps: [
+        "Photo kholen — Auto Tune andhera khud pehchan lega",
+        "Intensity se roshni kam ya zyada karen",
+        "Apply karke full size download karen — kuch bhi upload nahi hota",
+      ],
+    },
+    landing: {
+      mistakes: [
+        "Cranking brightness — it lifts EVERYTHING and the highlights wash out; shadow lift with contrast is the fix.",
+        "Trusting a fix that clips: once whites hit 255 they are gone forever — this preset's gate refuses that.",
+        "Fixing a JPEG thumbnail instead of the original — always edit the largest copy you have.",
+      ],
+      howto: [
+        "Open the dark photo — the Fix Dark recipe is already applied at Intensity 70.",
+        "Dial the Intensity until the shadows read without the highlights going flat.",
+        "Apply and download at full resolution — one reversible layer.",
+      ],
+      faqs: [
+        { q: "Will my bright areas get blown out?", a: "That is exactly what the clipping gate watches: the recipe lifts shadows with contrast, not raw brightness, and the release test refuses any output that pins highlights to 255." },
+        { q: "Does it work on night photos?", a: "For grainy night shots use the Night Denoise door next to this one — grain removal first, then the shadow lift reads clean instead of noisy." },
+        { q: "Is my photo uploaded?", a: "No. Everything runs in your browser; the file never leaves your device, and there is no account or watermark." },
+      ],
+    },
+  },
+  {
+    id: "document-photo-enhance",
+    studio: "image",
+    tool: "enhance-image",
+    preset: "enhance-document-enhance",
+    type: "landing",
+    slug: "document-photo-enhance",
+    title: "Enhance a Document Scan or CNIC Photo for Readability",
+    short: "High contrast, high sharpening, colour pulled back — made for CNIC, degree and form scans that portals reject as unreadable. No upload.",
+    audience: "pk",
+    language: ["en", "ur"],
+    status: "live",
+    related: ["dgip-passport-photo", "compress-to-kb", "ppsc-form-photo"],
+    romanUrdu: {
+      title: "CNIC aur documents ki photo saaf karen — upload ke bina",
+      steps: [
+        "Document ki photo kholen — Document Enhance preset pehle se lag hoga",
+        "Intensity barhakar text saaf karen (zyada tar 80 theek rehta hai)",
+        "Apply karke download karen — phir 20/50 KB wala daraz door size ke liye",
+      ],
+    },
+    landing: {
+      mistakes: [
+        "Photographing under a phone's flash — glare kills readability before any software can help; use daylight beside a window.",
+        "Sending a 4 MB camera original to a portal that wants 200 KB — enhance here, then take the exact-KB door.",
+        "Over-sharpening until characters merge — the release gate checks that strokes stay separate.",
+      ],
+      howto: [
+        "Open the scan or CNIC photo — contrast and sharpening are pre-applied, colour pulled back.",
+        "Dial the Intensity until the text is crisp; the receipt shows the exact settings.",
+        "Apply, download, then take the compress door if the portal has a KB ceiling.",
+      ],
+      faqs: [
+        { q: "Does it make text readable enough for portals?", a: "The release gate measures it: text contrast must rise and strokes must stay separate — the same two things portal reviewers reject scans for." },
+        { q: "Should colour stay in a document photo?", a: "The preset desaturates because scanner colour casts read as dirt; if the document's colour matters (a stamp, a seal), lower the Intensity or restore saturation in Manual adjustments." },
+        { q: "Is this uploaded anywhere?", a: "No — the enhancement runs in your browser, and the download comes straight back to you." },
+      ],
+    },
+  },
+  {
+    id: "daraz-product-photo-enhance",
+    studio: "image",
+    tool: "enhance-image",
+    preset: "enhance-product-pop",
+    type: "landing",
+    slug: "daraz-product-photo-enhance",
+    title: "Product Photo Enhance for Daraz — Bright, Punchy, Sharp",
+    short: "The seller recipe: light up the product, punch the colour, sharpen the detail — then take the Daraz 1200×1200 door for the size. Nothing uploaded.",
+    audience: "pk",
+    language: ["en", "ur"],
+    status: "live",
+    related: ["daraz-product-image", "enhance-photo", "compress-to-kb"],
+    romanUrdu: {
+      title: "Daraz product photo behtar karen — upload ke bina",
+      steps: [
+        "Product photo kholen — Product Pop preset tayyar hoga",
+        "Intensity se look set karen — bright aur sharp, lekin natural",
+        "Apply karen, phir Daraz 1200×1200 door se size theek karen",
+      ],
+    },
+    landing: {
+      mistakes: [
+        "Boosting saturation until the product's colour no longer matches reality — buyers return what doesn't match the photo.",
+        "Uploading a dark, dull phone shot straight to the listing — the first photo decides the click.",
+        "Forgetting the white-background rule for the main image — this door fixes the look, the Daraz door fixes the size.",
+      ],
+      howto: [
+        "Open the product photo — the recipe lifts light, contrast, vibrance and sharpening together.",
+        "Dial the Intensity until the product pops but still looks real.",
+        "Apply, download, then open the Daraz 1200×1200 door for the listing size.",
+      ],
+      faqs: [
+        { q: "Will the colours stay true to the product?", a: "Vibrance lifts muted colours and protects already-saturated ones — the release gate checks skin and colour shifts on purpose. Always compare with the Before view before you apply." },
+        { q: "Does it fix the white background?", a: "No — this door makes the PRODUCT look its best. The Daraz 1200×1200 door next to it handles the listing size; shoot on clean white and the pair covers the listing." },
+        { q: "Is anything uploaded?", a: "Nothing. The enhancement runs on your device — your unreleased product photos stay yours." },
+      ],
+    },
+  },
+
   /* ============ wave 1 — the eight live landings (proven demand) ============ */
   {
     id: "dgip-passport-photo",
@@ -104,7 +289,7 @@ export const DOORS: DoorDef[] = [
     language: ["en"],
     status: "live",
     source: { name: "DGIP, via the FreeSeak Master Plan v1.0", checked: "2026-12-14" },
-    related: ["compress-to-kb", "pk-form-photo"],
+    related: ["compress-to-kb", "ppsc-form-photo"],
     romanUrdu: {
       title: "DGIP passport photo 350×467, 20 KB se kam",
       steps: [
@@ -183,7 +368,7 @@ export const DOORS: DoorDef[] = [
     language: ["en"],
     status: "live",
     source: { name: "FPSC guidelines (Sep 2025), via the FreeSeak Master Plan v1.0", checked: "2026-12-14" },
-    related: ["ppsc-form-photo", "pk-form-photo"],
+    related: ["ppsc-form-photo", "ppsc-form-photo"],
     romanUrdu: {
       title: "FPSC photo — passport size, 30 KB se kam",
       steps: [
@@ -498,7 +683,7 @@ export const DOORS: DoorDef[] = [
     language: ["en"],
     status: "live",
     source: { name: "No PK body publishes a size — the FreeSeak Master Plan v1.0's own research note; the door says so rather than inventing a rule", checked: "2026-12-14" },
-    related: ["compress-to-kb", "pk-form-photo"],
+    related: ["compress-to-kb", "ppsc-form-photo"],
     romanUrdu: {
       title: "Form ke liye signature — 10/20/50 KB",
       steps: [
@@ -521,7 +706,7 @@ export const DOORS: DoorDef[] = [
     language: ["en"],
     status: "live",
     source: { name: "NADRA Pak-ID guidance, via the FreeSeak Master Plan v1.0", checked: "2026-12-14" },
-    related: ["pk-form-photo", "compress-to-kb"],
+    related: ["ppsc-form-photo", "compress-to-kb"],
   },
   {
     id: "pu-admission-photo",
@@ -536,7 +721,7 @@ export const DOORS: DoorDef[] = [
     language: ["en"],
     status: "live",
     source: { name: "Punjab University admission guidance, via the FreeSeak Master Plan v1.0", checked: "2026-12-14" },
-    related: ["pk-form-photo", "signature-forms"],
+    related: ["ppsc-form-photo", "signature-forms"],
   },
   {
     id: "whatsapp-dp",
@@ -783,7 +968,7 @@ export const DOORS: DoorDef[] = [
     audience: "pk",
     language: ["en"],
     status: "draft",
-    related: ["pk-form-photo"],
+    related: ["ppsc-form-photo"],
   },
   {
     id: "navy-photo",
@@ -797,7 +982,7 @@ export const DOORS: DoorDef[] = [
     audience: "pk",
     language: ["en"],
     status: "draft",
-    related: ["pk-form-photo"],
+    related: ["ppsc-form-photo"],
   },
   {
     id: "asf-photo",
@@ -811,7 +996,7 @@ export const DOORS: DoorDef[] = [
     audience: "pk",
     language: ["en"],
     status: "draft",
-    related: ["pk-form-photo"],
+    related: ["ppsc-form-photo"],
   },
   {
     id: "nts-photo",
@@ -825,7 +1010,7 @@ export const DOORS: DoorDef[] = [
     audience: "pk",
     language: ["en"],
     status: "draft",
-    related: ["pk-form-photo"],
+    related: ["ppsc-form-photo"],
   },
 ];
 

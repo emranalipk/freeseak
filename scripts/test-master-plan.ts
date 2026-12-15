@@ -64,7 +64,7 @@ check("W1 motion tokens: 120/200/320ms + one easing + one spring", [
   globals.includes("--motion-spring"),
 ], [true, true, true, true, true]);
 check("W1 press feedback under 100ms (scale on active)", /button:active/.test(globals), true);
-check("W1 the gradient sliders ride the enhance panel (tone prop, native range beneath)", [/GradientSlider/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")), /tone="brightness"/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")), /type="range"/.test(src("src/components/ui/gradient-slider.tsx"))], [true, true, true]);
+check("W1 the gradient sliders ride the enhance panel (tone prop, native range beneath)", [/GradientSlider/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")), /tone=\{EFFECT_TONES\[key\]\}/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")) && /"brightness"/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")), /type="range"/.test(src("src/components/ui/gradient-slider.tsx"))], [true, true, true]);
 check("W1 the progress ring: honest-only, % in the status bar, blue→mint, cancellable", [/jobProgress/.test(src("src/image-studio/document/document-store.ts")), /ProgressRing/.test(src("src/components/image-studio/workspace/status-bar.tsx")), /cancel/.test(src("src/components/image-studio/workspace/progress-ring.tsx"))], [true, true, true]);
 check("W1 the canvas shimmer while recompositing", /studio-shimmer/.test(src("src/components/image-studio/workspace/canvas-area.tsx")), true);
 check("W1 the mint check + the printable export receipt", [/studio-receipt/.test(ws), /printReceipt/.test(ws), /@media print/.test(globals)], [true, true, true]);
@@ -93,7 +93,7 @@ check("W2 container queries on the settings panels", [/studio-panel-container/.t
 check("W2 the PWA: service worker + registration + the manifest", [existsSync("public/sw.js"), /serviceWorker\.register/.test(src("src/components/image-studio/studio-bootstrap.tsx")), existsSync("public/site.webmanifest")], [true, true, true]);
 check("W2 the request-a-tool loop in the footer", /request-a-tool/.test(src("src/components/site/footer.tsx")), true);
 check("W2 the door funnel events: landings → opens → downloads → shares", [/recordDoorEvent/.test(src("src/components/image-studio/studio-bootstrap.tsx")), /recordDoorEvent/.test(src("src/components/site/door-share.tsx")), /STAGE_NAMES/.test(src("src/lib/door-events.ts"))], [true, true, true]);
-check("W2 the landing pages: 8 proven doors, the full §3 anatomy, OG images on disk", [landingDoors().length, landingDoors().every((d) => existsSync(`public/doors/${d.slug}.png`)), landingDoors().every((d) => (d.landing?.faqs.length ?? 0) >= 2)], [8, true, true]);
+check("W2 the landing pages: 8 proven doors, the full §3 anatomy, OG images on disk", [landingDoors().length, landingDoors().every((d) => existsSync(`public/doors/${d.slug}.png`)), landingDoors().every((d) => (d.landing?.faqs.length ?? 0) >= 2)], [13, true, true]);
 check("W2 the landing doors are in the sitemap", /landingDoors\(\)\.map/.test(src("src/app/sitemap.ts")), true);
 check("W2 WhatsApp share buttons on the doors (cards + landing pages)", [/DoorShareButton/.test(src("src/components/site/door-landing.tsx")), /wa\.me/.test(src("src/components/site/door-share.tsx"))], [true, true]);
 check("W2 Roman Urdu rides the Pakistan doors", liveDoors().filter((d) => d.audience === "pk" && d.romanUrdu).length >= 8, true);

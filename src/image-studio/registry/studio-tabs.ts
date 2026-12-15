@@ -28,16 +28,15 @@
  * them clearly disabled and the right panel explains, tool by tool.
  */
 
+/* v1.16.06 (the plan's F8): the EMPTY tab definitions are gone — a tab
+   appears the day its first engine ships (background, filters, effects
+   and text-graphics return with their tools, never as dead strips) */
 export type StudioTabId =
   | "home"
   | "edit"
   | "transform"
-  | "background"
   | "retouch"
-  | "filters"
-  | "effects"
   | "layers"
-  | "text-graphics"
   | "enhance"
   | "deliver";
 
@@ -55,12 +54,8 @@ export const STUDIO_TABS: StudioTabDefinition[] = [
   { id: "home", label: "Home", icon: "home", description: "Document overview and quick access to common operations." },
   { id: "edit", label: "Edit", icon: "sliders", description: "Adjust the appearance, colour, tone, contrast and sharpness of the image." },
   { id: "transform", label: "Transform", icon: "frame", description: "Change the image's dimensions, orientation, proportions and geometry." },
-  { id: "background", label: "Background", icon: "scissors", description: "Remove, replace, blur or modify the image's background." },
   { id: "retouch", label: "Retouch", icon: "brush", description: "Remove unwanted visual elements and improve image details." },
-  { id: "filters", label: "Filters", icon: "wand", description: "Apply predefined image-processing filters with previews." },
-  { id: "effects", label: "Effects", icon: "sun", description: "Add creative visual effects — lighting, texture, artistic and lens." },
   { id: "layers", label: "Layers", icon: "layers", description: "Manage the individual layers that make up the document." },
-  { id: "text-graphics", label: "Text & Graphics", icon: "type", description: "Add text, shapes and design components as separate objects." },
   { id: "enhance", label: "Enhance", icon: "sparkles", description: "Improve overall image quality with automatic and manual tools." },
   { id: "deliver", label: "Deliver", icon: "package", description: "Output and deliverables — compress, convert, favicon, passport, batch." },
 ];

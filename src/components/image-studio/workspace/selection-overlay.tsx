@@ -40,9 +40,14 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
   const active = useSelectionStore((s) => s.active);
   const revision = useSelectionStore((s) => s.revision);
   const draft = useSelectionStore((s) => s.draft);
-  const tool = useSelectionStore((s) => s.tool);
 
+  /* v1.16.06 fix: the ACTIVE generator comes from the document store's
+     selectedToolId — the same field the left panel sets. (V1.16.05
+     branched on the selection store's own tool field, which nothing
+     synced, so every tool behaved as a rectangle and the wand/brush
+     never fired — the owner's report.) */
   const isSelectionTool = selectedToolId.startsWith("selection-");
+  const selTool = isSelectionTool ? selectedToolId : null;
   const plan = doc ? planRender(doc) : null;
 
   /* document point from a pointer event, through the bitmap's box */
@@ -194,7 +199,7 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
     const shiftMode = modeShift(e);
     if (shiftMode) st.setMode(shiftMode);
 
-    if (st.tool === "selection-wand") {
+    if (selTool === "selection-wand") {
       const bmp = bitmapRef.current;
       if (!bmp) return;
       const bctx = bmp.getContext("2d", { willReadFrequently: true });
@@ -223,7 +228,7 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
       return;
     }
 
-    if (st.tool === "selection-brush") {
+    if (selTool === "selection-brush") {
       st.ensureFrame(plan.outputW, plan.outputH);
       st.paintLive([p]);
       lassoActive.current = false;
@@ -232,18 +237,18 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
     }
 
     drag.current = { start: p, add: Boolean(shiftMode) };
-    if (st.tool === "selection-lasso") {
+    if (selTool === "selection-lasso") {
       lassoActive.current = true;
       st.beginDraft({ kind: "lasso", points: [p] });
     } else {
-      st.beginDraft({ kind: st.tool === "selection-ellipse" ? "ellipse" : "rectangle", rect: { x: p.x, y: p.y, w: 0, h: 0 } });
+      st.beginDraft({ kind: selTool === "selection-ellipse" ? "ellipse" : "rectangle", rect: { x: p.x, y: p.y, w: 0, h: 0 } });
     }
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isSelectionTool || !plan) return;
     const st = useSelectionStore.getState();
-    if (st.tool === "selection-brush") {
+    if (selTool === "selection-brush") {
       if (e.buttons === 0) return;
       const p = toDoc(e);
       if (p) st.paintLive([p]);
@@ -252,7 +257,7 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
     if (!drag.current) return;
     const p = toDoc(e);
     if (!p) return;
-    if (st.tool === "selection-lasso") {
+    if (selTool === "selection-lasso") {
       st.updateDraft({ points: [...(st.draft?.points ?? []), p] });
       return;
     }
@@ -265,14 +270,14 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
   const onPointerUp = (_e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isSelectionTool || !plan) return;
     const st = useSelectionStore.getState();
-    if (st.tool === "selection-brush") {
+    if (selTool === "selection-brush") {
       st.commitBrush();
       return;
     }
     if (!drag.current) return;
     const d = st.draft;
     drag.current = null;
-    if (st.tool === "selection-lasso") {
+    if (selTool === "selection-lasso") {
       const points = d?.points ?? [];
       if (points.length < 3) {
         st.cancelDraft();
@@ -288,13 +293,13 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
       return;
     }
     const generated =
-      st.tool === "selection-ellipse"
+      selTool === "selection-ellipse"
         ? ellipseMask(plan.outputW, plan.outputH, r)
         : rectangleMask(plan.outputW, plan.outputH, r);
     st.commit(
       generated.ok ? { mask: generated.mask, width: generated.width, height: generated.height } : null,
-      st.tool === "selection-ellipse" ? "ellipse" : "rectangle",
-      generated.ok ? `${st.tool === "selection-ellipse" ? "Ellipse" : "Rectangle"} · ${Math.round(r.w)} × ${Math.round(r.h)} px` : undefined,
+      selTool === "selection-ellipse" ? "ellipse" : "rectangle",
+      generated.ok ? `${selTool === "selection-ellipse" ? "Ellipse" : "Rectangle"} · ${Math.round(r.w)} × ${Math.round(r.h)} px` : undefined,
       generated.ok ? undefined : generated.reason,
     );
   };
@@ -309,13 +314,7 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
     return () => window.removeEventListener("keydown", onKey);
   }, [draft]);
 
-  const cursor = isSelectionTool
-    ? tool === "selection-brush"
-      ? "crosshair"
-      : tool === "selection-wand"
-        ? "cell"
-        : "crosshair"
-    : "default";
+  const cursor = selTool === "selection-wand" ? "cell" : selTool ? "crosshair" : "default";
 
   return (
     <canvas

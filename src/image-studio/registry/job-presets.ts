@@ -22,6 +22,7 @@
  */
 
 import type { EnhanceSettings } from "@/lib/enhance-image";
+import { scaleRecipe, recipeById } from "@/lib/auto-recipes";
 import type { ResizeSettings } from "@/image-studio/document/document-types";
 import type { PrivacyKind } from "@/lib/privacy-engine";
 import type { BatchRecipe } from "@/image-studio/engines/batch-engine";
@@ -86,6 +87,30 @@ const RESIZE_BASE: ResizeSettings = {
 };
 
 export const JOB_PRESETS: JobPresetDef[] = [
+  /* ---- v1.16.06: the Auto Tune & Enhance doors (the plan's §5.1) ----
+   * Each preset IS the recipe at its default Intensity, applied through
+   * the ordinary draft path — the panel shows it, Undo reaches it, and
+   * the user dials the Intensity from there. Automatic adjustments,
+   * not AI. */
+  ...(["auto-tune", "smart-sharpen", "fix-dark", "document-enhance", "product-pop"] as const).map((recipeId) => {
+    const recipe = recipeById(recipeId)!;
+    const { auto, manual } = scaleRecipe(recipe, recipe.defaultIntensity);
+    const label: Record<string, string> = {
+      "auto-tune": "Auto Tune — balanced one-click",
+      "smart-sharpen": "Smart Sharpen — denoise first, then unsharp",
+      "fix-dark": "Fix Dark — shadows up, highlights protected",
+      "document-enhance": "Document Enhance — readability first",
+      "product-pop": "Product Pop — bright, punchy, sharp",
+    };
+    return {
+      id: `enhance-${recipeId}`,
+      toolId: "enhance-image",
+      label: label[recipeId]!,
+      description: `${recipe.blurb} Applied at Intensity ${recipe.defaultIntensity} — dial it in the panel.`,
+      draft: { enhance: { ...ENHANCE_BASE, ...manual, auto: { fix: recipeId === "auto-tune" ? recipe.defaultIntensity : 0, ...auto } } },
+    };
+  }),
+
   {
     id: "pk-35x45",
     toolId: "passport-photo",

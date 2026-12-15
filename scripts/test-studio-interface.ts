@@ -10,10 +10,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  STUDIO_TABS,
-  type StudioTabId,
-} from "../src/image-studio/registry/studio-tabs";
+import { STUDIO_TABS } from "../src/image-studio/registry/studio-tabs";
 import { IMAGE_TOOL_DEFINITIONS, imageToolById, imageToolsForTab } from "../src/image-studio/registry/tool-registry";
 import { searchTools, tabForSelection, TOOL_SEARCH_ENTRIES } from "../src/image-studio/registry/tool-search";
 import { createDocument } from "../src/image-studio/document/document-factory";
@@ -28,15 +25,15 @@ function check(label: string, got: unknown, want: unknown) {
 }
 const src = (rel: string) => readFileSync(join(root, rel), "utf8");
 
-/* 1 — the top tabs: the specification's ten, plus the honest Deliver tab */
-const SPEC_TABS: StudioTabId[] = ["home", "edit", "transform", "background", "retouch", "filters", "effects", "layers", "text-graphics", "enhance"];
-check("the ten recommended tabs exist", SPEC_TABS.every((t) => STUDIO_TABS.some((s) => s.id === t)), true);
-check("the eleventh tab is Deliver (the output tools' honest home)", STUDIO_TABS.find((s) => s.id === "deliver")?.label, "Deliver");
-check("eleven tabs, ids unique, every one labelled + described + iconned", [
-  STUDIO_TABS.length,
-  new Set(STUDIO_TABS.map((t) => t.id)).size,
+/* 1 — the top tabs: v1.16.06 (F8) — only tabs with tools; the empty
+   background/filters/effects/text-graphics definitions are gone and
+   return the day their engines ship */
+check("the empty tabs are gone (F8): the strip carries only tabs with tools", STUDIO_TABS.filter((t) => !["home", "edit", "transform", "retouch", "layers", "enhance", "deliver"].includes(t.id)).length, 0);
+check("every remaining tab id is unique and described", [
+  new Set(STUDIO_TABS.map((t) => t.id)).size === STUDIO_TABS.length,
   STUDIO_TABS.every((t) => t.label.length > 0 && t.description.length > 20 && t.icon.length > 0),
-], [11, 11, true]);
+], [true, true]);
+check("the seven-tab strip is exactly: Home, Edit, Transform, Retouch, Layers, Enhance, Deliver", STUDIO_TABS.map((t) => t.id), ["home", "edit", "transform", "retouch", "layers", "enhance", "deliver"]);
 
 /* 2 — every real tool lives under a real tab, in a named left-panel group */
 check("every registry tool maps to a real tab", IMAGE_TOOL_DEFINITIONS.every((t) => STUDIO_TABS.some((s) => s.id === t.tab)), true);
@@ -55,7 +52,7 @@ check("the deliver tab holds every output and generator tool", imageToolsForTab(
 check("the planned registry is deleted (no planned pseudo tools anywhere)", /PLANNED_TAB_CATEGORIES|plannedToolById/.test(src("src/image-studio/registry/studio-tabs.ts")) || /plannedToolById/.test(src("src/image-studio/registry/tool-search.ts")), false);
 check("tabs render only when their area has real tools (the planned wall is gone)", /STUDIO_TABS\.filter\(\(tab\) => tab\.id === "home" \|\| tab\.id === "layers" \|\| imageToolsForTab\(tab\.id\)\.length > 0\)/.test(src("src/components/image-studio/workspace/top-tabs.tsx")), true);
 check("the specification's own example is searchable: Brightness belongs to the Enhance tool, and it WORKS", searchTools("Brightness").map((r) => [r.tab, r.available]).slice(0, 1), [["enhance", true]]);
-check("the empty area tabs never render: six real tabs, not ten", STUDIO_TABS.filter((t) => t.id !== "home" && t.id !== "layers" && imageToolsForTab(t.id).length === 0).map((t) => t.id), ["background", "filters", "effects", "text-graphics"]);
+check("the empty area tabs are deleted (F8): nothing to render, nothing to hide", STUDIO_TABS.filter((t) => !["home", "edit", "transform", "retouch", "layers", "enhance", "deliver"].includes(t.id)).length, 0);
 check("search reaches real tools across tabs (crop on any tab)", searchTools("crop").some((r) => r.id === "crop-image" && r.tab === "transform"), true);
 check("search matches the description words too", searchTools("clone").some((r) => r.id === "retouch-image"), true);
 check("every search entry is a working registry tool (planned out of search)", [TOOL_SEARCH_ENTRIES.length, TOOL_SEARCH_ENTRIES.every((e) => e.available && imageToolById(e.id) !== null)], [IMAGE_TOOL_DEFINITIONS.length, true]);
