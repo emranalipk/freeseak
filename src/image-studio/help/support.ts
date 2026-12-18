@@ -282,6 +282,26 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.08",
+    date: "2026-12-17",
+    highlights: [
+      "The feature gates: every tool in the Studio now carries an audited status — live, Beta or Coming soon — and every entrance on the site (catalogue cards, job-door cards, landing pages, search results, the sitemap, the workspace panels and deep links) reads the same truth from one registry, so a tool that is not ready shows an honest Coming soon badge instead of sending you into a dead end.",
+      "The owner's private preview: with the release key the gated tools open for the owner's browser (a small Owner preview chip appears in the status bar); the address bar never keeps the key, and ?open=off locks it again.",
+      "Nothing is gated today: the strict end-to-end audit passed every shipped tool, so this release changes no tool's availability — it is the switchboard that lets future tools arrive honestly while they are still being built.",
+    ],
+  },
+  {
+    version: "1.16.07",
+    date: "2026-12-15",
+    highlights: [
+      "The owner's five points, fixed and verified: the marching ants now trace the REAL selected region for lasso, wand and brush (they used to show the bounding rectangle — a marching-squares boundary walker draws every loop, holes included).",
+      "Selection actions ship: Delete (erase to transparent — also the Delete/Backspace key), Fill colour and Fill gradient (vertical / horizontal / diagonal / radial, across the region's own bounds). Each commits as ONE reversible pixelEdit layer the render engine bakes — Undo reaches it, the export bakes exactly the preview.",
+      "The Move tool sits in the bottom bar next to Hand and behaves like Photoshop's: make a selection, drag — the region's contents follow the pointer with a live preview; on release the move commits as one reversible layer, clipping honestly at the document edge.",
+      "Auto Tune is findable: landing on the Enhance tab now selects the area's first working tool automatically — the panel opens straight onto Auto Tune & Enhance (renamed from just \u201cEnhance\u201d), one click from any tab.",
+      "Close file now has a visible header button (the confirm-on-unsaved-changes flow always existed — now it is easy to reach).",
+    ],
+  },
+  {
     version: "1.16.06",
     date: "2026-12-14",
     highlights: [

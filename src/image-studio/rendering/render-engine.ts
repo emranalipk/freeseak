@@ -49,6 +49,7 @@ import { drawTransformed, inscribedRect, type TransformParams } from "@/lib/crop
 import { applyTone } from "@/lib/tone-engine";
 import { applyRetouchStrokes } from "@/lib/retouch-engine";
 import { applyPrivacyRegions } from "@/lib/privacy-engine";
+import { applyPixelEdit, type PixelEditInput } from "@/image-studio/engines/pixel-edit-engine";
 import { throwIfAborted } from "@/lib/cancel";
 import { planRender, type PlanOp, type RenderPlan } from "./render-plan";
 import {
@@ -147,7 +148,7 @@ interface Owned {
   kept: boolean;
 }
 
-type Stage = "tone" | "retouch" | "privacy";
+type Stage = "tone" | "retouch" | "privacy" | "pixelEdit";
 
 /** one render's working state */
 interface Frame {
@@ -319,6 +320,8 @@ function inPlaceStage(frame: Frame, canvas: HTMLCanvasElement, stage: Stage, lay
     if (stage === "tone" && layer.type === "tone") applyTone(data, w, h, layer.settings);
     else if (stage === "retouch" && layer.type === "retouch") applyRetouchStrokes(data, w, h, layer.strokes);
     else if (stage === "privacy" && layer.type === "privacy") applyPrivacyRegions(data, w, h, layer.regions);
+    else if (stage === "pixelEdit" && layer.type === "pixelEdit")
+      applyPixelEdit(data, w, h, { op: layer.op, mask: layer.mask, fill: layer.fill, dx: layer.dx, dy: layer.dy } satisfies PixelEditInput);
   };
   /* v1.16.05: with an active selection the stage's output blends with the
      untouched pixels — out = original × (1 − M) + edited × M (M 0-1).

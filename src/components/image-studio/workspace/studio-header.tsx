@@ -61,6 +61,8 @@ export function StudioHeader() {
   const setViewOption = useStudioDoc((s) => s.setViewOption);
   const undo = useStudioDoc((s) => s.undo);
   const redo = useStudioDoc((s) => s.redo);
+  const requestClose = useStudioDoc((s) => s.requestClose);
+  const hasDocument = useStudioDoc((s) => Boolean(s.document));
   const resetView = useStudioDoc((s) => s.resetView);
   const openFile = useStudioDoc((s) => s.openFile);
   const cancelOpen = useStudioDoc((s) => s.cancelOpen);
@@ -326,6 +328,20 @@ export function StudioHeader() {
       >
         <Maximize className="size-4" aria-hidden />
         <span className="hidden lg:inline">Reset view</span>
+      </HeaderIconButton>
+
+      {/* v1.16.07 — the owner: "one who want to close file, dont have any
+          option visible and easy to access". The close flow always existed
+          (requestClose + the confirm dialog) — now it has a button. */}
+      <HeaderIconButton
+        onClick={() => requestClose()}
+        disabled={!hasDocument}
+        testId="studio-close-document"
+        label="Close file"
+        title="Close this file — asks before discarding unexported work"
+      >
+        <X className="size-4" aria-hidden />
+        <span className="hidden lg:inline">Close</span>
       </HeaderIconButton>
 
       <HeaderIconButton onClick={() => openHelpCenter()} testId="studio-help" label="Help" title="Help — the Help Center (F1)">

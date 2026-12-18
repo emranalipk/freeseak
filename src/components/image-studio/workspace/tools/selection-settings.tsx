@@ -12,11 +12,13 @@
  * This panel never touches pixels: it manages the selection only.
  */
 
+import { useRef } from "react";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import { planRender } from "@/image-studio/rendering/render-plan";
 import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { Button } from "@/components/ui/button";
-import { Undo2 } from "lucide-react";
+import { GroupHeading } from "../controls";
+import { Trash2, Undo2 } from "lucide-react";
 
 export function SelectionSettingsPanel({ toolId }: { toolId?: string }) {
   const document = useStudioDoc((s) => s.document);
@@ -39,6 +41,10 @@ export function SelectionSettingsPanel({ toolId }: { toolId?: string }) {
   const selectAll = useSelectionStore((s) => s.selectAll);
   const clear = useSelectionStore((s) => s.clear);
   const applyFeather = useSelectionStore((s) => s.applyFeather);
+  const fillColor = useRef("#f59e0b");
+  const gradFrom = useRef("#38bdf8");
+  const gradTo = useRef("#0f766e");
+  const gradDir = useRef<"h" | "v" | "diag" | "radial">("v");
   const revertLast = useSelectionStore((s) => s.revertLast);
   const plan = document ? planRender(document) : null;
 
@@ -203,6 +209,100 @@ export function SelectionSettingsPanel({ toolId }: { toolId?: string }) {
           </div>
         </div>
       ) : null}
+
+      {/* v1.16.07 - the SELECTION ACTIONS: Delete / Fill colour / Fill gradient.
+          Each commits as ONE reversible pixelEdit layer the engine bakes - the
+          same reversibility every studio edit has. Delete makes the contents
+          transparent (a JPEG export flattens that to white; PNG keeps it). */}
+      <GroupHeading>Selection actions</GroupHeading>
+      <div className="flex flex-wrap gap-1.5" data-testid="studio-selection-actions">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 text-[11.5px]"
+          disabled={!active}
+          title="Delete the selection's contents (makes them transparent)"
+          onClick={() => {
+            const sel = useSelectionStore.getState().active;
+            if (sel) useStudioDoc.getState().commitPixelEdit({ kind: "erase" }, { data: sel.data, width: sel.width, height: sel.height });
+          }}
+          data-testid="studio-selection-delete"
+        >
+          <Trash2 className="mr-1 size-3" aria-hidden />
+          Delete
+        </Button>
+      </div>
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <input
+          type="color"
+          defaultValue="#f59e0b"
+          onChange={(e) => { fillColor.current = e.target.value; }}
+          className="size-7 shrink-0 cursor-pointer rounded-[8px] border border-border bg-card"
+          aria-label="Fill colour"
+          data-testid="studio-selection-fill-color"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 flex-1 text-[11.5px]"
+          disabled={!active}
+          onClick={() => {
+            const sel = useSelectionStore.getState().active;
+            if (sel) useStudioDoc.getState().commitPixelEdit({ kind: "fill", fill: { kind: "solid", color: fillColor.current } }, { data: sel.data, width: sel.width, height: sel.height });
+          }}
+          data-testid="studio-selection-fill-apply"
+        >
+          Fill colour
+        </Button>
+      </div>
+      <div className="mt-1.5 flex flex-col gap-1.5" data-testid="studio-selection-gradient">
+        <div className="flex items-center gap-1.5">
+          <input
+            type="color"
+            defaultValue="#38bdf8"
+            onChange={(e) => { gradFrom.current = e.target.value; }}
+            className="size-7 shrink-0 cursor-pointer rounded-[8px] border border-border bg-card"
+            aria-label="Gradient start colour"
+            data-testid="studio-selection-gradient-from"
+          />
+          <input
+            type="color"
+            defaultValue="#0f766e"
+            onChange={(e) => { gradTo.current = e.target.value; }}
+            className="size-7 shrink-0 cursor-pointer rounded-[8px] border border-border bg-card"
+            aria-label="Gradient end colour"
+            data-testid="studio-selection-gradient-to"
+          />
+          <select
+            defaultValue="v"
+            onChange={(e) => { gradDir.current = e.target.value as "h" | "v" | "diag" | "radial"; }}
+            className="h-8 flex-1 rounded-[9px] border border-border bg-card px-1.5 text-[11.5px] text-foreground"
+            aria-label="Gradient direction"
+            data-testid="studio-selection-gradient-dir"
+          >
+            <option value="v">Vertical</option>
+            <option value="h">Horizontal</option>
+            <option value="diag">Diagonal</option>
+            <option value="radial">Radial</option>
+          </select>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 text-[11.5px]"
+          disabled={!active}
+          onClick={() => {
+            const sel = useSelectionStore.getState().active;
+            if (sel) useStudioDoc.getState().commitPixelEdit({ kind: "fill", fill: { kind: "gradient", color: gradFrom.current, colorTo: gradTo.current, direction: gradDir.current } }, { data: sel.data, width: sel.width, height: sel.height });
+          }}
+          data-testid="studio-selection-gradient-apply"
+        >
+          Fill gradient
+        </Button>
+      </div>
 
       {/* the commands (§4.1) */}
       <div>

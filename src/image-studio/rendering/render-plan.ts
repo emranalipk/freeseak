@@ -119,6 +119,12 @@ export function planRender(doc: ImageDocument): RenderPlan {
       continue;
     }
 
+    if (layer.type === "pixelEdit") {
+      /* selection actions alter pixels in place — dimensions never change */
+      ops.push({ layerId: layer.id, layerType: layer.type, inW: before.w, inH: before.h, outW: before.w, outH: before.h });
+      continue;
+    }
+
     if (layer.type === "resize") {
       const target = computeResizeTarget(before.w, before.h, layer.settings);
       if (target.skip) {

@@ -30,7 +30,19 @@
  * contract grows studio by studio). Unknown values open the studio
  * normally with a gentle notice — never a broken page. A door is an
  * entrance, not a cage.
+ *
+ * v1.16.08 (the feature gates): a door is an ENTRANCE, and the feature
+ * gates (src/lib/feature-gates.ts) decide what the entrance may open.
+ * An Image-studio door whose target tool is gated "soon" is CLOSED:
+ * liveDoors() stops offering it (no landing page, no continuation, no
+ * guide slot, no sitemap) and gatedDoors() hands it to the grids as a
+ * visible Coming-soon card — the owner's decision that the workshop
+ * stays advertised, honestly. The private ?open= param rides the same
+ * URLs; doorQueryFromSearch strips it before validation so it can
+ * never be mistaken for a door param.
  */
+
+import { OWNER_QUERY_PARAM, studioToolGate, type FeatureGate } from "./feature-gates";
 
 export type DoorStudio = "image" | "pdf" | "calc" | "prod" | "site";
 export type DoorAudience = "pk" | "global";
@@ -1018,13 +1030,39 @@ export function doorById(id: string): DoorDef | null {
   return DOORS.find((d) => d.id === id) ?? null;
 }
 
-/** the doors a page may show: live only (retired AND DRAFT generate nothing) */
+/**
+ * v1.16.08 — the gate a door sits behind. Image-studio doors answer to
+ * the feature gates through their target tool; every other studio owns
+ * its completeness separately (a complete page cannot gate a door).
+ * "beta" keeps the door open — the tool works, and says so.
+ */
+export function doorGate(door: DoorDef): FeatureGate {
+  return door.studio === "image" ? studioToolGate(door.tool) : "live";
+}
+
+/** the doors a page may OPEN: live status, and a target the gates let
+ *  through (a "soon" target closes the door — retired, drafts AND the
+ *  gated generate nothing) */
 export function liveDoors(): DoorDef[] {
-  return DOORS.filter((d) => d.status === "live");
+  return DOORS.filter((d) => d.status === "live" && doorGate(d) !== "soon");
+}
+
+/**
+ * v1.16.08 — the doors the gates CLOSE but the owner keeps VISIBLE:
+ * live doors whose Image-studio tool is still "soon". The grids render
+ * these as Coming-soon cards — advertised, honest, not openable.
+ */
+export function gatedDoors(): DoorDef[] {
+  return DOORS.filter((d) => d.status === "live" && doorGate(d) === "soon");
 }
 
 export function doorsForAudience(audience: DoorAudience): DoorDef[] {
   return liveDoors().filter((d) => d.audience === audience);
+}
+
+/** the closed-but-visible doors of one audience (the grids' badge cards) */
+export function gatedDoorsForAudience(audience: DoorAudience): DoorDef[] {
+  return gatedDoors().filter((d) => d.audience === audience);
 }
 
 export function doorsForTool(studio: DoorStudio, toolId: string): DoorDef[] {
@@ -1094,7 +1132,9 @@ export function doorQueryFromSearch(search: string): ParsedDoorQuery | null {
   if (!tool && !preset) return null;
   const rest: Record<string, string> = {};
   for (const [k, v] of sp.entries()) {
-    if (k !== "tool" && k !== "preset" && v !== "") rest[k] = v;
+    /* the owner's private-door param rides alongside but is never a
+       door param (v1.16.08) — the studio's bootstrap handles it */
+    if (k !== "tool" && k !== "preset" && k !== OWNER_QUERY_PARAM && v !== "") rest[k] = v;
   }
   return { tool, preset, params: rest };
 }

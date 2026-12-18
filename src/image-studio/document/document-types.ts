@@ -157,16 +157,40 @@ export interface ResizeSettings {
 }
 
 /**
+ * Selection pixel edits (v1.16.07, the owner's request: "Delete, fill
+ * color, fill gradient" + the Move tool). Rank 6: after redaction (a
+ * redaction can never be undone or displaced back into view) and before
+ * the output-size change. The region is the committed selection mask,
+ * RLE-encoded; the engine is pure and pinned by the bun suites.
+ */
+export interface PixelEditLayer extends BaseLayer {
+  type: "pixelEdit";
+  op: "erase" | "fill" | "move";
+  mask: { width: number; height: number; rle: string };
+  fill?: {
+    kind: "solid" | "gradient";
+    /** "#rrggbb" */
+    color: string;
+    colorTo?: string;
+    direction?: "h" | "v" | "diag" | "radial";
+  };
+  /** the move offset, output-frame pixels */
+  dx?: number;
+  dy?: number;
+}
+
+/**
  * The typed layer union. A future tool (text, watermark…) adds a
  * member here + a layer-registry entry with its rank, validation and
  * compatibility rules — the workspace, renderer loop and history are
  * generic over this union and never learn a tool by name.
  *
- * v1.15.01 evaluation order (the layer registry's ranks, one semantic
+ * v1.16.07 evaluation order (the layer registry's ranks, one semantic
  * stage each):
  *   transform (orientation) → crop (composition) → tone (levels/curves)
  *   → enhance (appearance) → retouch (local brush edits) → privacy
- *   (redaction) → resize (output dimensions).
+ *   (redaction) → pixelEdit (selection actions: erase/fill/move) →
+ *   resize (output dimensions).
  */
 export type ImageLayer =
   | TransformLayer
@@ -175,6 +199,7 @@ export type ImageLayer =
   | EnhanceLayer
   | RetouchLayer
   | PrivacyLayer
+  | PixelEditLayer
   | ResizeLayer;
 
 export type LayerType = ImageLayer["type"];

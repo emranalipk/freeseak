@@ -22,6 +22,8 @@ import { availableOnly } from "@/lib/help/help-registry";
 import { IMAGE_STUDIO_HELP } from "@/image-studio/help";
 import { doorById, liveDoors } from "@/lib/doors";
 import { applyDoor } from "@/image-studio/doors/apply-door";
+import { gateAllows, gateLabel, studioToolGate } from "@/lib/feature-gates";
+import { useOwnerMode } from "@/image-studio/ui/owner-mode";
 import { clearStudioData } from "@/image-studio/persistence/autosave";
 import { toast } from "sonner";
 import { searchTools } from "@/image-studio/registry/tool-search";
@@ -55,6 +57,9 @@ const GETTING_STARTED = [
 export function HomeOverview() {
   const document = useStudioDoc((s) => s.document);
   const asset = useStudioDoc((s) => s.asset);
+  /* the feature gates (v1.16.08): one subscription for the whole home —
+     the owner's preview opens the gated entrances */
+  const ownerOk = useOwnerMode((s) => s.unlocked);
   const selectTool = useStudioDoc((s) => s.selectTool);
   const openFile = useStudioDoc((s) => s.openFile);
   const saveProjectFile = useStudioDoc((s) => s.saveProjectFile);
@@ -222,16 +227,29 @@ export function HomeOverview() {
         {QUICK_DOOR_IDS.map((id) => {
           const door = doorById(id);
           if (!door) return null;
+          /* the feature gates (v1.16.08): a quick action whose job is
+             still "soon" shows the badge and waits — never a dead end */
+          const gate = studioToolGate(door.tool);
+          const open = gateAllows(gate, ownerOk);
           return (
             <button
               key={door.id}
               type="button"
-              onClick={() => applyDoor(door)}
-              className="rounded-[11px] border border-border bg-card px-2.5 py-2 text-left transition hover:border-primary/40"
+              onClick={() => (open ? applyDoor(door) : undefined)}
+              disabled={!open}
+              title={!open ? `${door.title} is still in the workshop — coming soon.` : undefined}
+              className={`rounded-[11px] border border-border bg-card px-2.5 py-2 text-left transition ${open ? "hover:border-primary/40" : "cursor-not-allowed opacity-60"}`}
               aria-label={`${door.title} — ${door.short}`}
             >
-              <span className="block truncate text-[12px] font-semibold text-foreground" title={door.title}>
-                {door.title}
+              <span className="flex items-center justify-between gap-1.5">
+                <span className="block truncate text-[12px] font-semibold text-foreground" title={door.title}>
+                  {door.title}
+                </span>
+                {gateLabel(gate) && (
+                  <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground" data-gate={gate}>
+                    {gateLabel(gate)}
+                  </span>
+                )}
               </span>
               <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{door.short.slice(0, 74)}{door.short.length > 74 ? "…" : ""}</span>
             </button>
@@ -246,17 +264,33 @@ export function HomeOverview() {
         <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Every tool</p>
         <div className="mt-1.5 flex flex-col gap-1">
           {STUDIO_TABS.filter((t) => t.id !== "home" && t.id !== "layers").flatMap((t) =>
-            imageToolsForTab(t.id).map((tool) => (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={() => selectTool(tool.id)}
-                className="flex min-h-[44px] items-center justify-between rounded-[11px] border border-border bg-card px-3 text-left"
-              >
-                <span className="text-[12px] font-semibold text-foreground">{tool.name}</span>
-                <span className="font-mono text-[12px] uppercase text-muted-foreground">{t.label}</span>
-              </button>
-            )),
+            imageToolsForTab(t.id).map((tool) => {
+              /* the feature gates (v1.16.08): gated tools stay listed with
+                 their badge; a soon tool refuses to open for a visitor */
+              const gate = studioToolGate(tool.id);
+              const open = gateAllows(gate, ownerOk);
+              const badge = gateLabel(gate);
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => (open ? selectTool(tool.id) : undefined)}
+                  disabled={!open}
+                  title={!open ? `${tool.name} is still in the workshop — coming soon.` : undefined}
+                  className={`flex min-h-[44px] items-center justify-between rounded-[11px] border border-border bg-card px-3 text-left ${open ? "" : "cursor-not-allowed opacity-60"}`}
+                >
+                  <span className="text-[12px] font-semibold text-foreground">{tool.name}</span>
+                  <span className="flex items-center gap-1.5">
+                    {badge && (
+                      <span className="rounded-full bg-secondary px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground" data-gate={gate}>
+                        {badge}
+                      </span>
+                    )}
+                    <span className="font-mono text-[12px] uppercase text-muted-foreground">{t.label}</span>
+                  </span>
+                </button>
+              );
+            }),
           )}
         </div>
       </div>

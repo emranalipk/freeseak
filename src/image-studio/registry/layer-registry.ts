@@ -19,6 +19,7 @@ import {
   type ImageDocument,
   type ImageLayer,
   type LayerType,
+  type PixelEditLayer,
   type ResizeSettings,
 } from "../document/document-types";
 import {
@@ -33,6 +34,7 @@ import {
 import { DEFAULT_TONE_SETTINGS, type ToneSettings } from "@/lib/tone-engine";
 import { RETOUCH_MODES, type RetouchStroke } from "@/lib/retouch-engine";
 import type { PrivacyRegion } from "@/lib/privacy-engine";
+import type { PixelEditInput } from "@/image-studio/engines/pixel-edit-engine";
 
 export interface LayerDefinition {
   type: LayerType;
@@ -248,9 +250,33 @@ export const LAYER_DEFINITIONS: Record<LayerType, LayerDefinition> = {
       return null;
     },
   },
+  pixelEdit: {
+    type: "pixelEdit",
+    rank: 6,
+    label: "Selection action",
+    maxInstances: 48,
+    orderingNote:
+      "Selection actions (erase / fill / move) run after redaction — a redacted region can never be restored or displaced back into view — and before the output-size change, so the action lands on the composed picture at working resolution.",
+    defaultSettings: () => ({}),
+    validate: (l) => {
+      if (l.type !== "pixelEdit") return null;
+      const spec = l as PixelEditLayer;
+      const e: PixelEditInput = { op: spec.op, mask: spec.mask };
+      if (!spec.mask || !(spec.mask.width >= 1) || !(spec.mask.height >= 1) || typeof spec.mask.rle !== "string") return "The selection region is missing.";
+      if (spec.op !== "erase" && spec.op !== "fill" && spec.op !== "move") return "Unknown selection action.";
+      if (spec.op === "fill") {
+        if (!spec.fill || !/^#?[0-9a-fA-F]{6}$/.test(spec.fill.color ?? "")) return "The fill colour must be #rrggbb.";
+        if (spec.fill.kind === "gradient" && !/^#?[0-9a-fA-F]{6}$/.test(spec.fill.colorTo ?? "")) return "The gradient needs a second #rrggbb colour.";
+        if (spec.fill.direction && !["h", "v", "diag", "radial"].includes(spec.fill.direction)) return "Unknown gradient direction.";
+      }
+      if (spec.op === "move" && (Math.round(spec.dx ?? 0) === 0 && Math.round(spec.dy ?? 0) === 0)) return "A move needs a non-zero offset.";
+      void e;
+      return null;
+    },
+  },
   resize: {
     type: "resize",
-    rank: 6,
+    rank: 7,
     label: "Resize",
     maxInstances: 1,
     orderingNote:

@@ -131,7 +131,7 @@ check("every tool except Batch accepts the document (batch has its own intake)",
 check("batch does not pretend to accept the document", IMAGE_TOOL_DEFINITIONS.find((t) => t.id === "batch-image")!.capabilities.acceptsDocument, false);
 check("compress/convert modify export settings (no layers)", IMAGE_TOOL_DEFINITIONS.filter((t) => t.outputKind === "output").every((t) => !t.capabilities.createsLayer), true);
 check("favicon is a generator that never modifies the document", IMAGE_TOOL_DEFINITIONS.filter((t) => t.outputKind === "generator").every((t) => !t.capabilities.modifiesDocument), true);
-check("ranks are strictly ordered transform<crop<tone<enhance<retouch<privacy<resize", ["transform", "crop", "tone", "enhance", "retouch", "privacy", "resize"].map((t) => LAYER_DEFINITIONS[t as keyof typeof LAYER_DEFINITIONS].rank).join(","), "0,1,2,3,4,5,6");
+check("ranks are strictly ordered transform<crop<tone<enhance<retouch<privacy<pixelEdit<resize", ["transform", "crop", "tone", "enhance", "retouch", "privacy", "pixelEdit", "resize"].map((t) => LAYER_DEFINITIONS[t as keyof typeof LAYER_DEFINITIONS].rank).join(","), "0,1,2,3,4,5,6,7");
 
 console.log(failures === 0 ? "\nALL RENDER-PLAN + ENGINE TESTS PASSED" : `\n${failures} TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

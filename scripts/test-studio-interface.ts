@@ -240,7 +240,27 @@ const scan = (dir: string) => {
   }
 };
 scan(join(root, "src/components/image-studio"));
-check("the studio UI's only browser storage is the layout prefs module", offenders, ["src/components/image-studio/workspace/workspace-prefs.ts"]);
+check("the studio UI's only browser storage in the component tree is the layout prefs module", offenders, ["src/components/image-studio/workspace/workspace-prefs.ts"]);
+/* v1.16.08: the owner-session module (the feature gates' private
+   preview) is the storage home OUTSIDE the component tree — one scan
+   over src/image-studio pins it the same way */
+const gateOffenders: string[] = [];
+{
+  const uiDir = join(root, "src/image-studio");
+  const gateScan = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      const s = statSync(p);
+      if (s.isDirectory()) gateScan(p);
+      else if (/\.(tsx?)$/.test(name)) {
+        const text = readFileSync(p, "utf8");
+        if (/localStorage|sessionStorage|indexedDB/.test(text)) gateOffenders.push(p.replace(root + "/", ""));
+      }
+    }
+  };
+  gateScan(uiDir);
+}
+check("the studio lib layer's browser storage is exactly the four established modules (settings, core storage, autosave, and v1.16.08's owner-session flag)", gateOffenders, ["src/image-studio/ui/owner-mode.ts", "src/image-studio/persistence/autosave.ts", "src/image-studio/core/storage.ts", "src/image-studio/core/settings.ts"]);
 check("the layout prefs store layout and guidance facts only (never the document or photos)", (() => {
   const prefs = src("src/components/image-studio/workspace/workspace-prefs.ts");
   /* the FIELD names of the persisted shape — the privacy contract */

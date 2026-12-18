@@ -55,6 +55,7 @@ import { TipOfTheDay } from "./help/tips";
 import { articleForNotice } from "./help/error-help";
 import { arriveFromLocation, applyDoor } from "@/image-studio/doors/apply-door";
 import { doorById, doorsForTool } from "@/lib/doors";
+import { useOwnerMode } from "@/image-studio/ui/owner-mode";
 
 /** print the export receipt (the plan's receipt print): the hidden
  *  .studio-receipt block is the only thing the print stylesheet shows */
@@ -220,9 +221,14 @@ export function ImageStudioWorkspace() {
   /* ---- the Doors arrival (the Doors plan's §6 contract) ---------------
      the location bar's tool/preset/params, validated against the
      registries; an unknown value opens the studio normally with a
-     gentle notice — never a broken page. Runs once, before anything
-     else has a reason to care. */
+     gentle notice — never a broken page. Runs once the owner's private
+     preview has been resolved (the bootstrap's ?open= handling), so an
+     owner's deep link into a gated tool lands OPEN, not refused. */
+  const ownerResolved = useOwnerMode((s) => s.resolved);
+  const arrivalRan = useRef(false);
   useEffect(() => {
+    if (!ownerResolved || arrivalRan.current) return;
+    arrivalRan.current = true;
     const result = arriveFromLocation(window.location.search);
     if (result && !result.ok) {
       toast.message(
@@ -230,13 +236,15 @@ export function ImageStudioWorkspace() {
           ? "That link points to a tool this studio doesn't have — opened normally instead."
           : result.reason === "preset"
             ? "That link's preset isn't available here — the studio opened with the tool selected."
-            : "That link's settings weren't recognised — the studio opened normally.",
+            : result.reason === "gate"
+              ? "That feature is still in the workshop — the studio opened with everything that's ready today."
+              : "That link's settings weren't recognised — the studio opened normally.",
       );
     } else if (result?.ok) {
       const job = useStudioDoc.getState().job;
       if (job) toast.message(`Job loaded: ${job.title}`, { description: "Open your photo to begin — the preset is already in place." });
     }
-  }, []);
+  }, [ownerResolved]);
 
   /* ---- the browser-level unsaved-work guard (the master plan's W1:
      "beforeunload unsaved warning"). The in-app close prompt already

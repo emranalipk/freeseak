@@ -41,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import { imageToolsForTab, imageToolById } from "@/image-studio/registry/tool-registry";
+import { useToolGate } from "@/image-studio/ui/use-tool-gate";
 import { studioTabById, type StudioTabId } from "@/image-studio/registry/studio-tabs";
 import { searchTools, TOOL_SEARCH_ENTRIES } from "@/image-studio/registry/tool-search";
 import { setLayerState, removeLayer, duplicateLayer, reorderLayer, renameLayer } from "@/image-studio/document/commands";
@@ -294,21 +295,38 @@ function ToolRow({
   starred?: boolean;
   onStar: (_id: string) => void;
 }) {
+  /* the feature gates (v1.16.08): a gated tool STAYS LISTED — the badge
+     tells the truth ("Coming soon" / "Beta") — but a soon tool refuses
+     to open for a normal visitor. The owner's preview opens everything. */
+  const { gate, open, badge } = useToolGate(id);
   return (
     <div
       className={`flex items-center gap-1.5 rounded-[10px] border px-2 py-1.5 transition ${
         selected ? "border-primary bg-secondary/70" : "border-transparent bg-card hover:border-primary/40"
       }`}
       data-testid="studio-tool-row"
+      data-gate={gate}
     >
       <button
         type="button"
-        onClick={() => onSelect(id)}
+        onClick={() => (open ? onSelect(id) : undefined)}
+        disabled={!open}
         aria-pressed={selected}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        title={!open ? `${name} is still in the workshop — coming soon.` : undefined}
+        className={`flex min-w-0 flex-1 items-center gap-2 text-left ${open ? "" : "cursor-not-allowed opacity-50"}`}
       >
-        <ImageToolIcon toolId={id} className="size-4 shrink-0 text-primary" aria-hidden />
+        <ImageToolIcon toolId={id} className={`size-4 shrink-0 ${open ? "text-primary" : "text-muted-foreground"}`} aria-hidden />
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">{name}</span>
+        {badge && (
+          <span
+            className={`shrink-0 rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-[0.12em] ${
+              gate === "beta" ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-secondary text-muted-foreground"
+            }`}
+            data-testid="studio-tool-row-gate"
+          >
+            {badge}
+          </span>
+        )}
       </button>
       <button
         type="button"
@@ -545,6 +563,8 @@ function layerIdToToolId(type: keyof typeof LAYER_DEFINITIONS): string {
     case "transform":
     case "crop":
       return "crop-image";
+    case "pixelEdit":
+      return "selection-rectangle";
     case "enhance":
       return "enhance-image";
     case "tone":

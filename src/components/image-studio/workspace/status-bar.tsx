@@ -13,6 +13,7 @@ import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { studioMemory } from "@/image-studio/core/memory-budget";
 import { planRender } from "@/image-studio/rendering/render-plan";
 import { selectionName } from "@/image-studio/registry/tool-search";
+import { useOwnerMode } from "@/image-studio/ui/owner-mode";
 
 import { ProgressRing } from "./progress-ring";
 
@@ -50,6 +51,9 @@ export function StatusBar() {
 
   const mem = studioMemory();
   const memMiB = Math.round(mem.total() / (1024 * 1024));
+  /* v1.16.08 — the feature gates: the owner's private preview says so,
+     quietly, in the same bar that carries the privacy truth */
+  const ownerUnlocked = useOwnerMode((s) => s.unlocked);
 
   return (
     <footer
@@ -91,6 +95,15 @@ export function StatusBar() {
         </span>
       )}
       <span className="flex-1" aria-hidden />
+      {ownerUnlocked && (
+        <span
+          className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400"
+          data-testid="studio-status-owner"
+          title="Owner preview — the gated (coming soon) tools are unlocked in this browser. ?open=off locks it again."
+        >
+          Owner preview
+        </span>
+      )}
       {jobProgress && (
         <ProgressRing
           percent={jobProgress.percent}

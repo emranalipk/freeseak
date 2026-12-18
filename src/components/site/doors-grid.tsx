@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { doorsForAudience, doorPageHref, type DoorAudience } from "@/lib/doors";
+import { doorsForAudience, gatedDoorsForAudience, doorPageHref, type DoorAudience, type DoorDef } from "@/lib/doors";
+import { GateBadge } from "./gate-badge";
 
 /**
  * FreeSeak — the job doors grid (v1.16.03, the Doors plan's §11 D1:
@@ -13,11 +14,43 @@ import { doorsForAudience, doorPageHref, type DoorAudience } from "@/lib/doors";
  * plan's §3 anatomy in miniature: the job title in the user's words,
  * the honest one-line explanation, and the entry action — a deep link
  * that opens the right Studio with the preset already applied.
+ *
+ * v1.16.08 (the feature gates): a door whose Studio tool is still
+ * "soon" renders as a VISIBLE Coming-soon card — advertised honestly,
+ * not openable (the owner's decision: the workshop stays in the
+ * window). Its card carries no link and no entry action, and it never
+ * crowds out an open door.
  */
+
+function DoorCard({ door }: { door: DoorDef }) {
+  return (
+    <span
+      className="flex h-full flex-col rounded-2xl border border-border bg-card p-4"
+      data-testid={`door-${door.id}`}
+      data-gated="soon"
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-primary">
+          {door.studio === "pdf" ? "PDF studio" : "Image studio"}
+          {door.source ? ` · ${door.source.name.split(",")[0]}` : ""}
+        </span>
+        <GateBadge gate="soon" testId={`door-gate-${door.id}`} />
+      </span>
+      <span className="mt-1.5 block font-serif text-[16px] font-semibold leading-snug text-foreground">
+        {door.title}
+      </span>
+      <span className="mt-1.5 block flex-1 text-[12.5px] leading-relaxed text-muted-foreground">{door.short}</span>
+      <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-muted-foreground">
+        In the workshop
+      </span>
+    </span>
+  );
+}
 
 export function DoorsGrid({ audience, limit = 6, heading }: { audience: DoorAudience; limit?: number; heading?: string }) {
   const doors = doorsForAudience(audience).filter((d) => d.type === "card").slice(0, limit);
-  if (doors.length === 0) return null;
+  const gated = gatedDoorsForAudience(audience).filter((d) => d.type === "card");
+  if (doors.length === 0 && gated.length === 0) return null;
   return (
     <section className="px-4 pb-10 sm:px-6" aria-label={heading ?? "Finish a job"}>
       <div className="mx-auto w-full max-w-[1120px]">
@@ -49,6 +82,11 @@ export function DoorsGrid({ audience, limit = 6, heading }: { audience: DoorAudi
                   <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" aria-hidden />
                 </span>
               </Link>
+            </li>
+          ))}
+          {gated.map((door) => (
+            <li key={door.id}>
+              <DoorCard door={door} />
             </li>
           ))}
         </ul>

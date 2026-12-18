@@ -6,6 +6,8 @@ import { ArrowRight, Search } from "lucide-react";
 import { searchAllTools } from "@/lib/search";
 import { SEARCH_INDEX } from "@/lib/search-index";
 import { CATEGORY_LABEL, type CategoryId } from "@/lib/tool-categories";
+import { siteToolGate } from "@/lib/feature-gates";
+import { GateBadge } from "./gate-badge";
 
 /**
  * v0.9.1 — the numbered index: every tool in the catalogue, grouped by
@@ -115,32 +117,51 @@ export function ToolIndex() {
                   </span>
                 </div>
                 <div>
-                  {groupRows.map(({ tool: t, num }) => (
-                    <Link
-                      key={t.id}
-                      href={`/tools/${t.id}`}
-                      className="group -mx-3.5 grid grid-cols-[40px_minmax(0,1fr)_26px] items-center gap-3 rounded-xl border-b border-border px-3.5 py-4 transition-colors hover:bg-navy dark:hover:bg-secondary sm:grid-cols-[58px_minmax(0,1fr)_auto_36px] sm:gap-4 sm:py-[17px]"
-                    >
-                      <span className="font-mono text-[12px] font-bold tabular-nums text-muted-foreground group-hover:text-white/80 dark:group-hover:text-band-muted">
-                        {num}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-display text-[17.5px] font-bold tracking-[-0.02em] text-navy group-hover:text-white dark:text-secondary-foreground dark:group-hover:text-white sm:text-[21px]">
-                          {t.name}
+                  {groupRows.map(({ tool: t, num }) => {
+                    /* v1.16.08 — the feature gates: a gated tool keeps its
+                       row (numbered, honest badge) but the row is not a
+                       link — the workshop notice waits on its own page */
+                    const gate = siteToolGate(t.id);
+                    const gated = gate === "soon";
+                    const rowClass = gated
+                      ? "-mx-3.5 grid grid-cols-[40px_minmax(0,1fr)_26px] items-center gap-3 rounded-xl border-b border-border px-3.5 py-4 opacity-80 sm:grid-cols-[58px_minmax(0,1fr)_auto_36px] sm:gap-4 sm:py-[17px]"
+                      : "group -mx-3.5 grid grid-cols-[40px_minmax(0,1fr)_26px] items-center gap-3 rounded-xl border-b border-border px-3.5 py-4 transition-colors hover:bg-navy dark:hover:bg-secondary sm:grid-cols-[58px_minmax(0,1fr)_auto_36px] sm:gap-4 sm:py-[17px]";
+                    const inner = (
+                      <>
+                        <span className={`font-mono text-[12px] font-bold tabular-nums ${gated ? "text-muted-foreground" : "text-muted-foreground group-hover:text-white/80 dark:group-hover:text-band-muted"}`}>
+                          {num}
                         </span>
-                        <span className="mt-1 block text-[12.5px] leading-snug text-muted-foreground group-hover:text-white/75 dark:group-hover:text-band-muted">
-                          {t.tagline ?? t.short}
+                        <span className="min-w-0">
+                          <span className={`block font-display text-[17.5px] font-bold tracking-[-0.02em] text-navy dark:text-secondary-foreground sm:text-[21px] ${gated ? "" : "group-hover:text-white dark:group-hover:text-white"}`}>
+                            {t.name}
+                          </span>
+                          <span className={`mt-1 block text-[12.5px] leading-snug ${gated ? "text-muted-foreground" : "text-muted-foreground group-hover:text-white/75 dark:group-hover:text-band-muted"}`}>
+                            {t.tagline ?? t.short}
+                          </span>
                         </span>
-                      </span>
-                      <span className="hidden rounded-full border border-border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground group-hover:border-white/40 group-hover:text-white/80 dark:group-hover:border-band-muted/45 sm:inline-block">
-                        {CATEGORY_LABEL[t.category]}
-                      </span>
-                      <ArrowRight
-                        className="size-[18px] text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-mint"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  ))}
+                        <span className={`hidden rounded-full border border-border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] sm:inline-block ${gated ? "text-muted-foreground" : "text-muted-foreground group-hover:border-white/40 group-hover:text-white/80 dark:group-hover:border-band-muted/45"}`}>
+                          {CATEGORY_LABEL[t.category]}
+                        </span>
+                        {gated ? (
+                          <GateBadge gate={gate} testId={`tool-index-gate-${t.id}`} />
+                        ) : (
+                          <ArrowRight
+                            className="size-[18px] text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-mint"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </>
+                    );
+                    return gated ? (
+                      <div key={t.id} className={rowClass} data-gate={gate}>
+                        {inner}
+                      </div>
+                    ) : (
+                      <Link key={t.id} href={`/tools/${t.id}`} className={rowClass}>
+                        {inner}
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             );

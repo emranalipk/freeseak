@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import { planRender } from "@/image-studio/rendering/render-plan";
 import { useSelectionStore } from "@/image-studio/selection/selection-store";
+import { traceMaskOutline } from "@/image-studio/selection/outline";
 import {
   ellipseMask,
   lassoMask,
@@ -40,6 +41,8 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
   const active = useSelectionStore((s) => s.active);
   const revision = useSelectionStore((s) => s.revision);
   const draft = useSelectionStore((s) => s.draft);
+  const movePreview = useSelectionStore((s) => s.movePreview);
+  const moveActive = useStudioDoc((s) => s.moveActive);
 
   /* v1.16.06 fix: the ACTIVE generator comes from the document store's
      selectedToolId — the same field the left panel sets. (V1.16.05
@@ -63,6 +66,22 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
       };
     },
     [bitmapRef, plan],
+  );
+
+  /* v1.16.07: the ants follow the REAL region boundary for lasso, wand
+     and brush (the owner's report: they showed the bounds rectangle).
+     The outline walk runs once per selection state and is cached — the
+     marching animation re-projects the cached loops every frame. */
+  const outlineCache = useRef<{ key: string; loops: ReturnType<typeof traceMaskOutline> }>({ key: "", loops: [] });
+  const loopsFor = useCallback(
+    (mask: { data: Uint8Array; width: number; height: number }, rev: number, kind: string) => {
+      const key = `${kind}:${rev}:${mask.width}x${mask.height}`;
+      if (outlineCache.current.key !== key) {
+        outlineCache.current = { key, loops: traceMaskOutline(mask) };
+      }
+      return outlineCache.current.loops;
+    },
+    [],
   );
 
   /* ---- drawing ---- */
@@ -122,6 +141,39 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
 
     /* the committed selection */
     if (active && active.selectedPixels > 0) {
+      if (movePreview) {
+        /* the Move tool's in-flight drag: the region's tint and ants are
+           drawn displaced — the pixels themselves move on release, as one
+           reversible layer */
+        const m = document.createElement("canvas");
+        m.width = active.width;
+        m.height = active.height;
+        const mctx = m.getContext("2d");
+        if (mctx) {
+          const md = mctx.createImageData(active.width, active.height);
+          for (let p = 0; p < active.data.length; p += 1) {
+            md.data[p * 4] = 120;
+            md.data[p * 4 + 1] = 190;
+            md.data[p * 4 + 2] = 255;
+            md.data[p * 4 + 3] = Math.round(active.data[p]! * 0.28);
+          }
+          mctx.putImageData(md, 0, 0);
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(m, movePreview.dx * sx, movePreview.dy * sy, w, h);
+        }
+        for (const loop of loopsFor({ data: active.data, width: active.width, height: active.height }, revision, "move-preview")) {
+          ants((path) => {
+            loop.forEach((pt, i) => {
+              const x = (pt.x + 0.5) * sx + movePreview.dx * sx;
+              const y = (pt.y + 0.5) * sy + movePreview.dy * sy;
+              if (i === 0) path.moveTo(x, y);
+              else path.lineTo(x, y);
+            });
+            path.closePath();
+          });
+        }
+        return;
+      }
       paintMask({ data: active.data, width: active.width, height: active.height });
       const b = active.bounds;
       ants((path) => {
@@ -130,8 +182,16 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
         } else if (active.source === "ellipse") {
           path.ellipse((b.x + b.w / 2) * sx, (b.y + b.h / 2) * sy, (b.w / 2) * sx, (b.h / 2) * sy, 0, 0, Math.PI * 2);
         } else {
-          /* lasso / wand / brush: the honest bounds box */
-          path.rect(b.x * sx, b.y * sy, b.w * sx, b.h * sy);
+          /* lasso / wand / brush: the region's own boundary, every loop */
+          for (const loop of loopsFor({ data: active.data, width: active.width, height: active.height }, revision, "active")) {
+            loop.forEach((pt, i) => {
+              const x = (pt.x + 0.5) * sx;
+              const y = (pt.y + 0.5) * sy;
+              if (i === 0) path.moveTo(x, y);
+              else path.lineTo(x, y);
+            });
+            path.closePath();
+          }
         }
       });
     }
@@ -158,7 +218,7 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
         });
       }
     }
-  }, [active, draft, bitmapRef, plan, doc]);
+  }, [active, draft, movePreview, moveActive, bitmapRef, plan, doc]);
 
   /* draw now + march while a selection exists */
   useEffect(() => {
@@ -183,6 +243,7 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
   /* ---- pointer interaction (only while a selection tool is active) ---- */
   const drag = useRef<{ start: Point; add: boolean } | null>(null);
   const lassoActive = useRef(false);
+  const moveDrag = useRef<{ start: Point } | null>(null);
 
   const modeShift = (e: React.PointerEvent): "add" | "subtract" | null => {
     if (e.altKey) return "subtract";
@@ -191,9 +252,24 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isSelectionTool || !plan || !doc) return;
+    if (!plan || !doc) return;
     const p = toDoc(e);
     if (!p) return;
+    /* ---- v1.16.07: the Move tool — drag the selected region's contents.
+       Without a selection it explains itself instead of drawing. ---- */
+    if (moveActive) {
+      const st = useSelectionStore.getState();
+      if (!st.active || st.active.selectedPixels <= 0) {
+        useStudioDoc.setState({
+          notice: { kind: "info" as const, text: "The Move tool drags a SELECTED region's contents — make a selection first (Rectangle, Ellipse, Lasso, Wand or Brush), then drag.", seq: Date.now() },
+        });
+        return;
+      }
+      e.currentTarget.setPointerCapture(e.pointerId);
+      moveDrag.current = { start: p };
+      return;
+    }
+    if (!isSelectionTool) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const st = useSelectionStore.getState();
     const shiftMode = modeShift(e);
@@ -246,8 +322,16 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isSelectionTool || !plan) return;
+    if (!plan) return;
     const st = useSelectionStore.getState();
+    /* the Move tool's live drag: the offset previews in the overlay */
+    if (moveActive && moveDrag.current) {
+      const p = toDoc(e);
+      if (!p) return;
+      st.setMovePreview({ dx: p.x - moveDrag.current.start.x, dy: p.y - moveDrag.current.start.y });
+      return;
+    }
+    if (!isSelectionTool) return;
     if (selTool === "selection-brush") {
       if (e.buttons === 0) return;
       const p = toDoc(e);
@@ -268,8 +352,20 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
   };
 
   const onPointerUp = (_e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isSelectionTool || !plan) return;
+    if (!plan) return;
     const st = useSelectionStore.getState();
+    /* the Move tool: release commits the drag as ONE reversible layer */
+    if (moveActive && moveDrag.current) {
+      const preview = st.movePreview;
+      const mask = st.active;
+      moveDrag.current = null;
+      st.setMovePreview(null);
+      if (preview && mask && (Math.abs(preview.dx) >= 1 || Math.abs(preview.dy) >= 1)) {
+        useStudioDoc.getState().commitPixelEdit({ kind: "move", dx: Math.round(preview.dx), dy: Math.round(preview.dy) }, { data: mask.data, width: mask.width, height: mask.height });
+      }
+      return;
+    }
+    if (!isSelectionTool) return;
     if (selTool === "selection-brush") {
       st.commitBrush();
       return;
@@ -314,7 +410,7 @@ export function SelectionOverlay({ bitmapRef }: { bitmapRef: React.RefObject<HTM
     return () => window.removeEventListener("keydown", onKey);
   }, [draft]);
 
-  const cursor = selTool === "selection-wand" ? "cell" : selTool ? "crosshair" : "default";
+  const cursor = moveActive ? "move" : selTool === "selection-wand" ? "cell" : selTool ? "crosshair" : "default";
 
   return (
     <canvas

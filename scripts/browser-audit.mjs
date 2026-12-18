@@ -443,6 +443,50 @@ if (AXE_SRC) {
   await browser.close();
 }
 
+/* ---------- 6. the feature gates (v1.16.08): the owner's private preview ----------
+   The release key travels via FREESEAK_OWNER_KEY (never committed); without it
+   the unlock half of the check is skipped and logged. What is ALWAYS checked:
+   a wrong key unlocks nothing, and the address bar never keeps the param. */
+{
+  const OWNER_KEY = process.env.FREESEAK_OWNER_KEY ?? "";
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const gates = {};
+  const chip = () => page.locator('[data-testid="studio-status-owner"]').count();
+
+  await page.goto(`${base}/image-tools?open=definitely-not-the-key`, { waitUntil: "load" });
+  await page.waitForTimeout(700);
+  gates.wrongKeyUnlocksNothing = (await chip()) === 0;
+  gates.urlCleaned = !page.url().includes("open=");
+  if (!gates.wrongKeyUnlocksNothing) hardFail("feature gates: a wrong ?open= key must not unlock the owner preview");
+  if (!gates.urlCleaned) hardFail("feature gates: the private param must be cleaned from the address bar");
+
+  if (OWNER_KEY) {
+    await page.goto(`${base}/image-tools?open=${encodeURIComponent(OWNER_KEY)}`, { waitUntil: "load" });
+    await page.waitForTimeout(900);
+    gates.ownerChipShown = (await chip()) === 1;
+    gates.ownerUrlCleaned = !page.url().includes("open=");
+    await page.goto(`${base}/image-tools`, { waitUntil: "load" });
+    await page.waitForTimeout(600);
+    gates.chipPersistsOnPlainVisit = (await chip()) === 1;
+    await page.goto(`${base}/image-tools?open=off`, { waitUntil: "load" });
+    await page.waitForTimeout(700);
+    gates.offSwitchLocks = (await chip()) === 0;
+    if (!gates.ownerChipShown) hardFail("feature gates: the correct key must show the Owner preview chip");
+    if (!gates.ownerUrlCleaned) hardFail("feature gates: the key must be cleaned from the address bar after unlocking");
+    if (!gates.chipPersistsOnPlainVisit) hardFail("feature gates: the unlocked session must persist across visits");
+    if (!gates.offSwitchLocks) hardFail("feature gates: ?open=off must lock the preview again");
+    console.log(`gates: owner preview — chip ${gates.ownerChipShown ? "shown" : "MISSING"}, persists ${gates.chipPersistsOnPlainVisit ? "yes" : "NO"}, off ${gates.offSwitchLocks ? "locks" : "LEAKS"}`);
+  } else {
+    gates.ownerKeyCheck = "SKIPPED — FREESEAK_OWNER_KEY not set";
+    console.log("gates: owner-key unlock check SKIPPED (set FREESEAK_OWNER_KEY to run it); wrong-key + URL-cleanup verified");
+  }
+  results.featureGates = gates;
+  await ctx.close();
+  await browser.close();
+}
+
 server.close();
 if (jsonOut) {
   writeFileSync(jsonOut, JSON.stringify(results, null, 2));

@@ -4,6 +4,7 @@ import { landingDoors } from "@/lib/doors";
 import { WEDGES } from "@/lib/qr-wedges";
 import { ROUTE_DATES } from "@/lib/route-dates";
 import { SITE_URL } from "@/lib/site";
+import { siteToolGate } from "@/lib/feature-gates";
 
 /**
  * v0.3 — the sitemap Google reads to discover every FreeSeak page.
@@ -34,7 +35,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       page(slug, 0.8, "monthly" as const),
     ),
     page("punjab-registry-costs", 0.9, "monthly"),
-    ...TOOLS.map((t) => page(`tools/${t.id}`, 0.8, "monthly" as const)),
+    /* v1.16.08: the feature gates — a gated tool's page is noindex, so
+       it stays out of the sitemap too (a page that promises something
+       the site cannot yet deliver has no business in Google) */
+    ...TOOLS.filter((t) => siteToolGate(t.id) !== "soon").map((t) => page(`tools/${t.id}`, 0.8, "monthly" as const)),
     /* v1.6.0 (SEO brief Bet A): the five QR use-case landing pages —
        shallow URLs, one entry each, derived from the wedge catalogue */
     ...WEDGES.map((w) => page(w.slug, 0.8, "monthly" as const)),

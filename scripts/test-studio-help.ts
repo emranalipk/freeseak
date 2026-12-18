@@ -211,7 +211,7 @@ check("the Home tab carries the Learn section + recommended tutorials (§12.4)",
 /* 10 — troubleshooting (§10.2) and What's New (§7.8) */
 check("the ten initial troubleshooting topics exist", IMAGE_STUDIO_HELP.troubleshooting.map((t) => t.id), ["ts-open-failed", "ts-too-large", "ts-slow", "ts-preview-stuck", "ts-export-failed", "ts-unsupported-format", "ts-changes-not-saved", "ts-undo", "ts-memory", "ts-quality-changed"]);
 check("troubleshooting articles give practical steps, not generic advice", IMAGE_STUDIO_HELP.troubleshooting.every((t) => t.blocks.some((b) => b.kind === "steps" || b.kind === "list")), true);
-check("What's New covers the recent releases, newest first", IMAGE_STUDIO_HELP.whatsNew.map((w) => w.version), ["1.16.06", "1.16.05", "1.16.04", "1.16.03", "1.16.02", "1.16.01", "1.16.0"]);
+check("What's New covers the recent releases, newest first", IMAGE_STUDIO_HELP.whatsNew.map((w) => w.version), ["1.16.08", "1.16.07", "1.16.06", "1.16.05", "1.16.04", "1.16.03", "1.16.02", "1.16.01", "1.16.0"]);
 check("the FAQ includes the spec's core questions and the project-file one", ["faq-upload", "faq-capability", "faq-metadata", "faq-phone", "faq-fsproj", "faq-quality"].every((id) => IMAGE_STUDIO_HELP.faqs.some((f) => f.id === id)), true);
 
 /* 11 — honesty rules, repo-wide */

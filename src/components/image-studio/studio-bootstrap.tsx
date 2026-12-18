@@ -7,6 +7,12 @@ import { readAutosave, clearAutosave, writeAutosave } from "@/image-studio/persi
 import { recordDoorEvent } from "@/lib/door-events";
 import { parseProjectFile, projectSourceFile, adoptProjectLayers } from "@/image-studio/document/project-file";
 import { serializeProject } from "@/image-studio/document/project-file";
+import { useOwnerMode, readStoredOwnerFlag, writeStoredOwnerFlag, clearStoredOwnerFlag } from "@/image-studio/ui/owner-mode";
+import {
+  isOwnerKey,
+  ownerQueryAction,
+  searchWithoutOwnerParam,
+} from "@/lib/feature-gates";
 
 /**
  * FreeSeak Image Studio — the bootstrap (v1.16.04, the master plan's
@@ -21,6 +27,12 @@ import { serializeProject } from "@/image-studio/document/project-file";
  *     the .fsproj serialization + the source file go to IndexedDB
  *     (throttled to one write per changed revision); on the next visit,
  *     the offer to recover it — through the ordinary openFile path.
+ *
+ * v1.16.08 — the owner's private preview: ?open=<key> + the stored
+ * flag are resolved HERE, before the workspace's door arrival reads
+ * the gates (so an owner's deep link into a gated tool lands open).
+ * The URL is cleaned of the param afterwards — an unlock link is never
+ * left in the address bar to be copied into a chat.
  */
 export function StudioBootstrap() {
   useEffect(() => {
@@ -31,8 +43,35 @@ export function StudioBootstrap() {
       });
     }
 
-    /* 2 — the door funnel: the arrival counts as a landing */
+    /* 0 — the owner's private preview (the feature gates' client side) */
     const search = window.location.search;
+    void (async () => {
+      const owner = useOwnerMode.getState();
+      const stored = readStoredOwnerFlag();
+      if (stored) owner.unlock();
+      const action = ownerQueryAction(search);
+      if (action === "off") {
+        clearStoredOwnerFlag();
+        owner.lock();
+      } else if (action === "attempt") {
+        const candidate = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("open");
+        if (await isOwnerKey(candidate)) {
+          writeStoredOwnerFlag();
+          owner.unlock();
+        } else {
+          owner.lock();
+        }
+      } else if (!stored) {
+        owner.lock();
+      }
+      /* the address bar never carries the unlock param onward */
+      const cleaned = searchWithoutOwnerParam(search);
+      if (cleaned !== search && typeof window.history.replaceState === "function") {
+        window.history.replaceState(null, "", window.location.pathname + cleaned + window.location.hash);
+      }
+    })();
+
+    /* 2 — the door funnel: the arrival counts as a landing */
     if (search.includes("tool=") || search.includes("preset=")) {
       recordDoorEvent(window.location.pathname + search, 0);
     }

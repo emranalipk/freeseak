@@ -60,6 +60,7 @@ import { isAbortError, throwIfAborted } from "@/lib/cancel";
 import { imageErrorMessage } from "@/lib/image-pipeline";
 import { inscribedRect, type CropRect } from "@/lib/crop-straighten";
 import { PREVIEW_EDGE_LADDER, StudioRenderer, type RenderOutput } from "@/image-studio/rendering/render-engine";
+import { encodeRleMask } from "@/image-studio/engines/pixel-edit-engine";
 import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { fitCropRect, workingDimsBefore } from "@/image-studio/rendering/render-plan";
 import { liveSource, studioAssets, type StudioAsset } from "@/image-studio/assets/asset-manager";
@@ -239,6 +240,8 @@ export interface StudioStoreState extends DirtyState {
   notice: StudioNotice | null;
   /** the Hand tool is on (button or held Space): drags pan the picture */
   handActive: boolean;
+  /** v1.16.07 — the Move tool (the bottom bar, next to the Hand) */
+  moveActive: boolean;
   rendering: boolean;
   previewSeq: number;
   renderError: string | null;
@@ -325,6 +328,16 @@ export interface StudioStoreActions {
   /** stop the open in flight; the current document (if any) stays */
   cancelOpen: () => void;
   requestClose: () => void;
+  /** v1.16.07 — the selection actions: erase / fill / gradient / move,
+   *  committed as a reversible pixelEdit layer over the masked region */
+  commitPixelEdit: (
+    _action:
+      | { kind: "erase" }
+      | { kind: "fill"; fill: { kind: "solid" | "gradient"; color: string; colorTo?: string; direction?: "h" | "v" | "diag" | "radial" } }
+      | { kind: "move"; dx: number; dy: number },
+    _mask: { data: Uint8Array; width: number; height: number },
+  ) => void;
+  setMoveActive: (_active: boolean) => void;
   confirmClose: () => void;
   cancelClose: () => void;
   closeDocument: () => void;
@@ -844,7 +857,7 @@ function applyPendingJobPatches(get: () => StudioStore, set: (_partial: Partial<
 
 const idleUi: Pick<
   StudioStoreState,
-  "drafts" | "draftRev" | "cropDraftRect" | "zoom" | "compare" | "selection" | "interaction" | "renderError" | "rendering" | "opening" | "handActive"
+  "drafts" | "draftRev" | "cropDraftRect" | "zoom" | "compare" | "selection" | "interaction" | "renderError" | "rendering" | "opening" | "handActive" | "moveActive"
 > = {
   drafts: {},
   draftRev: 0,
@@ -857,6 +870,7 @@ const idleUi: Pick<
   rendering: false,
   opening: false,
   handActive: false,
+  moveActive: false,
 };
 
 const noDocument: Pick<
@@ -1171,6 +1185,39 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
     },
 
     cancelClose: () => set({ closePrompt: false }),
+
+    moveActive: false,
+    setMoveActive: (moveActive) => set({ moveActive }),
+
+    commitPixelEdit: (action, mask) => {
+      if (!get().document) return;
+      const { runCommand } = get();
+      if (!mask.width || !mask.height) return;
+      let layer: Record<string, unknown>;
+      let label: string;
+      if (action.kind === "erase") {
+        layer = { op: "erase", mask: encodeRleMask(mask.data, mask.width, mask.height) };
+        label = "Delete selection contents";
+      } else if (action.kind === "fill") {
+        layer = { op: "fill", mask: encodeRleMask(mask.data, mask.width, mask.height), fill: action.fill };
+        label = action.fill.kind === "gradient" ? "Fill selection with gradient" : "Fill selection with colour";
+      } else {
+        if (action.dx === 0 && action.dy === 0) return;
+        layer = { op: "move", mask: encodeRleMask(mask.data, mask.width, mask.height), dx: action.dx, dy: action.dy };
+        label = `Move selection ${action.dx > 0 ? "+" : ""}${Math.round(action.dx)}, ${action.dy > 0 ? "+" : ""}${Math.round(action.dy)} px`;
+      }
+      const ok = runCommand((doc) => addLayer(doc, "pixelEdit", layer), label);
+      if (ok) {
+        useSelectionStore.getState().clear("after-pixel-edit");
+        set({
+          notice: {
+            kind: "info" as const,
+            text: `${label} — one reversible layer. Undo reaches it.`,
+            seq: Date.now(),
+          },
+        });
+      }
+    },
 
     closeDocument: () => {
       const s = get();

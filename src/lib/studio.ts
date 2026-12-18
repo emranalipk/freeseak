@@ -27,6 +27,7 @@
  * docs/architecture/platform-and-studio-boundary.md).
  */
 import { CATEGORY_LABEL, CATEGORY_SLUG, TOOLS } from "./tools";
+import { siteToolGate, type FeatureGate } from "./feature-gates";
 
 /** how a tool participates in the Studio in this release */
 export type StudioToolStatus =
@@ -126,6 +127,13 @@ export interface StudioTool extends StudioToolContract {
   icon: string;
   /** the catalogue tagline — shown on tool-status cards (falls back to short) */
   tagline?: string;
+  /**
+   * v1.16.08 — the feature gate (src/lib/feature-gates.ts). The landing
+   * grid reads it like every other entrance: a "soon" tool keeps its
+   * card with a Coming-soon badge and no workspace link; "beta" opens
+   * with a Beta badge.
+   */
+  gate: FeatureGate;
 }
 
 /**
@@ -147,7 +155,7 @@ export function studioImageTools(): StudioTool[] {
     if (!contract) {
       throw new Error(`studio: image tool "${tool.id}" has no Studio contract`);
     }
-    return { ...contract, name: tool.name, short: tool.short, icon: tool.icon, tagline: tool.tagline };
+    return { ...contract, name: tool.name, short: tool.short, icon: tool.icon, tagline: tool.tagline, gate: siteToolGate(tool.id) };
   });
 }
 

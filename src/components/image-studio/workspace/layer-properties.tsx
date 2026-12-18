@@ -173,6 +173,10 @@ function layerSummary(layer: ImageLayer): string {
   switch (layer.type) {
     case "transform":
       return `A ${layer.rotation}° rotation with ${layer.flipH ? "horizontal" : "no horizontal"} and ${layer.flipV ? "vertical" : "no vertical"} flips.`;
+    case "pixelEdit": {
+      const action = layer.op === "erase" ? "deleted the selection's contents" : layer.op === "fill" ? "filled the selection" : "moved the selection contents";
+      return `A selection action — ${action}; one reversible layer Undo reaches.`;
+    }
     case "crop":
       return `A crop at ${Math.round(layer.rect.x)}, ${Math.round(layer.rect.y)} of ${Math.round(layer.rect.w)} × ${Math.round(layer.rect.h)} px${layer.straightenDeg ? `, straightened ${layer.straightenDeg}°` : ""}.`;
     case "tone": {
@@ -207,6 +211,8 @@ function owningToolName(type: ImageLayer["type"]): string {
       return "Retouch";
     case "privacy":
       return "Privacy Guard";
+    case "pixelEdit":
+      return "Selection";
     case "resize":
       return "Resize";
   }
@@ -226,6 +232,8 @@ function layerIdToToolId(type: ImageLayer["type"]): string {
       return "retouch-image";
     case "privacy":
       return "privacy-guard";
+    case "pixelEdit":
+      return "selection-rectangle";
     case "resize":
       return "resize-image";
   }

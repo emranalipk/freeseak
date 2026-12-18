@@ -53,6 +53,9 @@ interface SelectionStore {
   active: ActiveSelection | null;
   mode: SelectionMode;
   draft: SelectionDraft | null;
+  /** the Move tool's in-flight offset (document px) — the overlay draws
+      the region displaced while the drag is live */
+  movePreview: { dx: number; dy: number } | null;
   /* tool settings (the right panel binds them; Auto-first defaults) */
   wandTolerance: number;
   wandContiguous: boolean;
@@ -67,6 +70,7 @@ interface SelectionStore {
   revision: number;
 
   setMode: (_mode: SelectionMode) => void;
+  setMovePreview: (_preview: { dx: number; dy: number } | null) => void;
   setWandTolerance: (_v: number) => void;
   setWandContiguous: (_v: boolean) => void;
   setLassoSmoothing: (_v: number) => void;
@@ -107,6 +111,7 @@ export const useSelectionStore = create<SelectionStore>((set, get) => ({
   active: null,
   mode: "replace",
   draft: null,
+  movePreview: null,
   wandTolerance: 32,
   wandContiguous: true,
   lassoSmoothing: 2,
@@ -118,6 +123,7 @@ export const useSelectionStore = create<SelectionStore>((set, get) => ({
   revision: 0,
 
   setMode: (mode) => set({ mode }),
+  setMovePreview: (movePreview) => set({ movePreview }),
   setWandTolerance: (wandTolerance) => set({ wandTolerance }),
   setWandContiguous: (wandContiguous) => set({ wandContiguous }),
   setLassoSmoothing: (lassoSmoothing) => set({ lassoSmoothing }),

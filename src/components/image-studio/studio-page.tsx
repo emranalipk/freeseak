@@ -5,6 +5,7 @@ import { StudioBootstrap } from "./studio-bootstrap";
 import { CATEGORY_SLUG } from "@/lib/tools";
 import { studioImageTools } from "@/lib/studio";
 import { SITE_URL } from "@/lib/site";
+import { GateBadge } from "@/components/site/gate-badge";
 
 /**
  * The Image Studio entity page (v1.15.02 — the owner's placement rule,
@@ -102,16 +103,36 @@ export function StudioPage() {
           The eleven tools in the Studio
         </h2>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {tools.map((t) => (
-            <li key={t.id} className="rounded-xl border border-border bg-card px-4 py-3">
-              <Link href={`/tools/${t.id}`} className="block text-[13.5px] font-bold text-primary underline-offset-2 hover:underline">
-                {t.name}
-              </Link>
-              <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted-foreground">
-                {t.studioLine}
-              </span>
-            </li>
-          ))}
+          {tools.map((t) => {
+            /* v1.16.08 — the feature gates: a "soon" tool keeps its card
+               with an honest Coming-soon badge; the card does not link
+               into a workspace that cannot yet deliver the tool */
+            const gated = t.gate === "soon";
+            const body = (
+              <>
+                <span className="flex items-center justify-between gap-2">
+                  <span className={`text-[13.5px] font-bold underline-offset-2 ${gated ? "text-foreground" : "text-primary group-hover:underline"}`}>
+                    {t.name}
+                  </span>
+                  <GateBadge gate={t.gate} testId={`studio-landing-gate-${t.id}`} />
+                </span>
+                <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted-foreground">
+                  {t.studioLine}
+                </span>
+              </>
+            );
+            return gated ? (
+              <li key={t.id} className="rounded-xl border border-border bg-card px-4 py-3 opacity-80" data-gated="soon">
+                {body}
+              </li>
+            ) : (
+              <li key={t.id} className="group rounded-xl border border-border bg-card px-4 py-3">
+                <Link href={`/tools/${t.id}`} className="block">
+                  {body}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
 
         <h2 className="mt-9 font-display text-[19px] font-extrabold text-foreground">

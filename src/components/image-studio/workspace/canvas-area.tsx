@@ -34,7 +34,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
+import { Move,
   Columns2,
   Expand,
   Grid3x3,
@@ -50,6 +50,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { useStudioDoc, type ZoomState } from "@/image-studio/document/document-store";
 import { liveSource } from "@/image-studio/assets/asset-manager";
 import { planRender, type RenderPlan } from "@/image-studio/rendering/render-plan";
@@ -95,6 +96,8 @@ export function CanvasArea({
   const rendering = useStudioDoc((s) => s.rendering);
   const handActive = useStudioDoc((s) => s.handActive);
   const setHandActive = useStudioDoc((s) => s.setHandActive);
+  const moveActive = useStudioDoc((s) => s.moveActive);
+  const setMoveActive = useStudioDoc((s) => s.setMoveActive);
   const leftOpen = useStudioDoc((s) => s.leftOpen);
   const rightOpen = useStudioDoc((s) => s.rightOpen);
   const toggleLeft = useStudioDoc((s) => s.toggleLeft);
@@ -239,6 +242,19 @@ export function CanvasArea({
   /* Space switches to the Hand while held (Photoshop's shortcut) */
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      /* v1.16.07 — the owner's report: "when I select any thing and press
+         deleted button, nothing happened". Delete/Backspace now erases the
+         selection's contents (one reversible pixelEdit layer), exactly the
+         panel's Delete button. */
+      if ((e.key === "Delete" || e.key === "Backspace") && !e.repeat && !typingIn(e.target)) {
+        const st = useSelectionStore.getState();
+        const sel = st.active;
+        if (sel && sel.selectedPixels > 0) {
+          e.preventDefault();
+          useStudioDoc.getState().commitPixelEdit({ kind: "erase" }, { data: sel.data, width: sel.width, height: sel.height });
+        }
+        return;
+      }
       if (e.code !== "Space" || e.repeat || typingIn(e.target)) return;
       e.preventDefault();
       useStudioDoc.getState().setHandActive(true);
@@ -623,6 +639,19 @@ export function CanvasArea({
           >
             <Hand className="size-3.5" aria-hidden />
             Hand
+          </PillButton>
+          {/* v1.16.07 — the Move tool: drags the SELECTED REGION's contents
+              (Photoshop's Move on a flat document). Needs a selection. */}
+          <PillButton
+            onClick={() => {
+              setMoveActive(!moveActive);
+              if (!moveActive) setHandActive(false);
+            }}
+            ariaLabel="Move tool — drag to move the selected area's contents"
+            active={moveActive}
+          >
+            <Move className="size-3.5" aria-hidden />
+            Move
           </PillButton>
           <PillButton
             onClick={() => zoomTo({ mode: "fit" })}

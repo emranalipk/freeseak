@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageSection, StaticPage } from "./static-page";
 import { ToolIcon } from "./tool-icon";
+import { GateBadge } from "./gate-badge";
 import {
   CATEGORY_COPY,
   CATEGORY_LABEL,
@@ -8,7 +9,34 @@ import {
   TOOLS,
   type CategoryId,
 } from "@/lib/tools";
+import { siteToolGate, type FeatureGate } from "@/lib/feature-gates";
 import { SITE_URL } from "@/lib/site";
+
+/**
+ * the category card's inner content, shared by the open and the gated
+ * variant (v1.16.08) — icon, name, one-liner, and the gate badge when
+ * one is due
+ */
+function ToolIconWithBadge({ icon, name, tagline, gate }: { icon: string; name: string; tagline: string; gate: FeatureGate }) {
+  return (
+    <>
+      <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-secondary">
+        <ToolIcon icon={icon} className="size-[18px] text-primary" />
+      </span>
+      <span className="min-w-0">
+        <span className="flex items-center gap-2">
+          <span className={`block text-[14px] font-bold underline-offset-2 ${gate === "soon" ? "text-foreground" : "text-primary hover:underline"}`}>
+            {name}
+          </span>
+          <GateBadge gate={gate} />
+        </span>
+        <span className="mt-0.5 block text-[13px] leading-relaxed">
+          {tagline}
+        </span>
+      </span>
+    </>
+  );
+}
 
 /**
  * v1.1.0 — shared shell for the category landing pages (/pdf-tools,
@@ -58,29 +86,29 @@ export function CategoryPage({ category }: { category: CategoryId }) {
         <PageSection heading="The tools in this category">
           <p>{copy.detail}</p>
           <ul className="mt-1 grid gap-2.5 sm:grid-cols-2">
-            {tools.map((t) => (
-              <li
-                key={t.id}
-                className="rounded-xl border border-border bg-background px-4 py-3 transition-colors hover:border-primary/40"
-              >
-                <Link
-                  href={`/tools/${t.id}`}
-                  className="flex items-start gap-3"
+            {tools.map((t) => {
+              /* v1.16.08 — the feature gates: a gated tool keeps its card
+                 with the honest badge; a "soon" card is not a link */
+              const gate = siteToolGate(t.id);
+              const gated = gate === "soon";
+              return (
+                <li
+                  key={t.id}
+                  className={`rounded-xl border border-border bg-background px-4 py-3 transition-colors ${gated ? "opacity-80" : "hover:border-primary/40"}`}
+                  data-gate={gate}
                 >
-                  <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-secondary">
-                    <ToolIcon icon={t.icon} className="size-[18px] text-primary" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-bold text-primary underline-offset-2 hover:underline">
-                      {t.name}
+                  {gated ? (
+                    <span className="flex items-start gap-3">
+                      <ToolIconWithBadge icon={t.icon} name={t.name} tagline={t.tagline ?? t.short} gate={gate} />
                     </span>
-                    <span className="mt-0.5 block text-[13px] leading-relaxed">
-                      {t.tagline ?? t.short}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
+                  ) : (
+                    <Link href={`/tools/${t.id}`} className="flex items-start gap-3">
+                      <ToolIconWithBadge icon={t.icon} name={t.name} tagline={t.tagline ?? t.short} gate={gate} />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </PageSection>
 

@@ -27,8 +27,10 @@ import { useStudioDoc, type StudioJob, type JobPatches } from "@/image-studio/do
 import { imageToolById } from "@/image-studio/registry/tool-registry";
 import { jobPresetById, presetsDeclaringParam, type JobPresetDef } from "@/image-studio/registry/job-presets";
 import { doorQueryFromSearch, liveDoors, type DoorDef, type ParsedDoorQuery } from "@/lib/doors";
+import { gateAllows, studioToolGate } from "@/lib/feature-gates";
+import { ownerUnlocked } from "@/image-studio/ui/owner-mode";
 
-export type DoorApplyResult = { ok: true } | { ok: false; reason: "tool" | "preset" | "param" };
+export type DoorApplyResult = { ok: true } | { ok: false; reason: "tool" | "preset" | "param" | "gate" };
 
 export interface DoorApplyInput {
   doorId: string;
@@ -79,6 +81,13 @@ function patchesFor(preset: JobPresetDef | null, params: Record<string, string>)
 export function applyJobToStudio(input: DoorApplyInput): DoorApplyResult {
   const tool = imageToolById(input.toolId);
   if (!tool) return { ok: false, reason: "tool" };
+  /* the feature gates (v1.16.08): a deep link cannot open a tool the
+     gates hold back — the arrival falls back to the studio as it is,
+     with a gentle notice (the caller's "gate" case), never a broken
+     page. The owner's unlocked preview passes. */
+  if (!gateAllows(studioToolGate(input.toolId), ownerUnlocked())) {
+    return { ok: false, reason: "gate" };
+  }
   const { preset, declared } = resolvePreset(input.toolId, input.presetId, input.params);
   if (declared && !preset) return { ok: false, reason: "preset" };
   /* every param must be declared by the preset and hold a valid value */

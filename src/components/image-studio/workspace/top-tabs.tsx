@@ -21,6 +21,8 @@
 import { STUDIO_TABS, type StudioTabId } from "@/image-studio/registry/studio-tabs";
 import { imageToolsForTab } from "@/image-studio/registry/tool-registry";
 import { useStudioDoc } from "@/image-studio/document/document-store";
+import { gateAllows, studioToolGate } from "@/lib/feature-gates";
+import { ownerUnlocked } from "@/image-studio/ui/owner-mode";
 import { HelpTooltip } from "@/components/help/help-tooltip";
 import { StudioTabIcon } from "./tool-icon-map";
 
@@ -71,7 +73,24 @@ export function TopTabs() {
             <button
               type="button"
               aria-current={active ? "page" : undefined}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                setActiveTab(tab.id);
+                /* v1.16.07 — the owner: "I am litterely unable to find Auto
+                   Tune… then how the user will find them?" Landing on a tab
+                   now selects that area's FIRST WORKING TOOL, so the left
+                   panel and its settings are never empty — the Enhance tab
+                   opens straight onto Auto Tune & Enhance. */
+                if (tab.id !== "home" && tab.id !== "layers") {
+                  /* v1.16.08 — the auto-select lands on the first tool the
+                     feature gates OPEN for this visitor: a gated tool is
+                     never auto-selected (the owner's preview counts). */
+                  const tools = imageToolsForTab(tab.id).filter((t) => gateAllows(studioToolGate(t.id), ownerUnlocked()));
+                  const cur = useStudioDoc.getState().selectedToolId;
+                  if (tools.length > 0 && !tools.some((t) => t.id === cur)) {
+                    useStudioDoc.getState().selectTool(tools[0]!.id);
+                  }
+                }
+              }}
               title={tab.description}
               className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[11px] px-3 py-2 text-[12.5px] font-semibold transition ${
                 active
