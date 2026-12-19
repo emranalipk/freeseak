@@ -50,6 +50,12 @@ export interface SlimTool {
 export const SEARCH_INDEX: SlimTool[] = [
 ${body}
 ];
+
+/** the slim half of the catalogue's getTool — enough for chips, rows
+ *  and grids; the full record stays server-side */
+export function getSlimTool(id: string): SlimTool | undefined {
+  return SEARCH_INDEX.find((t) => t.id === id);
+}
 `;
 
 writeFileSync("src/lib/search-index.ts", file);

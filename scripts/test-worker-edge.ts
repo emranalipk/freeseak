@@ -80,12 +80,12 @@ function makeEnv(opts: { failFor?: Set<string>; redirectStaging?: string } = {})
   return { env: env as unknown as { ASSETS: { fetch: (_r: Request) => Promise<Response> }; REDIRECT_STAGING?: string }, calls };
 }
 
-function req(host: string, path: string, opts: { method?: string; country?: string; ua?: string; cookie?: string } = {}) {
+function req(host: string, path: string, opts: { method?: string; country?: string; ua?: string; cookie?: string; scheme?: string } = {}) {
   const headers = new Headers();
   if (opts.country) headers.set("CF-IPCountry", opts.country);
   if (opts.ua) headers.set("User-Agent", opts.ua);
   if (opts.cookie) headers.set("Cookie", opts.cookie);
-  return new Request(`https://${host}${path}`, { method: opts.method ?? "GET", headers });
+  return new Request(`${opts.scheme ?? "https"}://${host}${path}`, { method: opts.method ?? "GET", headers });
 }
 
 const PROD = "freeseak.com";
@@ -118,6 +118,35 @@ console.log("A. canonical hostname (www → apex 301, every route)");
   const resTools = await edgeGuard.fetch(req(WWW, "/tools", { ua: UA }), env);
   check("www /tools → 301", resTools.status, 301);
   check("www /tools → path preserved", resTools.headers.get("Location"), "https://freeseak.com/tools");
+}
+
+/* ==================== A2. the plain-text scheme closes (v1.16.09) ==========
+   Google had indexed http:// copies of several pages. The canonical
+   hostname arriving over http:// must 301 to the same path on the
+   canonical https origin — one hop, path + query preserved — and never
+   serve the page. http://www goes to the apex https URL in ONE hop. */
+console.log("A2. http:// → https:// 301 (canonical + www hosts, every audited route)");
+{
+  const { env } = makeEnv();
+  for (const path of ["/", "/guides", "/punjab-registry-costs", "/tools/punjab-registry-estimator", "/tools/organize-pdf-pages", "/tools/merge-pdf"]) {
+    const res = await edgeGuard.fetch(req(PROD, path, { ua: UA, scheme: "http" }), env);
+    check(`http://freeseak.com${path} → 301`, res.status, 301);
+    check(`http://freeseak.com${path} → one hop to https, path preserved`, res.headers.get("Location"), `https://freeseak.com${path}`);
+  }
+  const resQuery = await edgeGuard.fetch(req(PROD, "/tools/compress-image?kb=50", { ua: UA, scheme: "http" }), env);
+  check("http with query → 301", resQuery.status, 301);
+  check("http with query → query preserved", resQuery.headers.get("Location"), "https://freeseak.com/tools/compress-image?kb=50");
+  const resWwwHttp = await edgeGuard.fetch(req(WWW, "/punjab-registry-costs", { ua: UA, scheme: "http" }), env);
+  check("http://www → 301", resWwwHttp.status, 301);
+  check("http://www → one hop straight to https apex, path preserved", resWwwHttp.headers.get("Location"), "https://freeseak.com/punjab-registry-costs");
+  const resHead = await edgeGuard.fetch(req(PROD, "/guides", { method: "HEAD", scheme: "http" }), env);
+  check("http HEAD request redirects too (no body served)", resHead.status, 301);
+  /* no redirect loop: the https:// location must be https */
+  const resHttps = await edgeGuard.fetch(req(PROD, "/punjab-registry-costs", { ua: UA }), env);
+  check("https canonical request is NOT redirected (loop impossible)", resHttps.status, 200);
+  const resHomeHttp = await edgeGuard.fetch(req(PROD, "/", { country: "PK", ua: UA, scheme: "http" }), env);
+  check("http homepage with PK country redirects before any variant selection", resHomeHttp.status, 301);
+  check("http homepage redirect → canonical https origin", resHomeHttp.headers.get("Location"), "https://freeseak.com/");
 }
 
 /* ==================== B. staging / non-canonical hosts ===================== */

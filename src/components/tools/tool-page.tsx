@@ -57,12 +57,17 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
   const studioTool = imageToolById(tool.id);
   const studioDoors = doorsForTool("image", tool.id);
 
+  /* v1.16.09 — the automatic "Keep going" picks never repeat a tool the
+     catalogue's `links` already cover (the PDF cluster links its own
+     members with descriptive anchors; the auto block then fills with
+     OTHER same-category tools instead of duplicating a link) */
+  const linkedHrefs = new Set((tool.links ?? []).map((l) => l.href.split("?")[0]));
   const related = [
     ...TOOLS.filter(
-      (t) => t.id !== tool.id && t.category === tool.category,
+      (t) => t.id !== tool.id && t.category === tool.category && !linkedHrefs.has(`/tools/${t.id}`),
     ),
     ...TOOLS.filter(
-      (t) => t.id !== tool.id && t.category !== tool.category,
+      (t) => t.id !== tool.id && t.category !== tool.category && !linkedHrefs.has(`/tools/${t.id}`),
     ),
   ].slice(0, 3);
 
@@ -239,11 +244,13 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
       ))}
 
       {/* v1.6.0: keyword-bearing internal links (use-case landing pages,
-          companion tools) — rendered as chips after the guide */}
+          companion tools) — rendered as chips after the guide.
+          v1.16.09: the heading is catalogue-driven — the PDF cluster's
+          five tools name their section "Related PDF tools" */}
       {tool.links && tool.links.length > 0 && (
         <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
           <h2 className="mb-3 font-display text-[15px] font-bold text-foreground">
-            Keep exploring
+            {tool.linksHeading ?? "Keep exploring"}
           </h2>
           <div className="flex flex-wrap gap-2">
             {tool.links.map((l) => (

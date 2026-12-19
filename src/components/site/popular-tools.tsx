@@ -59,7 +59,14 @@ export function PopularTools({ region = "global" }: { region?: "global" | "pk" }
                 Estimate the full cost of a Punjab property transfer — stamp
                 duty, PLRA and mutation fees, and the FBR 236K/236C taxes at
                 filer or non-filer rates — in English or اردو, before you
-                visit the sub-registrar.
+                visit the sub-registrar. Not sure what goes into the bill?{" "}
+                <Link
+                  href="/punjab-registry-costs"
+                  className="font-semibold text-primary underline decoration-primary/50 underline-offset-2"
+                >
+                  The full Punjab registry costs breakdown
+                </Link>{" "}
+                explains every fee, with worked examples for Rs. 10 and 50 lakh plots.
               </p>
             )}
           </div>

@@ -69,6 +69,9 @@ export interface ToolDef {
   guide?: { h: string; p: string[] }[];
   /** v1.6.0: internal links rendered as chips after the guide sections */
   links?: { href: string; label: string }[];
+  /** v1.16.09: the links section's heading — defaults to "Keep exploring";
+   *  the PDF cluster uses "Related PDF tools" so the section names itself */
+  linksHeading?: string;
 }
 
 
@@ -234,6 +237,13 @@ export const TOOLS: ToolDef[] = [
     id: "edit-pdf",
     name: "Edit PDF",
     seoTitle: "Edit PDF Online Free — Add Text, Sign, OCR",
+    linksHeading: "Related PDF tools",
+    links: [
+      { href: "/tools/organize-pdf-pages", label: "Rearrange PDF pages" },
+      { href: "/tools/merge-pdf", label: "Merge PDF files free" },
+      { href: "/tools/split-pdf", label: "Split a PDF into pages" },
+      { href: "/tools/watermark-pdf", label: "Watermark a PDF free" },
+    ],
     short:
       "Edit PDF files free online — real text (Urdu in Nastaleeq too), sign, white-out, highlight, draw, fill forms, OCR scans. No sign-up, nothing uploaded.",
     tagline: "Rewrite text, sign, redact — even OCR a scanned page.",
@@ -279,6 +289,13 @@ export const TOOLS: ToolDef[] = [
     id: "merge-pdf",
     name: "Merge PDF",
     seoTitle: "Merge PDF Files Online Free — No Upload",
+    linksHeading: "Related PDF tools",
+    links: [
+      { href: "/tools/organize-pdf-pages", label: "Rearrange PDF pages" },
+      { href: "/tools/split-pdf", label: "Split a PDF into pages" },
+      { href: "/tools/watermark-pdf", label: "Watermark a PDF free" },
+      { href: "/tools/edit-pdf", label: "Edit PDF text, sign & OCR" },
+    ],
     short:
       "Merge PDF files free online — combine any number of PDFs into one document, set the order visually, download instantly. No sign-up, nothing uploaded.",
     tagline: "Stitch any number of files into one, in your order.",
@@ -320,7 +337,14 @@ export const TOOLS: ToolDef[] = [
   {
     id: "split-pdf",
     name: "Split PDF",
-    seoTitle: "Split PDF Pages Online — Extract Some or All",
+    seoTitle: "Split PDF Pages Free — Extract or Separate",
+    linksHeading: "Related PDF tools",
+    links: [
+      { href: "/tools/organize-pdf-pages", label: "Rearrange PDF pages" },
+      { href: "/tools/merge-pdf", label: "Merge PDF files free" },
+      { href: "/tools/watermark-pdf", label: "Watermark a PDF free" },
+      { href: "/tools/edit-pdf", label: "Edit PDF text, sign & OCR" },
+    ],
     short:
       "Split PDF pages online free — extract chosen pages into a new PDF, or break a document into separate files per page or range. No sign-up, nothing uploaded.",
     tagline: "Pull the pages you need or cut one file into many.",
@@ -431,7 +455,14 @@ export const TOOLS: ToolDef[] = [
   {
     id: "organize-pdf-pages",
     name: "Organize PDF Pages",
-    seoTitle: "Organize PDF Pages Online — Reorder & Rotate",
+    seoTitle: "Organize PDF Pages Free — Reorder, No Upload",
+    linksHeading: "Related PDF tools",
+    links: [
+      { href: "/tools/merge-pdf", label: "Merge PDF files free" },
+      { href: "/tools/split-pdf", label: "Split a PDF into pages" },
+      { href: "/tools/watermark-pdf", label: "Watermark a PDF free" },
+      { href: "/tools/edit-pdf", label: "Edit PDF text, sign & OCR" },
+    ],
     short:
       "Reorder, rotate and delete PDF pages visually — drag live page thumbnails into place and save. Free PDF organizer, no sign-up, nothing uploaded.",
     tagline: "Drag, rotate, delete — reorder in seconds.",
@@ -505,7 +536,14 @@ export const TOOLS: ToolDef[] = [
   {
     id: "watermark-pdf",
     name: "Watermark PDF",
-    seoTitle: "Add a Watermark to a PDF Online — Text",
+    seoTitle: "Watermark a PDF Free Online — Text Watermark",
+    linksHeading: "Related PDF tools",
+    links: [
+      { href: "/tools/organize-pdf-pages", label: "Rearrange PDF pages" },
+      { href: "/tools/merge-pdf", label: "Merge PDF files free" },
+      { href: "/tools/split-pdf", label: "Split a PDF into pages" },
+      { href: "/tools/edit-pdf", label: "Edit PDF text, sign & OCR" },
+    ],
     short:
       "Add a text watermark to a PDF free — DRAFT or CONFIDENTIAL at any angle, colour and opacity, with a live preview. No sign-up, nothing uploaded.",
     tagline: "Stamp text across every page — tiled, live preview.",
@@ -1139,6 +1177,10 @@ export const TOOLS: ToolDef[] = [
     short:
       "Free land-unit converter for Pakistan: marla, kanal, square feet, gaz (sq yd), sq m and acres — with the honest split between the Punjab marla (272.25 sq ft) and the standard 225.",
     tagline: "Marla, kanal, gaz and sq ft — both marla values.",
+    links: [
+      { href: "/tools/punjab-registry-estimator", label: "Estimate registry costs for your plot" },
+      { href: "/punjab-registry-costs", label: "Punjab registry expenses explained" },
+    ],
     category: "calc",
     icon: "landmark",
     keywords:
@@ -1206,17 +1248,17 @@ export const TOOLS: ToolDef[] = [
   {
     id: "punjab-registry-estimator",
     name: "Punjab Registry Estimator",
-    seoTitle: "Punjab Registry Estimator — Challan & 236K Tax",
+    seoTitle: "Punjab Registry Estimator / Calculator — 236K & PLRA",
     short:
-      "Punjab property registry fee calculator — estimate stamp duty, PLRA, mutation and FBR taxes (236K/236C) before you register. Free, private, English & اردو.",
+      "Punjab registry calculator & estimator — stamp duty, PLRA, mutation and FBR 236K/236C, filer or non-filer. Free, private, English & اردو.",
     tagline: "Registry costs before you reach the sub-registrar.",
     hideHeaderShort: true,
     category: "calc",
     icon: "landmark",
     keywords:
-      "punjab registry calculator registry fee calculator pakistan stamp duty calculator punjab property registry fees stamp duty 1 percent plra fee mutation fee intkaal registry expenses property transfer charges punjab registry cost estimator fbr 236k 236c filer non filer buyer seller withholding tax gift deed registry charges legal heir gift registry fee fard moqa kanal marla calculator registry area to value registry estimate urdu registry calculator zameen registry fees",
+      "punjab registry calculator registry fee calculator pakistan stamp duty calculator punjab property registry fees stamp duty 1 percent plra fee mutation fee intkaal registry expenses property transfer charges punjabi registry cost calculator punjab registry cost estimator fbr 236k 236c filer non filer buyer seller withholding tax gift deed registry charges legal heir gift registry fee fard moqa kanal marla calculator registry area to value registry estimate urdu registry calculator zameen registry fees registry kharcha",
     intro:
-      "Know your registry bill before you reach the sub-registrar. Enter the land and construction values (or let the built-in kanal/marla area calculator do it from the plot size and your rate), pick urban or rural, conveyance or gift, and list every buyer and seller with their share and filer status. The estimator then breaks down the complete 32-A challan — stamp duty, district council fee, PLRA fee, BOR, mutation — plus each person's FBR withholding (236K for buyers, 236C for sellers) at their exact filer or non-filer rate, the other expenses you add yourself, and how much a non-filer would save by becoming a filer. Special cases are covered: a gift to a legal heir pays a fixed Rs. 4,200 in 32-A fees (urban or rural, whatever the property value), and FBR taxes are skipped where the law skips them. Every rate lives in one editable file and the results always show the effective date. It works in English and اردو, exports to PDF, image, print or WhatsApp with your own firm header — and like every FreeSeak tool, it runs entirely on your device.",
+      "Know your registry bill before you reach the sub-registrar. Enter the land and construction values (or let the built-in kanal/marla area calculator do it from the plot size and your rate), pick urban or rural, conveyance or gift, and list every buyer and seller with their share and filer status. The estimator then breaks down the complete 32-A challan — stamp duty, district council fee, PLRA fee, BOR, mutation — plus each person's FBR withholding (236K for buyers, 236C for sellers) at their exact filer or non-filer rate, the other expenses you add yourself, and how much a non-filer would save by becoming a filer. Special cases are covered: a gift to a legal heir pays a fixed Rs. 4,200 in 32-A fees (urban or rural, whatever the property value), and FBR taxes are skipped where the law skips them. Rates updated: December 2026 (rate set effective Nov 2026 — the date is printed under every result). Registry ka poora kharcha — stamp duty, PLRA fee aur mutation charges — yahin calculate karein, phir breakdown PDF, image ya WhatsApp par bhej dein. Every rate lives in one editable file, it works in English and اردو, exports with your own firm header — and like every FreeSeak tool, it runs entirely on your device.",
     howTo: [
       "Enter the land value and construction value — or click the ruler button and convert the plot from kanals and marlas at your rate per marla.",
       "Choose urban or rural, conveyance or gift deed, and constructed or non-constructed property; for gifts, say whether the receiver is a legal heir.",
@@ -1225,8 +1267,16 @@ export const TOOLS: ToolDef[] = [
     ],
     faq: [
       {
+        q: "Registry kharcha kitna hoga — can I see it before visiting the office?",
+        a: "Yes — that is exactly what this calculator is for. Fill in the property value (DC rate), urban or rural, sale or gift, and each party's share and filer status; the full bill appears on screen before you go: 32-A challan fees, FBR 236K/236C per person, and the filer-vs-non-filer difference. Export the PDF and carry it to the sub-registrar or your document writer.",
+      },
+      {
         q: "How is stamp duty calculated in Punjab?",
         a: "For a constructed property it is 1% of the total value plus 2% of the land value, plus a small base fee (Rs. 500 up to Rs. 5 lakh, Rs. 1,000 above). Non-constructed property pays 1% of the total value plus the same base fee. A gift to a legal heir is the special case: no stamp duty at all — a fixed Rs. 4,200 in 32-A fees (urban or rural, at any value).",
+      },
+      {
+        q: "What is the PLRA fee on my property value?",
+        a: "The PLRA charges a Rs. 3,600 base, then Rs. 100 for every full Rs. 100,000 of value above Rs. 36 lakh — so a Rs. 50 lakh plot pays Rs. 5,000 and a Rs. 10 lakh plot pays only the Rs. 3,600 base. Enter your value and the tool shows your exact PLRA line; on a gift to a legal heir it stays at the Rs. 3,600 base no matter the value.",
       },
       {
         q: "What are the FBR taxes 236K and 236C?",
@@ -1240,6 +1290,9 @@ export const TOOLS: ToolDef[] = [
         q: "Does the calculator work in Urdu?",
         a: "Yes — toggle to اردو at the top of the tool and the entire interface switches, rendered in proper Nastaliq (Jameel Noori Nastaleeq, loaded only when you need it). PDF, image, print and WhatsApp exports come out in whichever language you are using, with your firm's name and details on the header if you set them in My Profile.",
       },
+    ],
+    links: [
+      { href: "/punjab-registry-costs", label: "See the full Punjab registry costs breakdown" },
     ],
   },
   {

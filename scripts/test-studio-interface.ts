@@ -260,7 +260,7 @@ const gateOffenders: string[] = [];
   };
   gateScan(uiDir);
 }
-check("the studio lib layer's browser storage is exactly the four established modules (settings, core storage, autosave, and v1.16.08's owner-session flag)", gateOffenders, ["src/image-studio/ui/owner-mode.ts", "src/image-studio/persistence/autosave.ts", "src/image-studio/core/storage.ts", "src/image-studio/core/settings.ts"]);
+check("the studio lib layer's browser storage is exactly the four established modules (settings, core storage, autosave, and v1.16.08's owner-session flag)", [...gateOffenders].sort(), ["src/image-studio/ui/owner-mode.ts", "src/image-studio/persistence/autosave.ts", "src/image-studio/core/storage.ts", "src/image-studio/core/settings.ts"].sort());
 check("the layout prefs store layout and guidance facts only (never the document or photos)", (() => {
   const prefs = src("src/components/image-studio/workspace/workspace-prefs.ts");
   /* the FIELD names of the persisted shape — the privacy contract */

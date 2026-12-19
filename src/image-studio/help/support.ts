@@ -282,6 +282,15 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.09",
+    date: "2026-12-19",
+    highlights: [
+      "Search-position fixes from your Search Console data: the site now 301-redirects every plain http:// address to the same page on https://freeseak.com in one hop (the edge worker closes the scheme; www already redirected), so the http copies of the guides, the registry pages and the PDF tools stop splitting ranking signals.",
+      "The Punjab registry cluster stops competing with itself: the costs guide now leads with \"Punjab Registry Expenses 2026-27\", carries a complete fee table (every charge + who pays, read live from the rates file), two worked examples (Rs. 10 lakh and Rs. 50 lakh) computed by the estimator's own engine at build time, a filer-vs-non-filer section with Roman Urdu, and the engine-verified Rs. 4,200 gift-to-legal-heir total; the estimator page answers with calculator-focused title/meta, an Urdu intro line and a back-link to the guide.",
+      "The PDF cluster cross-links properly: organize, merge, split, watermark and edit PDF pages now carry a visible \"Related PDF tools\" section with descriptive anchors, and organize-pdf-pages gets the search-focused title (\"Organize PDF Pages Free — Reorder, No Upload\"). No rates, tools, analytics or design were touched.",
+    ],
+  },
+  {
     version: "1.16.08",
     date: "2026-12-17",
     highlights: [

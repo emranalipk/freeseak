@@ -18,6 +18,9 @@
  *           NOT treated as canonical (it is redirected).
  *   Step 2  www.freeseak.com → 301 to https://freeseak.com preserving
  *           path and query, on every route including "/" and /index.html.
+ *   Step 2b (v1.16.09) the canonical host over plain http:// → 301 to the
+ *           same path on https://freeseak.com (Google had indexed http://
+ *           copies of several pages, splitting ranking signals).
  *   Step 3  Every non-canonical host (workers.dev, previews, localhost):
  *           NO country selection and NO Pakistan variant through the
  *           homepage branch. Optional REDIRECT_STAGING=yes 301 for
@@ -104,6 +107,20 @@ const edgeGuard = {
       /* Step 2 — canonical-host redirect first, on every route. */
       if (isWwwCanonical) {
         return Response.redirect(`${SITE_URL}${url.pathname}${url.search}`, 301);
+      }
+
+      /* Step 2b — v1.16.09: the PLAIN-TEXT scheme closes too. Google had
+         indexed http:// copies of several pages (guides, punjab-registry-costs,
+         organize-pdf-pages, the homepage), splitting ranking signals. When the
+         canonical hostname arrives over http:// (Cloudflare "Always Use HTTPS"
+         can be off or bypassed), the worker 301s to the same path on the
+         canonical https origin — one hop, path and query preserved. Without
+         this, Steps 4–5 would happily serve the page over http. */
+      if (isCanonical && url.protocol === "http:") {
+        return Response.redirect(
+          `${SITE_URL}${url.pathname}${url.search}`,
+          301,
+        );
       }
 
       /* Step 3 — non-canonical hosts: no country selection, ever. */

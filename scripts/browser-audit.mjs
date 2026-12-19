@@ -296,7 +296,7 @@ async function perfRun(browser, { mobile, throttle }) {
 }
 
 /* ---------- 4. axe-core ---------- */
-const AXE_PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/percentage-calculator", "/wifi-qr-code-generator", "/about", "/privacy-policy", "/guides", "/terms"];
+const AXE_PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/percentage-calculator", "/wifi-qr-code-generator", "/about", "/privacy-policy", "/guides", "/terms", "/punjab-registry-costs", "/tools/punjab-registry-estimator"];
 if (AXE_SRC) {
   const browser = await chromium.launch();
   for (const theme of ["light", "dark"]) {
@@ -407,7 +407,7 @@ if (AXE_SRC) {
 /* ---------- 5. responsive overflow (the eight §7 viewports) ---------- */
 {
   const WIDTHS = [320, 375, 390, 430, 768, 1024, 1280, 1440];
-  const PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/percentage-calculator", "/about", "/privacy-policy"];
+  const PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/percentage-calculator", "/about", "/privacy-policy", "/punjab-registry-costs", "/tools/punjab-registry-estimator"];
   const browser = await chromium.launch();
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -436,7 +436,7 @@ if (AXE_SRC) {
       if (r.over > 0) overflowCells.push({ width, path, over: r.over, offenders: r.offenders });
     }
     const cells = overflowCells.filter((c) => c.width === width);
-    console.log(`responsive: ${String(width).padStart(4)}px — ${cells.length === 0 ? "no overflow across 11 pages" : `OVERFLOW on ${cells.length} page(s): ${cells.map((c) => `${c.path} +${c.over}px`).join(", ")}`}`);
+    console.log(`responsive: ${String(width).padStart(4)}px — ${cells.length === 0 ? `no overflow across ${PAGES.length} pages` : `OVERFLOW on ${cells.length} page(s): ${cells.map((c) => `${c.path} +${c.over}px`).join(", ")}`}`);
   }
   results.responsive = { widths: WIDTHS, pages: PAGES.length, overflowCells };
   if (overflowCells.length > 0) hardFail(`horizontal overflow at: ${overflowCells.map((c) => `${c.width}px ${c.path}`).join("; ")}`);

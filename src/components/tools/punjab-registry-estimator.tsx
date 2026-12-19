@@ -588,7 +588,10 @@ export function PunjabRegistryEstimator() {
                   updateParty(side, p.id, { status: v as "filer" | "non" })
                 }
               >
-                <SelectTrigger className="h-9 w-[118px] text-[12.5px]">
+                <SelectTrigger
+                  className="h-9 w-[118px] text-[12.5px]"
+                  aria-label={`${side === "b" ? "Buyer" : "Seller"} ${p.name || ""} filer status`.trim()}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
