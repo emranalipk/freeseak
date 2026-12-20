@@ -15,7 +15,7 @@ import { CategoryPage } from "@/components/site/category-page";
 export const metadata: Metadata = {
   title: "Free Calculators — Percentage, Age & Registry",
   description:
-    "4 free calculators: percentages, exact age in years, months and days, marla/kanal land units, and the Punjab registry cost estimator with FBR rates — private, no sign-up.",
+    "5 free calculators: the everyday pop-out calculator, percentages, exact age in years, months and days, marla/kanal land units, and the Punjab registry cost estimator with FBR rates — private, no sign-up.",
   alternates: { canonical: "/calculators" },
   openGraph: {
     title: "Free Calculators — Percentage, Age & Registry Costs | FreeSeak",

@@ -21,7 +21,7 @@ export const HOME_FAQ = [
   },
   {
     q: "Which tools are coming next?",
-    a: `${TOOLS.length} tools are live today: the complete PDF suite (Edit PDF, merge, split, organize, page numbers, watermark, PDF↔images, text extraction, metadata, compress), eleven image tools in the Image Studio (compress, resize, enhance, curves & levels, retouch, privacy guard, convert, crop & rotate, favicon, passport photos, batch), the bilingual Punjab Registry Estimator (English & اردو), plus the quick utilities — QR codes, word counting, percentages and age. Rather than promise a long roadmap, FreeSeak ships a tool when it is genuinely finished — missing something? Request it, and requests help decide what gets built.`,
+    a: `${TOOLS.length} tools are live today: the complete PDF suite (Edit PDF, merge, split, organize, page numbers, watermark, PDF↔images, text extraction, metadata, compress), eleven image tools in the Image Studio (compress, resize, enhance, curves & levels, retouch, privacy guard, convert, crop & rotate, favicon, passport photos, batch), the bilingual Punjab Registry Estimator (English & اردو), a pop-out Calculator that floats over your desktop work, plus the quick utilities — QR codes, word counting, percentages and age. Rather than promise a long roadmap, FreeSeak ships a tool when it is genuinely finished — missing something? Request it, and requests help decide what gets built.`,
   },
 ];
 

@@ -68,6 +68,7 @@ import {
   type SrPaper,
 } from "@/lib/sr-export";
 import { downloadBlob } from "./image-utils";
+import { RegistryCalculator } from "./calculator-registry-popup";
 
 /* ---------- local types ---------- */
 
@@ -643,7 +644,9 @@ export function PunjabRegistryEstimator() {
   return (
     <div
       dir={ur ? "rtl" : "ltr"}
-      className={ur ? "sr-urdu sr-font leading-[2.1]" : undefined}
+      /* v1.16.11: bottom padding so the floating quick-calculator button
+         never covers the Calculate/export actions */
+      className={ur ? "sr-urdu sr-font leading-[2.1] pb-20 sm:pb-16" : "pb-20 sm:pb-16"}
     >
       {/* top bar: language · rates effective · profile · history */}
       <div dir="ltr" className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -1038,6 +1041,27 @@ export function PunjabRegistryEstimator() {
           <p className="mt-3 text-[11px] text-muted-foreground">* {t("resultsNote")}</p>
         </div>
       ) : null}
+
+      {/* v1.16.11 — the shared calculator's SIMPLE surface: floating button
+          + popup with "use result" into Land/Construction Value. One engine
+          with the main tool and the pop-out (lib/calculator-engine);
+          nothing is added to this tool's localStorage. */}
+      <RegistryCalculator
+        lang={lang}
+        labels={{
+          open: t("calcFab"),
+          title: t("calcTitle"),
+          close: t("calcClose"),
+          popOut: t("calcPopOut"),
+          useLand: t("calcUseLand"),
+          useConstr: t("calcUseConstr"),
+          copy: t("calcCopy"),
+          appliedLand: t("calcAppliedLand"),
+          appliedConstr: t("calcAppliedConstr"),
+        }}
+        onUseLand={(n) => setLandVal(String(n))}
+        onUseConstr={(n) => setConstrVal(String(n))}
+      />
 
       {/* ---------- area calculator modal ---------- */}
       <Dialog open={showArea} onOpenChange={setShowArea}>

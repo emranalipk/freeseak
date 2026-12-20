@@ -5,6 +5,7 @@ import { PageSection, StaticPage } from "@/components/site/static-page";
 import { OPERATOR_NAME, SITE_URL } from "@/lib/site";
 import { SR_RATES } from "@/lib/punjab-rates";
 import { calculateRegistry, type SrRegistryInput, type SrRegistryResult } from "@/lib/punjab-registry-engine";
+import { GUIDES, guideHref } from "@/lib/guides";
 import { TOOLS } from "@/lib/tools";
 
 /**
@@ -486,6 +487,24 @@ export default function Page() {
               — the official tool for the urban immovable property taxes that sit outside this
               estimate.
             </li>
+          </ul>
+        </PageSection>
+
+        {/* v1.16.10: the registry-cluster guides, rendered from the lib/guides
+            registry — only PUBLISHED guides appear, so the weekly publishing
+            flow lights these links up automatically as each flag flips */}
+        <PageSection heading="Related guides">
+          <ul className="ml-4 list-disc space-y-1.5">
+            {GUIDES.filter((g) => g.registry && g.published).map((g) => (
+              <li key={g.slug}>
+                <Link
+                  className="font-semibold text-navy underline dark:text-secondary-foreground"
+                  href={guideHref(g)}
+                >
+                  {g.title}
+                </Link>
+              </li>
+            ))}
           </ul>
         </PageSection>
 

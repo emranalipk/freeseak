@@ -282,6 +282,24 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.11",
+    date: "2026-12-20",
+    highlights: [
+      "A new Calculator tool joins the catalogue — and its headline trick is the pop-out: on Chrome, Edge and Firefox (desktop) it lifts into a small always-on-top window you can stretch to any size and minimise to a floating pill; clicking the pill brings it back at your size. State moves with it, both ways.",
+      "The same engine now lives in three surfaces: this full tool (scientific row, memory, tap-to-reuse history, keyboard support), a quick popup on the Punjab Registry Estimator whose Use-result buttons drop the answer straight into Land or Construction Value (English and اردو), and the pop-out window. Percent behaves like desktop calculators: 200 + 10% = 220, and 5,000,000 × 1% = 50,000 — the registry case.",
+      "No rates, fees, tools or analytics were touched; the registry tests pass unchanged.",
+    ],
+  },
+  {
+    version: "1.16.10",
+    date: "2026-12-19",
+    highlights: [
+      "Six new job guides are built and waiting behind a publish switch: filer vs non-filer registry saving, gift deed / legal heir charges, the registry documents checklist, PPSC & FPSC photo sizes, CNIC front+back in one PDF, and mutation (intiqal) charges — each answers in the first lines, carries a visible updated date, a Roman Urdu summary and a visible FAQ, and links its tool.",
+      "The publishing flow is one flag per guide in the new lib/guides registry: an unpublished guide stays noindex, out of the sitemap and out of every link (dormant chips, no dead ends); flipping the flag lights it up site-wide. Registry numbers are computed by the estimator engine at build time — the Rs. 4,200 gift total is asserted on every build.",
+      "No rates, tools, analytics or design were touched.",
+    ],
+  },
+  {
     version: "1.16.09",
     date: "2026-12-19",
     highlights: [

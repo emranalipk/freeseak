@@ -93,15 +93,37 @@ function parseHeaderBlocks(text) {
   return blocks;
 }
 
-/* noindex may appear only on the 404 artifacts (Next.js injects it there
-   itself) and on the /pk homepage variant (deliberate, scoped — the
-   Pakistan homepage must never be indexed). Matched against the path
-   relative to ./out: "pk.html" (the exported variant file) and anything
-   under pk/. */
+/* Parse the lib/guides registry — the publishing switch. Returns the
+   slugs whose `published` flag is false (their noindex is deliberate and
+   scoped: the guide exists for preview but must not be indexed until the
+   owner flips the flag) and the published ones (which must never carry
+   noindex — a build that ships one WITH noindex is a real leak). */
+function readGuidesRegistry() {
+  const src = read(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "lib", "guides.ts"));
+  const unpublished = [];
+  const published = [];
+  for (const m of src.matchAll(/slug: "([^"]+)",[\s\S]*?published: (true|false)/g)) {
+    (m[2] === "true" ? published : unpublished).push(m[1]);
+  }
+  return { unpublished, published };
+}
+
+/* noindex may appear on the 404 artifacts (Next.js injects it there
+   itself), on the /pk homepage variant (deliberate, scoped — the
+   Pakistan homepage must never be indexed), and — since v1.16.10 — on
+   UNPUBLISHED guides (the owner's weekly publish gate: the page exists
+   for preview at its real URL, but is noindex until its flag flips).
+   Matched against the path relative to ./out. */
 function isAllowedNoindex(p) {
   const rel = relative(out, p);
-  return /404|_not-found/.test(rel) || /^pk(\/|\.html)/.test(rel);
+  if (/404|_not-found/.test(rel) || /^pk(\/|\.html)/.test(rel)) return true;
+  const m = rel.match(/^guides\/([a-z0-9-]+)\.html$/);
+  if (!m) return false;
+  return unpublishedGuides.has(`guides/${m[1]}`);
 }
+const { unpublished: _unpublishedSlugs, published: _publishedSlugs } = readGuidesRegistry();
+const unpublishedGuides = new Set(_unpublishedSlugs);
+const publishedGuides = new Set(_publishedSlugs);
 
 console.log(`seo-preflight: mode=${mode} SITE_URL=${SITE_URL}`);
 
@@ -149,6 +171,16 @@ if (mode === "preview") {
   const metaOffenders = walk(out)
     .filter((p) => p.endsWith(".html") && !isAllowedNoindex(p))
     .filter((p) => /name="robots"[^>]*content="[^"]*noindex/.test(read(p)));
+  /* v1.16.10 — the mirror check: a PUBLISHED guide must never carry
+     noindex (its flag says it is live; a noindex there would mean the
+     page's metadata and the registry disagree) */
+  const publishedOffenders = walk(out)
+    .filter((p) => p.endsWith(".html"))
+    .filter((p) => {
+      const m = relative(out, p).match(/^guides\/([a-z0-9-]+)\.html$/);
+      return Boolean(m && publishedGuides.has(`guides/${m[1]}`));
+    })
+    .filter((p) => /name="robots"[^>]*content="[^"]*noindex/.test(read(p)));
   const headersNoindex = (() => {
     try {
       /* block-aware: a scoped /pk noindex is deliberate; anything else leaks */
@@ -167,10 +199,11 @@ if (mode === "preview") {
     /* robots.txt missing is caught by the dedicated check below */
   }
   if (metaOffenders.length === 0 && !headersNoindex && !robotsDisallow) {
-    ok("production: zero noindex directives on content pages (404 page's automatic noindex is expected Next.js behaviour)");
+    ok(`production: zero noindex directives on content pages (${_unpublishedSlugs.length} unpublished guide(s) allowed by the lib/guides publish gate; 404 page's automatic noindex is expected Next.js behaviour)`);
   } else {
     const why = [
       ...metaOffenders.map((p) => `meta noindex in ${relative(out, p)}`),
+      ...publishedOffenders.map((p) => `PUBLISHED guide still noindexed: ${relative(out, p)}`),
       headersNoindex ? "noindex in _headers" : "",
       robotsDisallow ? "Disallow: in robots.txt" : "",
     ].filter(Boolean);

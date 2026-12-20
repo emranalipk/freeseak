@@ -20,6 +20,7 @@ import { recordVisit } from "@/lib/tool-store";
 import { TOOL_COMPONENTS } from "./tool-registry";
 import { imageToolById } from "@/image-studio/registry/tool-registry";
 import { doorsForTool, doorPageHref } from "@/lib/doors";
+import { isGuidePathPublished } from "@/lib/guides";
 
 /**
  * v0.9.1 — canvas-heavy tools open edge-to-edge (the old 880px cap
@@ -253,7 +254,9 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
             {tool.linksHeading ?? "Keep exploring"}
           </h2>
           <div className="flex flex-wrap gap-2">
-            {tool.links.map((l) => (
+            {/* v1.16.10: chips pointing at an unpublished guide stay dormant
+                (invisible, not a dead link) until that guide's flag flips */}
+            {tool.links.filter((l) => isGuidePathPublished(l.href)).map((l) => (
               <Link
                 key={l.href}
                 href={l.href}

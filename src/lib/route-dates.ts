@@ -23,6 +23,15 @@ export const ROUTE_DATES: Record<string, string> = {
   "punjab-registry-costs": "2026-12-10", // v1.8.0 M3: shared-shell restyle + hex literal → token
   "guides/compress-images-without-uploading": "2026-12-10", // v1.8.0 M3: shared-shell restyle
   "guides/how-animated-qr-codes-work": "2026-12-10", // v1.8.0 M3: shared-shell restyle
+  // v1.16.10: the six guide briefs (19 Dec 2026) — pages ship noindex and
+  // OUT of the sitemap until each one's publish flag flips in lib/guides.ts;
+  // the route date is their content date
+  "guides/filer-vs-non-filer-registry-saving-punjab": "2026-12-19",
+  "guides/gift-deed-legal-heir-registry-cost-punjab": "2026-12-19",
+  "guides/registry-documents-checklist-punjab": "2026-12-19",
+  "guides/ppsc-fpsc-photo-size-kb-guide": "2026-12-19",
+  "guides/cnic-front-back-one-pdf": "2026-12-19",
+  "guides/mutation-intiqal-charges-punjab": "2026-12-19",
   // v1.6.0 (Bet A): the five QR use-case landing pages
   "wifi-qr-code-generator": "2026-12-09",
   "qr-code-menu-generator": "2026-12-09",
@@ -60,6 +69,7 @@ export const ROUTE_DATES: Record<string, string> = {
   "tools/favicon-generator": "2026-12-10",
   "tools/percentage-calculator": "2026-12-10",
   "tools/age-calculator": "2026-12-10",
+  "tools/calculator": "2026-12-20", // v1.16.11: the shared calculator + its pop-out window
   "tools/punjab-registry-estimator": "2026-12-10",
   "tools/word-counter": "2026-12-10",
   "tools/qr-generator": "2026-12-10",

@@ -21,7 +21,7 @@ export function StaticPage({
 }: {
   title: string;
   updated?: string;
-  intro?: string;
+  intro?: React.ReactNode;
   breadcrumb?: string;
   children: React.ReactNode;
 }) {

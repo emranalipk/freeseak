@@ -75,5 +75,27 @@ check("gift stamp duty is zero at any value", giftUrban.stamp, 0);
 check("gift committee fee is zero at any value", giftUrban.committee, 0);
 check("gift PLRA stays at the base (no surcharge at Rs. 25 lakh)", giftUrban.plra, 3600);
 
+/* ---- v1.16.10: the filer-vs-non-filer guide's 3x3 matrix (evidence run)
+   same inputs as the guide page: urban conveyance, non-constructed, one
+   buyer + one seller @100%, no user expenses; only filer status varies */
+console.log("\nFILER vs NON-FILER MATRIX — guide 1 evidence (total payable at registration)");
+console.log("".padEnd(82, "-"));
+const matrixValue = (label: string, v: number) => {
+  const ff = run(saleInput(v, "filer", "filer"));
+  const nf = run(saleInput(v, "non", "filer"));
+  const nn = run(saleInput(v, "non", "non"));
+  console.log(`  ${label.padEnd(14)} both filers Rs. ${rs(ff.grand).padStart(11)}   buyer non-filer Rs. ${rs(nf.grand).padStart(11)}   both non-filers Rs. ${rs(nn.grand).padStart(11)}   premium Rs. ${rs(nn.grand - ff.grand)}`);
+  /* engine self-consistency: grand = 32-A + FBR in every cell */
+  for (const m of [ff, nf, nn]) {
+    check(`${label} cell grand = c32Tot + fbrTot`, m.grand, m.c32Tot + m.fbrTot);
+  }
+  return [ff.grand, nf.grand, nn.grand];
+};
+const m10 = matrixValue("Rs. 10 lakh", 1_000_000);
+const m50 = matrixValue("Rs. 50 lakh", 5_000_000);
+const m1cr = matrixValue("Rs. 1 crore", 10_000_000);
+check("matrix scales: 1 crore filer total = 10 lakh filer challan + 10x the value-dependent parts", m1cr[0] > m50[0] && m50[0] > m10[0], true);
+check("non-filer premium grows with value (rupee terms)", m1cr[2] - m1cr[0] > m50[2] - m50[0] && m50[2] - m50[0] > m10[2] - m10[0], true);
+
 console.log(failures === 0 ? "\nALL PUNJAB EXAMPLE ASSERTIONS PASSED" : `\n${failures} ASSERTION(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

@@ -38,6 +38,9 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "age-calculator": tool(() =>
     import("./age-calculator").then((m) => ({ default: m.AgeCalculator })),
   ),
+  "calculator": tool(() =>
+    import("./calculator").then((m) => ({ default: m.Calculator })),
+  ),
   "merge-pdf": tool(() =>
     import("./merge-pdf").then((m) => ({ default: m.MergePdf })),
   ),

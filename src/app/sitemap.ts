@@ -5,6 +5,7 @@ import { WEDGES } from "@/lib/qr-wedges";
 import { ROUTE_DATES } from "@/lib/route-dates";
 import { SITE_URL } from "@/lib/site";
 import { siteToolGate } from "@/lib/feature-gates";
+import { GUIDES } from "@/lib/guides";
 
 /**
  * v0.3 — the sitemap Google reads to discover every FreeSeak page.
@@ -45,11 +46,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...landingDoors().map((d) => page(`doors/${d.slug}`, 0.9, "weekly" as const)),
     page("doors", 0.7, "weekly" as const),
     page("guides", 0.7, "monthly"),
-    page("guides/compress-images-without-uploading", 0.7, "monthly"),
-    page("guides/how-animated-qr-codes-work", 0.7, "monthly"),
-    /* v1.15.01: the Studio entity's two money-keyword guides */
-    page("guides/online-photo-editor-without-upload", 0.7, "monthly"),
-    page("guides/remove-photo-metadata-online", 0.7, "monthly"),
+    /* v1.16.10: guides come from the lib/guides registry — a guide URL is
+       only advertised once its publish flag is true (the same flag that
+       noindexes the page and gates its internal links) */
+    ...GUIDES.filter((g) => g.published).map((g) => page(g.slug, 0.7, "monthly" as const)),
     /* v1.2.0: contact joins the utility pages (sitemap 37 → 43 URLs) */
     ...["about", "contact", "privacy-policy", "terms", "disclaimer"].map((p) =>
       page(p, 0.3, "yearly" as const),

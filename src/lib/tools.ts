@@ -174,7 +174,7 @@ export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
   calc: {
     heading: "Free Calculators",
     intro:
-      "Four calculators that answer the questions forms and paperwork actually ask. Percentage Calculator handles the three percent questions everyone meets — what is X% of Y, what percent is X of Y, and the change between two numbers. Age Calculator gives exact age in years, months and days, the format school admissions, visas and official forms demand. The Marla / Kanal / Sq Ft Converter carries the honest split between the Punjab Revenue marla and the standard one. And the Punjab Registry Estimator, the site's specialist tool, estimates the full cost of registering a property transfer in Pakistan before you ever reach the sub-registrar.",
+      "Five calculators that answer the questions forms and paperwork actually ask. The Calculator is the everyday one, with a pop-out window that floats over your desktop work. Percentage Calculator handles the three percent questions everyone meets — what is X% of Y, what percent is X of Y, and the change between two numbers. Age Calculator gives exact age in years, months and days, the format school admissions, visas and official forms demand. The Marla / Kanal / Sq Ft Converter carries the honest split between the Punjab Revenue marla and the standard one. And the Punjab Registry Estimator, the site's specialist tool, estimates the full cost of registering a property transfer in Pakistan before you ever reach the sub-registrar.",
     detail:
       "The calculators are instant by design — no calculate button to hunt for, results update as you type — and every one of them runs entirely in your browser. The Registry Estimator goes furthest: it works bilingually in English and اردو, applies the legal special cases (gifts to legal heirs, filer vs non-filer FBR rates), and exports a branded estimate as PDF, image or print sheet. Rates always carry their effective date, and the fee-by-fee breakdown is explained on the Punjab Registry Costs guide.",
     whyPrivate:
@@ -1246,6 +1246,59 @@ export const TOOLS: ToolDef[] = [
     ],
   },
   {
+    /* v1.16.11 — the shared calculator (mode 1, FULL). One engine, three
+       surfaces: this page, the estimator's popup and the pop-out window
+       all run lib/calculator-engine through components/tools/calculator. */
+    id: "calculator",
+    name: "Calculator",
+    seoTitle: "Calculator Online Free — Pop-out Desktop Window",
+    short:
+      "Free online calculator with a pop-out window that floats over your work — memory, history, percent key, keyboard support. No sign-up, nothing uploaded.",
+    tagline: "Everyday maths — plus a pop-out that floats on your desktop.",
+    links: [
+      { href: "/tools/punjab-registry-estimator", label: "Estimate Punjab registry costs" },
+      { href: "/tools/percentage-calculator", label: "Percentage questions, answered" },
+    ],
+    category: "calc",
+    icon: "calculator",
+    keywords:
+      "calculator online calculator free online calculator basic calculator simple calculator pop out calculator floating calculator desktop calculator always on top calculator calculator window maths calculator math calculator percent calculator with percent key calculator with memory calculator with history keyboard calculator number cruncher quick calculator overlay calculator chrome edge firefox",
+    intro:
+      "The everyday calculator, with the feature that makes it stick: a Pop out button that lifts it into a small always-on-top window floating over whatever you are working on — a form, a spreadsheet, a listing — so the sums happen beside the work instead of in another tab. Stretch the window to any size, minimise it to a pill that sits in the corner, click it when you need it again. The maths is honest and standard: × and ÷ before + and −, a percent key that behaves the way desktop calculators taught you (200 + 10% = 220, 5,000,000 × 1% = 50,000), brackets, square, square root, reciprocal, π, a memory row, a tap-to-reuse history tape and full keyboard support. The pop-out works in Chrome, Edge and Firefox on desktop; Safari and phones use the excellent in-page calculator instead. History and memory live on this device only — nothing you type is uploaded anywhere.",
+    howTo: [
+      "Type or tap your calculation — the result updates live as you go, and = finalises it.",
+      "For the always-on-top version, press Pop out (Chrome, Edge or Firefox on desktop): the calculator lifts into a small window you can stretch, minimise to a pill, and click to expand.",
+      "Use the memory row (MC, MR, M−, M+) and the history tape to keep running totals — tap any past result to reuse it.",
+      "On a keyboard, type naturally: digits, + − * / % ( ), Enter for equals, Backspace to undo, Esc or Delete to clear.",
+    ],
+    faq: [
+      {
+        q: "What does the pop-out do, and which browsers support it?",
+        a: "Pop out lifts the calculator into a small always-on-top window (a browser Picture-in-Picture window) that floats over your other work — stretch it from any edge, minimise it to a pill showing the last result, click the pill to bring it back. It works in Chrome and Edge on desktop and in Firefox on desktop; Safari and mobile browsers do not offer the feature, so there the in-page calculator is the experience — the button simply does not appear where it cannot work.",
+      },
+      {
+        q: "Does 200 + 10% give 220 here, like my desktop calculator?",
+        a: "Yes — the percent key is contextual, exactly the way desktop calculators behave: as the right side of + or − it is a share of the number before it (200 + 10% = 220, 200 − 10% = 180); inside a × or ÷ chain it is a plain percent (200 × 10% = 20; 5,000,000 × 1% = 50,000 — the registry case). 50% on its own is 0.5. Multiplication binds before addition, so 100 + 50 × 2 = 200.",
+      },
+      {
+        q: "Is my calculation history private?",
+        a: "It lives in this browser's local storage on your own device — the last 20 calculations, tap any entry to reuse its result, clear it whenever you like. Nothing is uploaded, there is no account, and the registry popup never writes history at all. Close the tab and the working state is gone.",
+      },
+      {
+        q: "Does the pop-out survive closing the FreeSeak tab?",
+        a: "No — and that is a browser rule, not a choice: a Picture-in-Picture window belongs to the tab that opened it, so closing or refreshing the tab closes the pop-out too. Keep the FreeSeak tab open while the calculator floats. The browser's own title bar on the pop-out always shows the site's address; that is a security rule no website can change.",
+      },
+      {
+        q: "Can I type instead of tapping?",
+        a: "Yes — digits, + − * / % and brackets type straight into the calculator, Enter presses =, Backspace deletes the last character, and Esc or Delete clears. The keyboard works in the pop-out window too, while it is focused.",
+      },
+      {
+        q: "How is the division by zero handled?",
+        a: "With a friendly Error instead of a crash — 100 ÷ 0 shows Error and you carry on; nothing turns into NaN or Infinity on screen. The same guard covers √ of a negative number and 1/x of zero.",
+      },
+    ],
+  },
+  {
     id: "punjab-registry-estimator",
     name: "Punjab Registry Estimator",
     seoTitle: "Punjab Registry Estimator / Calculator — 236K & PLRA",
@@ -1293,6 +1346,10 @@ export const TOOLS: ToolDef[] = [
     ],
     links: [
       { href: "/punjab-registry-costs", label: "See the full Punjab registry costs breakdown" },
+      /* v1.16.10: guide chips — dormant until each guide's publish flag
+         flips in lib/guides.ts (tool-page gates unpublished guide links) */
+      { href: "/guides/filer-vs-non-filer-registry-saving-punjab", label: "Filer vs non-filer: the registry saving explained" },
+      { href: "/guides/mutation-intiqal-charges-punjab", label: "Mutation (intiqal) charges explained" },
     ],
   },
   {
