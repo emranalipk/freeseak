@@ -157,11 +157,11 @@ export const CATEGORY_COPY: Record<CategoryId, CategoryCopy> = {
     ],
   },
   image: {
-    heading: "The Online Photo Editor Without Uploading",
+    heading: "Free Image Tools",
     intro:
-      "The Image Studio is FreeSeak's free online photo editor — and the defining part is the second half of that sentence: without uploading. Drop one photo and the full-screen workspace opens around it, where eleven tools edit it as reversible layers: enhance, curves and levels, retouch, privacy redaction, crop, resize, social presets, compress, convert, favicons, passport sheets and batch processing. Every pixel is processed by your own browser — load the page, cut the internet, and the studio keeps working.",
+      "Eleven free image tools, each on its own page, each running entirely in your browser: compress to an exact KB target, resize to exact pixels or social sizes, enhance with a one-click Auto-tune, convert between JPG, PNG, WebP and AVIF, crop and straighten, generate a complete favicon pack, bend curves and levels on a live histogram, retouch with brush tools, redact faces and plates irreversibly, compose passport photo print sheets, and batch-process a whole folder at once. Nothing you open here is ever uploaded — the work happens on your device, and the download is produced there too.",
     detail:
-      "The workspace is the app: a canvas in the middle, the current tool's controls on the left, layers and history on the right. Each edit lands as a named layer you can hide, reorder or undo, and the download is rendered fresh from the original at full resolution. Eleven tools share the one document — start with Auto-tune, shape tone with the histogram-driven curve editor, brush away flaws, redact a face, then finish with exact-KB compression or a whole print sheet of passport photos.",
+      "Start with the job you came for: the compressor tests quality levels automatically and hands back the highest quality that fits under your target size, the resizer centre-crops to exact dimensions without distortion, and Enhance scans the photo for noise, blur and colour casts before you touch a single slider. The specialist tools go deeper — a histogram that shows clipped channels while you drag a curve point, clone and blur brushes driven by a deterministic stroke engine, redaction that is baked into the exported pixels rather than left as a removable layer, and a passport maker that lays out a ready-to-print 4 × 6 sheet at 300 DPI. Batch Image Tools applies one recipe — size, format, quality — to every file you drop and hands you a single zip.",
     whyPrivate:
       "Photos are the most personal files most people own — which is exactly why none of this ever uploads one. The decoding, the edits and the re-encode happen in your browser's own memory; closing the tab erases every trace. The export goes further: it is rebuilt from pixels on your device, so EXIF, GPS coordinates and thumbnails do not survive it. Privacy by architecture, not by a checkbox.",
     guide: {
@@ -236,7 +236,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: "edit-pdf",
     name: "Edit PDF",
-    seoTitle: "Edit PDF Online Free — Add Text, Sign, OCR",
+    seoTitle: "Edit PDF Online Free — Edit Existing Text, Sign, OCR",
     linksHeading: "Related PDF tools",
     links: [
       { href: "/tools/organize-pdf-pages", label: "Rearrange PDF pages" },
@@ -282,6 +282,14 @@ export const TOOLS: ToolDef[] = [
       {
         q: "Which languages can I type in?",
         a: "The standard fonts cover Latin-1 (English and most Western European languages). Pick Noto Sans in the Style panel for Polish, Turkish, Czech, Cyrillic, Greek or Chinese — and at export, any text the standard fonts cannot encode is switched to Noto automatically, so nothing comes out as boxes or gibberish.",
+      },
+      {
+        q: "Can I edit or delete text that is already in the PDF?",
+        a: "Yes — that is the Edit existing text tool. Click a line of text and the line is covered and replaced by an editable text box already filled with the original words at the same position and size: change the wording, move it, recolour it, or clear the box to delete the line (the cover stays). It works on pages with a real text layer; scanned pages go through OCR first — run OCR and use Replace on a recognised line.",
+      },
+      {
+        q: "Does editing existing text truly remove the original words from the file?",
+        a: "No — and we say so plainly. The edit is cover-and-replace: the original characters remain underneath the cover in the saved PDF. For anything sensitive, tick the flatten-to-images export option: the pages are rebuilt as pictures and the original text is genuinely gone. This is not silent redaction, and we do not pretend otherwise.",
       },
     ],
   },
@@ -383,18 +391,19 @@ export const TOOLS: ToolDef[] = [
     name: "Images to PDF",
     seoTitle: "JPG to PDF Converter — Images to PDF, Free",
     short:
-      "Convert JPG, PNG, WebP and iPhone HEIC photos to one PDF free — drag, drop, reorder, and pick fit-to-image, A4 or Letter pages. No sign-up, nothing uploaded.",
-    tagline: "Photos in, one tidy document out.",
+      "Convert JPG, PNG, WebP and iPhone HEIC photos to one PDF free — drag, drop, reorder, hit a target size like under 300 KB, and pick fit-to-image, A4 or Letter pages. No sign-up, nothing uploaded.",
+    tagline: "Photos in, one tidy document out — under 300 KB if you need it.",
     category: "pdf",
     icon: "file-image",
     keywords:
-      "jpg to pdf png to pdf image to pdf convert images to pdf photo to pdf make a pdf from pictures multiple images into one pdf picture to pdf document scan to pdf jpeg to pdf heic to pdf iphone photos to pdf free no watermark no sign up",
+      "jpg to pdf png to pdf image to pdf convert images to pdf photo to pdf make a pdf from pictures multiple images into one pdf picture to pdf document scan to pdf jpeg to pdf heic to pdf iphone photos to pdf jpg to pdf under 300 kb jpg to pdf 300 kb jpg to pdf compressed jpg to pdf specific size free no watermark no sign up",
     intro:
-      "Turn photos and scans into a single, shareable PDF. Drag your JPGs and PNGs in, set the order with the arrows, and choose how they sit on the page: fitted to each image with no borders, or centred on A4 / Letter pages with a margin — handy for printing and for upload portals that demand “a PDF”. JPG and PNG files are embedded without recompression — and phone photos are rotated upright automatically — so quality and orientation are exactly what you started with. Everything runs in your browser: your photos never touch a server.",
+      "Turn photos and scans into a single, shareable PDF. Drag your JPGs and PNGs in, set the order with the arrows, and choose how they sit on the page: fitted to each image with no borders, or centred on A4 / Letter pages with a margin — handy for printing and for upload portals that demand “a PDF” — or demand a size, like the portals that want a JPG to PDF under 300 KB: switch Output size to Target, tap the 300 KB / 500 KB / 1 MB chip (or type any budget), and the tool rebuilds the pages as JPEGs, searching quality steps until the file fits — the highest quality that fits wins, with an honest note if a budget is impossible. Standard mode keeps the classic behaviour: JPG and PNG files are embedded without recompression — and phone photos are rotated upright automatically — so quality and orientation are exactly what you started with. Everything runs in your browser: your photos never touch a server.",
     howTo: [
       "Drop your images in, browse, or paste them — JPG, PNG, WebP, GIF and more.",
       "Arrange the order; each image becomes one page, in the order shown.",
       "Pick the page style — fit to image, or A4 / Letter with a margin — and press Create PDF.",
+      "Need it under a size? Set Output size → Target size, tap 300 KB / 500 KB / 1 MB (or type a budget), and press Create PDF again — the highest quality that fits is kept.",
     ],
     faq: [
       {
@@ -412,6 +421,10 @@ export const TOOLS: ToolDef[] = [
       {
         q: "Can I combine images that are already scans of a document?",
         a: "That is one of the most common uses: photograph or scan the pages, drop them in, set the order, and download one PDF — the modern replacement for a scanner's “scan to PDF” button.",
+      },
+      {
+        q: "How do I make a JPG to PDF under 300 KB (or another exact size)?",
+        a: "Set Output size to Target size and tap the 300 KB chip — 500 KB and 1 MB are there too, and you can type any budget. The tool re-encodes the pages as JPEG and searches quality steps until the file fits your budget, keeping the highest quality that fits. If the budget is genuinely impossible for your images, you get the closest possible file with an honest note — never an error.",
       },
     ],
   },
@@ -663,7 +676,7 @@ export const TOOLS: ToolDef[] = [
     keywords:
       "compress pdf reduce pdf file size make pdf smaller pdf compressor shrink pdf compress pdf without losing quality pdf size reducer pdf too big for email compress pdf to 100kb 200kb free no limit batch compress",
     intro:
-      "Make PDFs smaller — with the honesty the big tools skip. Safe mode re-packs the file internally: text stays text, quality stays identical, and savings depend on how bloated the original was. Strong mode rebuilds each page as an image at the resolution you choose — the big cuts (often 40–80%) that make email attachments and upload portals happy — and tells you plainly that text stops being selectable. Or set an exact target: Target mode searches DPI and quality combinations until your file fits a budget like 100 KB, handing back the highest quality that fits (or the closest possible, with an honest note). Either way you see before → after sizes per file, and if a file cannot be beaten, you get your original back untouched with a note, never a worse file.",
+      "Make PDFs smaller — with the honesty the big tools skip. Safe mode re-packs the file internally: text stays text, quality stays identical, and savings depend on how bloated the original was. Strong mode rebuilds each page as an image at the resolution you choose — the big cuts (often 40–80%) that make email attachments and upload portals happy — and tells you plainly that text stops being selectable. Or set an exact target: Target mode searches DPI and quality combinations until your file fits a budget — 100 KB, 500 KB, 800 KB, 1 MB, 10 MB, or any number you type — handing back the highest quality that fits (or the closest possible, with an honest note). Either way you see before → after sizes per file, and if a file cannot be beaten, you get your original back untouched with a note, never a worse file.",
     howTo: [
       "Drop in one PDF or a whole batch.",
       "Pick a mode — Safe (keep text as text) or Strong (rasterise pages for the biggest cuts), and set the resolution and quality for Strong.",
@@ -691,14 +704,14 @@ export const TOOLS: ToolDef[] = [
   {
     id: "compress-image",
     name: "Compress Image",
-    seoTitle: "Compress Image to 100 KB or 200 KB — Free",
+    seoTitle: "Compress Image to 10KB / 20KB / 50KB / 100KB — Free",
     short:
-      "Compress JPG, PNG and WebP images free — pick a quality or an exact target size like 100 KB or 200 KB. No sign-up, no limits, nothing uploaded.",
+      "Compress JPG, PNG and WebP images free — to 10 KB, 20 KB, 50 KB, 100 KB or any exact target you type. No sign-up, no limits, nothing uploaded.",
     tagline: "Hit an exact KB target, no visible loss.",
     category: "image",
     icon: "image-down",
     keywords:
-      "compress image compress jpg compress png compress webp reduce image file size make image smaller shrink photo image compressor online free compress image to 100kb compress image without losing quality photo compressor for email reduce image size for website upload image too big compress without uploading no sign up",
+      "compress image compress jpg compress png compress webp reduce image file size make image smaller shrink photo image compressor online free compress image to 10kb compress image to 20kb compress image to 50kb compress image to 100kb compress image without losing quality photo compressor for email reduce image size for website upload image too big compress without uploading no sign up",
     intro:
       "Shrink JPG, PNG and WebP files to the size you actually need. Pick a quality level, set an exact target such as 100 KB and let the compressor find the highest quality that fits, or start from a preset — web & email, high quality, smallest file. You can also cap the longest edge, which is handy for photos from modern phones. Everything runs in your browser: your images are never uploaded to a server, which is also why there are no file-size limits, no queues and no account.",
     howTo: [
@@ -969,7 +982,7 @@ export const TOOLS: ToolDef[] = [
       },
       {
         q: "Levels or curves — which should I use?",
-        a: "Levels for the quick, safe fixes: set black and white points, nudge gamma. Curves for everything else — raising the mid-tones without touching the extremes, per-channel colour grading, or the classic S-curve for contrast. You can switch between them; both apply as one reversible step in the studio.",
+        a: "Levels for the quick, safe fixes: set black and white points, nudge gamma. Curves for everything else — raising the mid-tones without touching the extremes, per-channel colour grading, or the classic S-curve for contrast. You can switch between them; both apply as one reversible step, and nothing is final until you download.",
       },
       {
         q: "Will curves ruin my photo's colours?",
@@ -993,7 +1006,7 @@ export const TOOLS: ToolDef[] = [
     keywords:
       "retouch photo online photo retouching brush blur part of photo clone stamp online smooth skin photo remove stranger from photo hide number plate desaturate area spot heal alternative local edit brush photo editor free no upload",
     intro:
-      "Some fixes are local: a stranger in the corner, a house number on a wall, a shiny patch of skin. Retouch Photo gives you four brushes — blur, sharpen, desaturate and clone — driven by the same pixel engine as the studio: strokes replay deterministically, clone samples from before the stroke started so it never feeds back on itself, and a marquee selection can scope every brush move to the area you care about. Everything happens in your browser: the picture is decoded in this tab, brushed in this tab, and the download is built on your device. No account, no queue, no watermark — and no copy of your photo on anybody else's server.",
+      "Some fixes are local: a stranger in the corner, a house number on a wall, a shiny patch of skin. Retouch Photo gives you four brushes — blur, sharpen, desaturate and clone — driven by the same deterministic pixel engine as the whole suite: strokes replay deterministically, clone samples from before the stroke started so it never feeds back on itself, and a marquee selection can scope every brush move to the area you care about. Everything happens in your browser: the picture is decoded in this tab, brushed in this tab, and the download is built on your device. No account, no queue, no watermark — and no copy of your photo on anybody else's server.",
     howTo: [
       "Drop the photo you want to fix onto the page.",
       "Pick a brush: Blur to soften, Sharpen to crisp, Desaturate to calm colour, Clone to copy a clean patch.",
@@ -1082,7 +1095,7 @@ export const TOOLS: ToolDef[] = [
     faq: [
       {
         q: "Which sizes are included?",
-        a: "The published specs for US (2 × 2 in, plus the 600 × 600 px digital variant), UK and Schengen (35 × 45 mm), India (35 × 45 mm), Canada (50 × 70 mm), Australia (35 × 45 mm) and China (33 × 48 mm). Each carries its pixel size at 300 DPI — the number a print lab asks for.",
+        a: "The published specs for US (2 × 2 in, plus the 600 × 600 px digital variant), UK and Schengen (35 × 45 mm), India (35 × 45 mm), Canada (50 × 70 mm), Australia (35 × 45 mm), China (33 × 48 mm), UAE (35 × 45 mm, per the ICP photo specification) and Singapore (the ICA online 400 × 514 px submission size). Each carries its pixel size at 300 DPI — the number a print lab asks for.",
       },
       {
         q: "How do I print the sheet correctly?",
@@ -1355,9 +1368,9 @@ export const TOOLS: ToolDef[] = [
   {
     id: "qr-generator",
     name: "QR Code Generator",
-    seoTitle: "QR Code Generator — Photo Art, Animated, Verified",
+    seoTitle: "Free QR Code Generator — No Expiration, Logo",
     short:
-      "Free QR code generator for links, Wi-Fi, contacts, e-mail, SMS and more — photo-halftone art, animated codes, print sheets, test-scanned on your device.",
+      "Free QR code generator with no expiration and no sign-up — static codes that never expire, your logo in the middle, photo art, animated codes, print sheets, test-scanned on your device.",
     tagline: "Design a QR code that matches your brand — and actually scans.",
     category: "prod",
     icon: "qr",
@@ -1375,6 +1388,10 @@ export const TOOLS: ToolDef[] = [
       {
         q: "Is this QR code generator really free?",
         a: "Yes — unlimited codes, unlimited downloads, no account, no watermark. FreeSeak tools run in your browser, so generating a QR code costs nothing to serve.",
+      },
+      {
+        q: "Do QR codes from this generator expire?",
+        a: "Never. These are static QR codes: the data is encoded directly into the image, so the code keeps working forever — there is no redirect service that can shut down, no expiry date and no tracking. You can even print one on paper and it scans decades later. And because everything is generated on your device, there is no sign-up and no account.",
       },
       {
         q: "What does a Wi-Fi QR code do when scanned?",

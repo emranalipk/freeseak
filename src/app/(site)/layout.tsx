@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { CommandPalette } from "@/components/site/command-palette";
+import { ServiceWorkerRegistrar } from "@/components/site/service-worker-registrar";
 import Script from "next/script";
 import { CF_ANALYTICS_TOKEN, GOOGLE_TAG_ID } from "@/lib/site";
 
@@ -8,10 +9,9 @@ import { CF_ANALYTICS_TOKEN, GOOGLE_TAG_ID } from "@/lib/site";
  * The SITE chrome layout (v1.15.02): header, footer and the Ctrl+K
  * palette wrap every page in the (site) group — tool pages included.
  *
- * The Image Studio deliberately lives OUTSIDE this group (app/image-tools,
- * no chrome): it is an application frame that owns the whole viewport —
- * the tool covers the full screen on arrival, the SEO article sits BELOW
- * the app (the owner's placement rule). Its shell carries its own header.
+ * v1.16.12: the whole site lives in this group now — the studio shell
+ * is retired and /image-tools is an ordinary category page, so every
+ * route shares this chrome and this single tracker mount.
  */
 
 export default function SiteLayout({
@@ -25,12 +25,12 @@ export default function SiteLayout({
       <main className="flex-1">{children}</main>
       <SiteFooter />
       <CommandPalette />
+      <ServiceWorkerRegistrar />
 
       {/* v1.16.04 (the master plan, W1): trackers live HERE, in the site
-          group layout — the Image Studio route is outside this group, so
-          the application frame loads zero third-party trackers. The
-          tokens stay optional (src/lib/site.ts); when unset, nothing
-          renders at all. */}
+          group layout — one mount for the whole site (v1.16.12: every
+          route is in the group now). The tokens stay optional
+          (src/lib/site.ts); when unset, nothing renders at all. */}
       {CF_ANALYTICS_TOKEN ? (
         <Script
           defer

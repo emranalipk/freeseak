@@ -39,7 +39,7 @@ export default function DoorsIndexPage() {
             >
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">
                 {door.audience === "pk" ? "Pakistan · " : "Global · "}
-                {door.studio === "image" ? "Image Studio" : door.studio === "pdf" ? "PDF" : door.studio === "calc" ? "Calculator" : "Tool"}
+                {door.studio === "image" ? "Image tool" : door.studio === "pdf" ? "PDF" : door.studio === "calc" ? "Calculator" : "Tool"}
               </span>
               <span className="mt-1.5 block font-serif text-[16px] font-semibold leading-snug text-foreground">
                 {door.title}

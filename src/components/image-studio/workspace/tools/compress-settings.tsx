@@ -116,6 +116,27 @@ export function CompressSettingsPanel() {
             onChange={(v) => updateExportSettings({ targetKB: v >= 1 ? Math.round(v) : null })}
             suffix="KB"
           />
+          {/* v1.16.12 (Part E4): the exact-KB problem chips — 10/20/50/100/200 KB
+              answer the "image compressor to 10kb" queries one tap away; each
+              chip also deep-links as ?kb=<n> on the tool's own page */}
+          <div className="flex flex-wrap gap-1.5" data-testid="compress-kb-chips">
+            {[10, 20, 50, 100, 200].map((kb) => (
+              <button
+                key={kb}
+                type="button"
+                onClick={() => updateExportSettings({ targetKB: kb })}
+                aria-pressed={s.targetKB === kb}
+                className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold transition ${
+                  s.targetKB === kb
+                    ? "border-primary bg-secondary text-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-primary/40"
+                }`}
+                data-testid={`compress-kb-${kb}`}
+              >
+                {kb} KB
+              </button>
+            ))}
+          </div>
           <p className="text-[12px] leading-relaxed text-muted-foreground">
             The engine searches the quality ladder at export — and shrinks the
             dimensions only if even the floor quality can't fit.

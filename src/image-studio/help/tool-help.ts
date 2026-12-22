@@ -166,7 +166,7 @@ export const IMAGE_STUDIO_TOOL_HELP: ToolHelpRecord[] = [
     },
     recommended: "Refining wand results, phone-sized corrections, hairline details no shape tool fits.",
     mistakes: [
-      "Erasing with nothing selected — there is nothing to erase; the studio says so instead of inventing a selection.",
+      "Erasing with nothing selected — there is nothing to erase; the tool says so instead of inventing a selection.",
     ],
     tips: [
       "Paint IN with a big brush, then ERASE the overshoot with a small one — faster than careful painting.",
@@ -364,8 +364,8 @@ export const IMAGE_STUDIO_TOOL_HELP: ToolHelpRecord[] = [
     recommended: "Pixelate for faces (unmistakable but not hostile), blackout for plates and account numbers. Check the inspector BEFORE sharing the original file itself — exports are clean, the source file is not.",
     mistakes: [
       "Blurring at low strength and assuming it hides: at low strength a face is still recoverable. Pixelate or raise strength.",
-      "Redacting on a screenshot you then export as the source format — export rebuilds from pixels, the studio's part is honest; share the export, not the original file.",
-      "Forgetting GPS lives in the ORIGINAL file: the studio's exports strip it; messaging apps may re-add their own.",
+      "Redacting on a screenshot you then export as the source format — export rebuilds from pixels, the tool's part is honest; share the export, not the original file.",
+      "Forgetting GPS lives in the ORIGINAL file: the tool's exports strip it; messaging apps may re-add their own.",
     ],
     tips: [
       "The status bar's “Uploaded to servers: 0 files” is the architecture's receipt — redaction included.",
@@ -566,7 +566,7 @@ export const IMAGE_STUDIO_TOOL_HELP: ToolHelpRecord[] = [
     recommended: "For “all my photos at most 1080 wide for the web”: percentage or fit-within recipe, WebP output, one run.",
     mistakes: [
       "Dropping originals straight from a camera: 4000-px files take real seconds each on a phone — the queue is honest about progress.",
-      "Expecting the batch to re-run your document's layers: the recipe is a resize, not the whole studio.",
+      "Expecting the batch to re-run another tool's edits: the recipe is a resize, not a full editor.",
     ],
     tips: [
       "Cancel is real: a stopped batch finishes no files after the cancel.",

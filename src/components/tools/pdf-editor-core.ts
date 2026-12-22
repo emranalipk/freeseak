@@ -62,6 +62,7 @@ export {
 export type EditorTool =
   | "select"
   | "text"
+  | "edit-text"
   | "whiteout"
   | "rect"
   | "ellipse"

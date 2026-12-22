@@ -346,6 +346,13 @@ export const IMAGE_TOOL_DEFINITIONS: ImageToolDefinition[] = [
   },
 ];
 
+/** the eleven catalogue tool ids the registry hosts (v1.16.12: the
+ *  standalone pages and the deep-link mapper read this list — one
+ *  source of truth, never a copied array) */
+export const IMAGE_TOOL_IDS: string[] = IMAGE_TOOL_DEFINITIONS
+  .map((t) => t.id)
+  .filter((id) => !id.startsWith("selection-"));
+
 export function imageToolById(id: string): ImageToolDefinition | undefined {
   return IMAGE_TOOL_DEFINITIONS.find((t) => t.id === id);
 }

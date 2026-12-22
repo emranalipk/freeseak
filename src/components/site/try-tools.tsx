@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { FileUp } from "lucide-react";
+import { ExternalLink, FileUp, PictureInPicture2 } from "lucide-react";
 import { getSlimTool } from "@/lib/search-index";
 import { useFileHandoff } from "@/lib/file-handoff";
+import { CalculatorCore } from "@/components/tools/calculator";
+import { EMPTY_CALC_STATE, type CalcState } from "@/lib/calculator-engine";
+import {
+  openCalculatorPopOut,
+  popOutSupported,
+  type CalcPopOutHandle,
+} from "@/components/tools/calculator-popout";
 
 /**
  * v0.9.1 — "try one right here": the smart file router (name/type/size
@@ -119,7 +126,7 @@ function FileRouter() {
     .filter((t): t is NonNullable<typeof t> => !!t);
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6 lg:col-span-3">
+    <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6 md:col-span-2 lg:col-span-4">
       <TileHeading>Which tool do I need?</TileHeading>
 
       {file === null ? (
@@ -368,6 +375,103 @@ function AgeTile() {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* the fourth live tile (v1.16.12, Part F): the shared Calculator in    */
+/* simple mode — the SAME component the full tool and the estimator use, */
+/* so there is exactly one calculator implementation. The keypad is      */
+/* tap-first (simple mode binds no global keyboard listener, so typing   */
+/* in the other tiles or the page is never hijacked), and the Pop out    */
+/* action reuses calculator-popout.ts cleanly, feature-detected — it is  */
+/* hidden on Safari and mobile where the browser cannot host the window. */
+function CalcTile() {
+  const [pipOut, setPipOut] = useState(false);
+  const [supported, setSupported] = useState(false);
+  const handle = useRef<CalcPopOutHandle | null>(null);
+  const latest = useRef<CalcState>(EMPTY_CALC_STATE);
+  const [returned, setReturned] = useState<CalcState | null>(null);
+  const [mountKey, setMountKey] = useState(0);
+
+  /* feature detection after mount — never during the server render (the
+     tick-late pattern the calculator's own history loader uses) */
+  useEffect(() => {
+    const t = setTimeout(() => setSupported(popOutSupported()), 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const openPopOut = async () => {
+    if (pipOut) return;
+    const h = await openCalculatorPopOut({
+      lang: "en",
+      initialState: latest.current,
+      onStateChange: (s) => {
+        latest.current = s;
+      },
+      onClosed: (s) => {
+        latest.current = s;
+        setReturned(s);
+        setMountKey((k) => k + 1);
+        setPipOut(false);
+      },
+    });
+    if (h) {
+      handle.current = h;
+      setPipOut(true);
+    }
+  };
+
+  if (pipOut) {
+    return (
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <TileHeading href="/tools/calculator">Calculator</TileHeading>
+        <p className="flex items-center gap-2 text-[13px] font-bold text-foreground">
+          <ExternalLink className="size-4 text-primary" aria-hidden />
+          Popped out — floating above your work.
+        </p>
+        <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+          Keep this tab open; close the pop-out and the calculation comes
+          back here exactly as you left it.
+        </p>
+        <button
+          type="button"
+          data-testid="calculator-tile-return"
+          onClick={() => handle.current?.close()}
+          className="mt-auto flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[12.5px] font-bold text-primary-foreground transition hover:opacity-90"
+        >
+          Bring it back
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <TileHeading href="/tools/calculator">Calculator</TileHeading>
+      <div className="mx-auto w-full max-w-[250px]" data-testid="calculator-tile">
+        <CalculatorCore
+          key={mountKey}
+          mode="simple"
+          initialState={returned ?? undefined}
+          onStateChange={(s) => {
+            latest.current = s;
+          }}
+        />
+      </div>
+      {supported && (
+        <button
+          type="button"
+          onClick={() => void openPopOut()}
+          data-testid="calculator-tile-popout"
+          aria-label="Pop the calculator out into a small always-on-top window"
+          className="mx-auto flex h-8 items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 text-[12px] font-semibold text-foreground/80 transition hover:border-primary/40 hover:text-foreground"
+        >
+          <PictureInPicture2 className="size-3.5" aria-hidden />
+          Pop out
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function TryTools() {
   return (
     <section className="scroll-mt-20 px-4 py-14 sm:px-6" id="try">
@@ -385,11 +489,16 @@ export function TryTools() {
           just type, calculate, count. Your browser does all the work.
         </p>
 
-        <div className="mt-9 grid gap-4 lg:grid-cols-3">
+        {/* v1.16.12 (Part F): four live tiles — stacked on phones, 2 × 2 on
+            tablets, 4-up on desktop. The calculator sits last so the hero
+            and the CTA keep their reading order; the three original tiles
+            are unchanged. */}
+        <div className="mt-9 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <FileRouter />
           <WordTile />
           <PercentTile />
           <AgeTile />
+          <CalcTile />
         </div>
       </div>
     </section>

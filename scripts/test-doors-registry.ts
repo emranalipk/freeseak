@@ -38,7 +38,7 @@ check("the guide→door map resolves to live doors", Object.values(GUIDE_DOORS).
 check("the researched catalogue's live image doors (the waves + the enhance wave)", liveDoors().filter((d) => d.studio === "image").length, 26);
 check("Roman Urdu rides the Pakistan doors (title + 3 steps)", liveDoors().filter((d) => d.audience === "pk" && d.romanUrdu).every((d) => d.romanUrdu!.steps.length === 3 && d.romanUrdu!.title.length > 5), true);
 check("the PK landing doors carry their Roman Urdu line", liveDoors().filter((d) => d.type === "landing" && d.audience === "pk").every((d) => d.romanUrdu !== undefined), true);
-check("the PDF application doors (the plan's §7.2 + the researched D set)", liveDoors().filter((d) => d.studio === "pdf").map((d) => d.id), ["pdf-cnic-front-back", "pdf-compress-application", "pdf-images-to-pdf", "pdf-sign", "pdf-ocr", "pdf-metadata"]);
+check("the PDF application doors (the plan's §7.2 + the researched D set + the v1.16.12 JPG-to-PDF target door)", liveDoors().filter((d) => d.studio === "pdf").map((d) => d.id), ["jpg-to-pdf-under-300kb", "pdf-cnic-front-back", "pdf-compress-application", "pdf-images-to-pdf", "pdf-sign", "pdf-ocr", "pdf-metadata"]);
 
 /* 3 — the preset registry (the "must exist in the Studio preset registry" rule) */
 check("preset ids are unique", new Set(JOB_PRESETS.map((p) => p.id)).size, JOB_PRESETS.length);
@@ -48,7 +48,7 @@ check("the passport presets point at specs the catalogue really has", JOB_PRESET
 check("the two PK specs are in the catalogue with their honest sources", [PASSPORT_SPECS.some((sp) => sp.id === "pk-35x45" && sp.mmW === 35 && sp.mmH === 45), PASSPORT_SPECS.some((sp) => sp.id === "pk-dgip" && Math.round((sp.mmW / 25.4) * 254) === 350 && Math.round((sp.mmH / 25.4) * 254) === 467)], [true, true]);
 
 /* 4 — params are validated, never injected (§6) */
-check("every param a door carries is declared by its preset with a valid value", DOORS.every((d) => Object.entries(d.params ?? {}).every(([k, v]) => jobPresetById(d.preset ?? "")?.params?.[k]?.values.includes(v))), true);
+check("every param a door carries is declared by its preset with a valid value (image doors); non-image doors carry plain tool-page params instead (v1.16.12)", DOORS.every((d) => d.studio !== "image" || Object.entries(d.params ?? {}).every(([k, v]) => jobPresetById(d.preset ?? "")?.params?.[k]?.values.includes(v))), true);
 check("the compress family is ONE door with the plan's three kb choices", [doorById("compress-to-kb")?.params?.kb, jobPresetById("kb-20")?.params?.kb.values], ["20", ["20", "50", "100"]]);
 
 /* 5 — one job, one door (§8.3, no cannibalisation) */
@@ -69,11 +69,11 @@ check("no door relates to itself", DOORS.every((d) => !d.related.includes(d.id))
 check("the DGIP continuation is the 20 KB door (the plan's own example)", doorById("dgip-passport-photo")?.related.includes("compress-to-kb"), true);
 
 /* 8 — the deep-link hrefs (§6) */
-check("image doors ride the contract: /image-tools?tool=…&preset=…", liveDoors().filter((d) => d.studio === "image").every((d) => {
+check("image doors ride the contract: /tools/<id>?preset=… (v1.16.12 — the tool's own page; old /image-tools?tool=… links are forwarded by the category page's mapper)", liveDoors().filter((d) => d.studio === "image").every((d) => {
   const href = doorHref(d);
-  return href.startsWith("/image-tools?") && href.includes(`tool=${d.tool}`) && (d.preset ? href.includes(`preset=${d.preset}`) : !href.includes("preset="));
+  return href.startsWith(`/tools/${d.tool}`) && (d.preset ? href.includes(`preset=${d.preset}`) : !href.includes("preset="));
 }), true);
-check("the compress door's href carries its kb param", doorHref(doorById("compress-to-kb")!), "/image-tools?tool=compress-image&preset=kb-20&kb=20");
+check("the compress door's href carries its kb param", doorHref(doorById("compress-to-kb")!), "/tools/compress-image?preset=kb-20&kb=20");
 check("non-image doors link to their catalogue pages (their param contracts come with their turns)", [doorHref(doorById("pdf-cnic-front-back")!), doorHref(doorById("pdf-compress-application")!), doorHref(doorById("marla-converter")!), doorHref(doorById("qr-whatsapp")!)], ["/tools/merge-pdf", "/tools/compress-pdf", "/tools/marla-kanal-converter", "/tools/qr-generator"]);
 check("both audiences ship in the same phase (§5): pk and global each have a card grid", [doorsForAudience("pk").filter((d) => d.type === "card").length >= 4, doorsForAudience("global").filter((d) => d.type === "card").length >= 4], [true, true]);
 check("the global homepage's tools and the /pk homepage's tools overlap honestly (neither hides the other)", doorsForAudience("pk").some((d) => doorsForAudience("global").some((g) => g.id === d.id)) === false && liveDoors().length === doorsForAudience("pk").length + doorsForAudience("global").length, true);

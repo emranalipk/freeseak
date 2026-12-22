@@ -147,6 +147,26 @@ export const GUIDES: GuideDef[] = [
     documents: true,
   },
   {
+    slug: "guides/best-free-pdf-editor-online",
+    title: "Best Free PDF Editor Online — No Upload, No Sign-Up",
+    description:
+      "What an honest free PDF editor can and cannot do in 2027: the edit types that matter, what cover-and-replace really means, why flatten export beats silent redaction — and how a browser-side editor like FreeSeak compares with the upload-based names.",
+    minutes: 7,
+    published: false,
+    updatedOn: "2026-12-22",
+    documents: true,
+  },
+  {
+    slug: "guides/passport-photo-requirements",
+    title: "Passport Photo Requirements by Country — Sizes That Are Actually Official",
+    description:
+      "The passport photo size each country's own authority publishes — with the source and the date it was read — plus the sizes commonly reported but not yet verified, so you never crop to a guessed millimetre.",
+    minutes: 6,
+    published: false,
+    updatedOn: "2026-12-22",
+    documents: true,
+  },
+  {
     slug: "guides/mutation-intiqal-charges-punjab",
     title: "Mutation (Intiqal) Charges in Punjab — PLRA and Mutation Fees Explained",
     description:

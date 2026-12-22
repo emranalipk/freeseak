@@ -282,6 +282,15 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.12",
+    date: "2026-12-22",
+    highlights: [
+      "Every image tool now runs for real on its own page — canvas, controls, before/after and download, no tool switcher. The old /image-tools links keep working and land on the tool itself.",
+      "The PDF editor gained Edit existing text: click a line on a page with a text layer and it becomes an editable box pre-filled with the original words — with the honest cover-and-replace limit spelled out, and flatten export recommended for sensitive deletions.",
+      "JPG to PDF can now hit a target size — 300 KB, 500 KB, 1 MB chips or any budget — with the same honest quality search Compress PDF runs; Compress Image gained exact-KB chips; the QR tool page states plainly that its static codes never expire; the homepage carries a live calculator tile that pops out.",
+    ],
+  },
+  {
     version: "1.16.11",
     date: "2026-12-20",
     highlights: [

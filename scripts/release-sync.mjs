@@ -37,11 +37,12 @@ newestRow === version
   ? ok("CHANGELOG newest row matches the release version")
   : bad("CHANGELOG newest row matches the release version", `newest row ${newestRow} vs package.json ${version}`);
 
-/* 3 — the contracts suite expects this release */
-const contracts = read("scripts/test-studio-contracts.ts");
-contracts.includes(`check("release version is ${version}"`)
-  ? ok("the contracts suite pins this release")
-  : bad("the contracts suite pins this release", `expected a check for ${version}`);
+/* 3 — the master-plan suite pins this release (v1.16.12: the contracts
+   suite retired with the shell; the pin now lives in the master plan) */
+const masterPlan = read("scripts/test-master-plan.ts");
+masterPlan.includes(`check("release version is ${version}"`)
+  ? ok("the master-plan suite pins this release")
+  : bad("the master-plan suite pins this release", `expected a check for ${version}`);
 
 /* 4 — the help centre's What's New leads with this release */
 const support = read("src/image-studio/help/support.ts");

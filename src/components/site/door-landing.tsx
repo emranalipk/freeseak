@@ -50,7 +50,7 @@ export function DoorLanding({ door }: { door: DoorDef }) {
     <article className="mx-auto w-full max-w-[760px] px-4 pb-16 pt-8 sm:px-6">
       {/* 1 — the search promise, in the user's words */}
       <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-primary">
-        {door.studio === "image" ? "Image Studio" : door.studio === "pdf" ? "PDF Tools" : "Free tool"} · free · no sign-up
+        {door.studio === "image" ? "Image tool" : door.studio === "pdf" ? "PDF Tools" : "Free tool"} · free · no sign-up
       </p>
       <h1 className="mt-2 font-serif text-[clamp(26px,5vw,40px)] font-semibold leading-[1.1] text-foreground">
         {door.title}
@@ -80,7 +80,7 @@ export function DoorLanding({ door }: { door: DoorDef }) {
         <DoorShareButton title={door.title} path={path} />
       </div>
       <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
-        The studio opens with this job&apos;s tool and preset already applied — nothing uploads, and every
+        The tool opens with this job&apos;s preset already applied — nothing uploads, and every
         step runs in your browser. The preset is a starting point, not a cage: leave it any time.
       </p>
 
@@ -118,8 +118,8 @@ export function DoorLanding({ door }: { door: DoorDef }) {
           <h2 className="mt-9 font-serif text-[22px] font-semibold text-foreground">Why this is safe</h2>
           <ul className="mt-3 flex flex-col gap-2">
             {[
-              "Your file never uploads — the studio is a browser application, not a service.",
-              "The preset applies ordinary, editable settings — validated against the studio's own registries.",
+              "Your file never uploads — the tool is a browser application, not a service.",
+              "The preset applies ordinary, editable settings — validated against the tool's own registries.",
               "Every export is rebuilt from pixels: redaction is baked in and metadata is stripped.",
             ].map((t, i) => (
               <li key={i} className="flex gap-2.5 text-[14px] leading-relaxed text-foreground">
@@ -149,7 +149,7 @@ export function DoorLanding({ door }: { door: DoorDef }) {
                 <span className="text-[14.5px] font-semibold leading-snug text-foreground">{related.title}</span>
                 <span className="mt-1.5 block flex-1 text-[12.5px] leading-relaxed text-muted-foreground">{related.short}</span>
                 <span className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary">
-                  {related.href.startsWith("/image-tools") ? "Open in the studio" : "Open the tool"}
+                  "Open the tool"
                   <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" aria-hidden />
                 </span>
               </Link>

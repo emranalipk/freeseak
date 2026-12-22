@@ -1104,14 +1104,13 @@ await open("a.png");
   check("a draft for a tool that is not committed is pending", pendingKinds({ resize: { mode: "percentage", percent: 50 } } as never, doc, null), ["resize"]);
 }
 
-/* the header's Undo/Redo buttons follow the same rule (read from its source) */
+/* the undo/redo enablement rule (v1.16.12: the header and the History
+   panel rode the retired shell — the store rule itself stays, and the
+   standalone page's Ctrl+Z / Ctrl+Shift+Z path runs on it) */
 {
-  const header = readFileSync(new URL("../src/components/image-studio/workspace/studio-header.tsx", import.meta.url), "utf8");
-  const panel = readFileSync(new URL("../src/components/image-studio/workspace/history-panel.tsx", import.meta.url), "utf8");
-  check("the header enables Undo on a pending draft, not only on history", /historyDepth\.past\s*>\s*0\s*\|\|\s*draftsPending/.test(header), true);
-  check("the header enables Redo on a reverted draft", /historyDepth\.future\s*>\s*0\s*\|\|\s*draftRedo/.test(header), true);
-  check("the History panel follows the same rule", /historyDepth\.past\s*>\s*0\s*\|\|\s*draftsPending/.test(panel) && /historyDepth\.future\s*>\s*0\s*\|\|\s*draftRedo/.test(panel), true);
-  check("the header still carries the buttons the landing contract reads", ['aria-label="Undo"', 'aria-label="Redo"', "Edits not exported yet"].every((text) => header.includes(text)), true);
+  const store = readFileSync(new URL("../src/image-studio/document/document-store.ts", import.meta.url), "utf8");
+  check("the store's Undo reverts a pending draft first, not only history", /draftUnitFor\(s, own\)/.test(store) && /draftUnitFor\(s, null\)/.test(store), true);
+  check("the store's Redo re-applies a reverted draft", /draftRedo/.test(store), true);
 }
 
 reset();

@@ -18,22 +18,30 @@ import {
 } from "@/lib/site";
 import { recordVisit } from "@/lib/tool-store";
 import { TOOL_COMPONENTS } from "./tool-registry";
-import { imageToolById } from "@/image-studio/registry/tool-registry";
-import { doorsForTool, doorPageHref } from "@/lib/doors";
 import { isGuidePathPublished } from "@/lib/guides";
 
 /**
  * v0.9.1 — canvas-heavy tools open edge-to-edge (the old 880px cap
  * cramped the editor); every other tool gets a wider 1160px column.
+ * v1.16.12: all eleven image tools joined them — each runs its real
+ * single-tool stage edge-to-edge instead of the thin door.
  */
 const FULL_BLEED = new Set([
   "edit-pdf",
   "organize-pdf-pages",
   "pdf-to-images",
-  /* v1.15.01: the wave tools are canvas-heavy too */
+  /* the image tools (v1.16.12): real tools on their own pages */
+  "compress-image",
+  "resize-image",
+  "enhance-image",
+  "convert-image",
+  "crop-image",
+  "favicon-generator",
   "tone-image",
   "retouch-image",
   "privacy-guard",
+  "passport-photo",
+  "batch-image",
 ]);
 
 /**
@@ -50,13 +58,9 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
   }, [tool.id]);
 
   const ToolComponent = TOOL_COMPONENTS[tool.id];
-  /* v1.16.04 (the master plan's W3, started): image tools whose engines
-     live in the STUDIO get a thin door here — the page keeps its URL and
-     its SEO copy, but the duplicate standalone UI is gone: one engine,
-     many doors. The CTA deep-links into the studio with the tool (and
-     its door's preset when one exists) already applied. */
-  const studioTool = imageToolById(tool.id);
-  const studioDoors = doorsForTool("image", tool.id);
+  /* v1.16.12: the thin door is gone — every image tool runs for real on
+     its own page through the shared single-tool host, its engines and
+     settings panels unchanged. */
 
   /* v1.16.09 — the automatic "Keep going" picks never repeat a tool the
      catalogue's `links` already cover (the PDF cluster links its own
@@ -175,38 +179,10 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
       </header>
       </div>
 
-      {/* the tool itself — or its thin door, when the engine lives in the studio */}
-      {studioTool ? (
-        <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6" data-testid="studio-thin-door">
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="font-display text-[15px] font-bold text-foreground">
-                The {tool.name} runs in the Image Studio
-              </h2>
-              <p className="mt-1.5 max-w-[560px] text-[13px] leading-relaxed text-muted-foreground">
-                One workspace, one photo at a time, every edit a reversible layer — the studio opens with{" "}
-                {tool.name} already selected{studioDoors[0]?.preset ? " and this job's preset applied" : ""}, your
-                photo never uploaded. The full tool list sits beside it the whole time.
-              </p>
-            </div>
-            <a
-              href={
-                studioDoors[0]
-                  ? doorPageHref(studioDoors[0])
-                  : `/image-tools?tool=${tool.id}`
-              }
-              className="inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-[13px] bg-primary px-5 text-[14px] font-bold text-primary-foreground shadow-[0_10px_30px_rgba(34,106,229,0.28)] transition hover:opacity-90"
-              data-testid="studio-thin-door-cta"
-            >
-              Open the {tool.name} in the Studio
-            </a>
-          </div>
-        </section>
-      ) : (
-        <section className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-          {ToolComponent ? <ToolComponent /> : null}
-        </section>
-      )}
+      {/* the tool itself — every catalogue id renders its real tool now */}
+      <section className="mt-4">
+        {ToolComponent ? <ToolComponent /> : null}
+      </section>
 
       <div className={full ? "mx-auto w-full max-w-[880px]" : undefined}>
       {/* about — v0.9.3: the full intro moved below the tool. People

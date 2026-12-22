@@ -35,6 +35,14 @@ export const PASSPORT_SPECS: PassportSpec[] = [
   { id: "ca-50x70", mmW: 50, mmH: 70, country: "Canada", label: "Canada passport — 50 × 70 mm", note: "Head 31–36 mm crown to chin; neutral expression allowed." },
   { id: "au-35x45", mmW: 35, mmH: 45, country: "Australia", label: "Australia passport — 35 × 45 mm", note: "Head 32–36 mm; plain light background." },
   { id: "cn-33x48", mmW: 33, mmH: 48, country: "China", label: "China visa — 33 × 48 mm", note: "Face 70–80% of frame width guidance; white background." },
+  /* v1.16.12 (Part E2): the two international presets added from OFFICIAL
+     sources, each with its source and read date in the note. Bangladesh,
+     Sri Lanka and Qatar were checked too (2026-12-22) but their results
+     were only third-party photo-vendor pages with conflicting figures —
+     per the owner's no-invention rule they are NOT added; the passport
+     requirements guide lists them as "verify before publishing". */
+  { id: "ae-icp-35x45", mmW: 35, mmH: 45, country: "UAE", label: "UAE (ICP) — 35 × 45 mm", note: "ICP Personal Photo Specifications: photos 35–40 mm wide, face 70–80%, white background (icp.gov.ae, ICAO English PDF, read 2026-12-22); 35 × 45 mm is the standard print cut within that range." },
+  { id: "sg-ica-online", mmW: 35, mmH: 45, country: "Singapore", label: "Singapore (ICA) online — 400 × 514 px", note: "ICA's recommended dimensions for online photo submissions: 400 × 514 px (ica.gov.sg photo-guidelines, read 2026-12-22); same 35 × 45 mm ratio at print." },
   /* the two Pakistan specs (v1.16.03, the Doors plan's PK form pack):
      the sizes are the plan's own (owner-provided 2026-12-14) — the notes
      say so, because these are the doors' source of record, not an

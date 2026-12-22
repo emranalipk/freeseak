@@ -16,14 +16,14 @@ export type CategoryId = "pdf" | "image" | "calc" | "prod";
 export const CATEGORIES: { id: CategoryId | "all"; label: string }[] = [
   { id: "all", label: "All" },
   { id: "pdf", label: "PDF Tools" },
-  { id: "image", label: "Image Studio" },
+  { id: "image", label: "Image Tools" },
   { id: "calc", label: "Calculators" },
   { id: "prod", label: "Productivity & Business" },
 ];
 
 export const CATEGORY_LABEL: Record<CategoryId, string> = {
   pdf: "PDF Tools",
-  image: "Image Studio",
+  image: "Image Tools",
   calc: "Calculators",
   prod: "Productivity & Business",
 };

@@ -86,9 +86,13 @@ function typingIn(target: EventTarget | null): boolean {
 export function CanvasArea({
   canvasRef,
   renderError,
+  /* v1.16.12: the standalone single-tool pages have no tool navigation,
+     so they hide the stage's left-panel toggle (the settings toggle stays) */
+  showLeftToggle = true,
 }: {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   renderError: string | null;
+  showLeftToggle?: boolean;
 }) {
   const document = useStudioDoc((s) => s.document);
   const asset = useStudioDoc((s) => s.asset);
@@ -470,16 +474,18 @@ export function CanvasArea({
       onDrop={onStageDrop}
     >
       {/* panel toggles — pinned to the stage's top corners */}
-      <button
-        type="button"
-        onClick={toggleLeft}
-        aria-label={leftOpen ? "Hide the tool navigation panel" : "Show the tool navigation panel"}
-        aria-pressed={leftOpen}
-        className="absolute left-4 top-4 z-20 hidden size-[38px] place-items-center rounded-[11px] border border-white/15 bg-[rgba(14,22,38,0.9)] text-slate-300 transition hover:text-white lg:grid"
-        data-testid="studio-toggle-left"
-      >
-        {leftOpen ? <PanelLeftClose className="size-4" aria-hidden /> : <PanelLeftOpen className="size-4" aria-hidden />}
-      </button>
+      {showLeftToggle && (
+        <button
+          type="button"
+          onClick={toggleLeft}
+          aria-label={leftOpen ? "Hide the tool navigation panel" : "Show the tool navigation panel"}
+          aria-pressed={leftOpen}
+          className="absolute left-4 top-4 z-20 hidden size-[38px] place-items-center rounded-[11px] border border-white/15 bg-[rgba(14,22,38,0.9)] text-slate-300 transition hover:text-white lg:grid"
+          data-testid="studio-toggle-left"
+        >
+          {leftOpen ? <PanelLeftClose className="size-4" aria-hidden /> : <PanelLeftOpen className="size-4" aria-hidden />}
+        </button>
+      )}
       <button
         type="button"
         onClick={toggleRight}

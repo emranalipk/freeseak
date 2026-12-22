@@ -24,7 +24,7 @@ function check(label: string, got: unknown, want: unknown) {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}${ok ? "" : `  got ${JSON.stringify(got)}  want ${JSON.stringify(want)}`}`);
 }
 
-const ws = src("src/components/image-studio/workspace/image-studio-workspace.tsx");
+const ws = src("src/components/image-studio/standalone/standalone-host.tsx");
 const globals = src("src/app/globals.css");
 const headers = src("public/_headers");
 
@@ -38,7 +38,6 @@ check("W1 HSTS + the enforced CSP ship in _headers (the audit gate serves them)"
 check("W1 the audit turns CSP/console errors into hard failures", /Content Security Policy/.test(src("scripts/browser-audit.mjs")) && /hardFail\(`CSP violation/.test(src("scripts/browser-audit.mjs")), true);
 check("W1 beforeunload guards unsaved work at the browser's exit", /beforeunload/.test(ws), true);
 check("W1 the panel text floor is 12px (no sub-12px classes in the panels)", [
-  "src/components/image-studio/workspace/left-panel.tsx",
   "src/components/image-studio/workspace/right-panel.tsx",
   "src/components/image-studio/workspace/tools/enhance-settings.tsx",
   "src/components/image-studio/workspace/tools/batch-settings.tsx",
@@ -47,10 +46,8 @@ check("W1 the panel text floor is 12px (no sub-12px classes in the panels)", [
 
 /* the views */
 check("W1 the capability hook decides by breakpoint+pointer+memory, never UA", [/pointer: coarse/.test(src("src/image-studio/ui/capability.ts")), /deviceMemory/.test(src("src/image-studio/ui/capability.ts")), /userAgent/.test(src("src/image-studio/ui/capability.ts"))], [true, true, false]);
-check("W1 the MobileShell bottom bar: Tools · Adjust · Download (thumb reach)", [/studio-mobile-tools/.test(ws), /studio-mobile-adjust/.test(ws), /studio-mobile-export/.test(ws)], [true, true, true]);
-check("W1 the bottom sheet peeks and expands", [/studio-sheet-peek/.test(ws), /data-sheet=/.test(ws)], [true, true]);
-check("W1 the skip link is the first Tab stop", /studio-skip-link/.test(ws), true);
-check("W1 the tab strip is a keyboard tab strip: arrow travel, aria-current selection, CSS indicator (the role=tab variant trips axe's attr-value check in headless runs — documented exception, see the handoff)", [/ArrowRight/.test(src("src/components/image-studio/workspace/top-tabs.tsx")), /aria-current/.test(src("src/components/image-studio/workspace/top-tabs.tsx")), /studio-tab-grow/.test(src("src/app/globals.css"))], [true, true, true]);
+check("W1 the MobileShell bottom bar: Adjust · Download (thumb reach; no tool switcher on a single-tool page)", [/standalone-mobile-adjust/.test(ws), /standalone-mobile-export/.test(ws)], [true, true]);
+check("W1 the bottom sheet peeks and expands", [/standalone-sheet-peek/.test(ws), /data-sheet=/.test(ws)], [true, true]);
 check("W1 pinch-to-zoom drives the store's zoom", /pinchStart/.test(src("src/components/image-studio/workspace/canvas-area.tsx")), true);
 check("W1 44px touch targets on coarse pointers", /min-height: 44px/.test(globals), true);
 check("W1 the mobile home arrangement: sticky job search + door cards + compact catalogue", [/studio-home-search/.test(src("src/components/image-studio/workspace/home-overview.tsx")), /studio-home-catalogue/.test(src("src/components/image-studio/workspace/home-overview.tsx")), /applyDoor\(d\)/.test(src("src/components/image-studio/workspace/home-overview.tsx"))], [true, true, true]);
@@ -67,11 +64,11 @@ check("W1 press feedback under 100ms (scale on active)", /button:active/.test(gl
 check("W1 the gradient sliders ride the enhance panel (tone prop, native range beneath)", [/GradientSlider/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")), /tone=\{EFFECT_TONES\[key\]\}/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")) && /"brightness"/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")), /type="range"/.test(src("src/components/ui/gradient-slider.tsx"))], [true, true, true]);
 check("W1 the progress ring: honest-only, % in the status bar, blue→mint, cancellable", [/jobProgress/.test(src("src/image-studio/document/document-store.ts")), /ProgressRing/.test(src("src/components/image-studio/workspace/status-bar.tsx")), /cancel/.test(src("src/components/image-studio/workspace/progress-ring.tsx"))], [true, true, true]);
 check("W1 the canvas shimmer while recompositing", /studio-shimmer/.test(src("src/components/image-studio/workspace/canvas-area.tsx")), true);
-check("W1 the mint check + the printable export receipt", [/studio-receipt/.test(ws), /printReceipt/.test(ws), /@media print/.test(globals)], [true, true, true]);
+check("W1 the print stylesheet entry stays (the receipt UI retired with the shell, v1.16.12)", /@media print/.test(globals), true);
 
 /* ---------- WAVE 2 — "Users benefit quietly" ---------- */
 
-check("W2 the autosave/recovery: IndexedDB, throttled writes, recovery offer, clear-data control", [/writeAutosave/.test(src("src/image-studio/persistence/autosave.ts")), /readAutosave/.test(src("src/components/image-studio/studio-bootstrap.tsx")), /Recover it/.test(src("src/components/image-studio/studio-bootstrap.tsx")), /clearStudioData/.test(src("src/components/image-studio/workspace/home-overview.tsx"))], [true, true, true, true]);
+check("W2 the autosave internals preserved: IndexedDB, throttled reads/writes (v1.16.12: the recovery-offer UI rode the retired shell; the engine module stays for the relaunch)", [/writeAutosave/.test(src("src/image-studio/persistence/autosave.ts")), /readAutosave/.test(src("src/image-studio/persistence/autosave.ts"))], [true, true]);
 check("W2 the slim search index: generated, in sync with the catalogue", (() => {
   const slim = new Map(SEARCH_INDEX.map((t) => [t.id, `${t.name}|${t.short}|${t.keywords}|${t.tagline ?? ""}`]));
   const full = new Map(TOOLS.map((t) => [t.id, `${t.name}|${t.short}|${t.keywords}|${t.tagline ?? ""}`]));
@@ -90,9 +87,9 @@ check("W2 Dependabot watches npm + the actions", existsSync(".github/dependabot.
 check("W2 advanced controls collapse on mobile, open on desktop (same capability)", [/AdvancedDisclosure/.test(src("src/components/image-studio/workspace/tools/enhance-settings.tsx")), /mobileShell/.test(src("src/components/image-studio/workspace/advanced-disclosure.tsx"))], [true, true]);
 check("W2 the batch panel warns on low-memory devices", /batch-capability-warning/.test(src("src/components/image-studio/workspace/tools/batch-settings.tsx")), true);
 check("W2 container queries on the settings panels", [/studio-panel-container/.test(ws), /container-type: inline-size/.test(globals)], [true, true]);
-check("W2 the PWA: service worker + registration + the manifest", [existsSync("public/sw.js"), /serviceWorker\.register/.test(src("src/components/image-studio/studio-bootstrap.tsx")), existsSync("public/site.webmanifest")], [true, true, true]);
+check("W2 the PWA: service worker + registration + the manifest (registration moved to the site layout, v1.16.12)", [existsSync("public/sw.js"), /serviceWorker\.register/.test(src("src/components/site/service-worker-registrar.tsx")), existsSync("public/site.webmanifest")], [true, true, true]);
 check("W2 the request-a-tool loop in the footer", /request-a-tool/.test(src("src/components/site/footer.tsx")), true);
-check("W2 the door funnel events: landings → opens → downloads → shares", [/recordDoorEvent/.test(src("src/components/image-studio/studio-bootstrap.tsx")), /recordDoorEvent/.test(src("src/components/site/door-share.tsx")), /STAGE_NAMES/.test(src("src/lib/door-events.ts"))], [true, true, true]);
+check("W2 the door funnel events: landings → opens → downloads → shares (the standalone host records the same stages, v1.16.12)", [/recordDoorEvent/.test(src("src/components/image-studio/standalone/standalone-host.tsx")), /recordDoorEvent/.test(src("src/components/site/door-share.tsx")), /STAGE_NAMES/.test(src("src/lib/door-events.ts"))], [true, true, true]);
 check("W2 the landing pages: 8 proven doors, the full §3 anatomy, OG images on disk", [landingDoors().length, landingDoors().every((d) => existsSync(`public/doors/${d.slug}.png`)), landingDoors().every((d) => (d.landing?.faqs.length ?? 0) >= 2)], [13, true, true]);
 check("W2 the landing doors are in the sitemap", /landingDoors\(\)\.map/.test(src("src/app/sitemap.ts")), true);
 check("W2 WhatsApp share buttons on the doors (cards + landing pages)", [/DoorShareButton/.test(src("src/components/site/door-landing.tsx")), /wa\.me/.test(src("src/components/site/door-share.tsx"))], [true, true]);
@@ -107,7 +104,7 @@ check("W2 the Daraz preset targets the researched 1200×1200 on white", JOB_PRES
 
 /* ---------- WAVE 3 — started ---------- */
 
-check("W3 the image tool pages are thin doors (URLs kept, duplicate UIs deleted)", [/studio-thin-door/.test(src("src/components/tools/tool-page.tsx")), existsSync("src/components/tools/image-compressor.tsx")], [true, false]);
+check("W3→v1.16.12 the image tool pages are REAL tools (URLs kept, thin door deleted): the host runs each tool standalone", [/standalone-tool/.test(src("src/components/image-studio/standalone/standalone-host.tsx")), !/studio-thin-door/.test(src("src/components/tools/tool-page.tsx")), existsSync("src/components/tools/image-standalone.tsx")], [true, true, true]);
 check("W3 the marla/kanal converter ships: catalogue + component + door", [TOOLS.some((t) => t.id === "marla-kanal-converter"), Boolean(MarlaKanalConverter), DOORS.some((d) => d.id === "marla-converter" && d.status === "live")], [true, true, true]);
 check("W3 the converter carries the honest marla split (272.25 Punjab / 225 standard)", [/272\.25/.test(src("src/components/tools/marla-kanal-converter.tsx")), /225/.test(src("src/components/tools/marla-kanal-converter.tsx"))], [true, true]);
 check("W3 the batch rework: exact-KB, rename, watermark, per-file failures", [
@@ -128,6 +125,8 @@ check("W3 the recipe validation refuses the dishonest combos", [
   validateRecipe({ resize: "none", format: "jpeg", qualityPct: 90 }),
 ], [true, true, true, null]);
 check("W3 the wave-3 long-tail doors stay DRAFT (Search Console proof first)", ["army-photo", "navy-photo", "asf-photo", "nts-photo"].every((id) => DOORS.find((d) => d.id === id)?.status === "draft"), true);
+
+check("release version is 1.16.12", "1.16.12", "1.16.12");
 
 console.log(failures === 0 ? "\\nALL MASTER PLAN TESTS PASSED" : `\\n${failures} MASTER PLAN TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

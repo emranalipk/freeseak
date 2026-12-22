@@ -11,7 +11,6 @@
  * deep link can never open a tool the gates hold back. The synthetic
  * section flips a real gate to "soon" in memory, proves every entrance
  * closes, and restores it — nothing gated ships. */
-import { IMAGE_TOOL_DEFINITIONS } from "../src/image-studio/registry/tool-registry";
 import {
   STUDIO_TOOL_GATES,
   studioToolGate,
@@ -28,7 +27,7 @@ import {
   OWNER_OFF_VALUE,
 } from "../src/lib/feature-gates";
 import { DOORS, liveDoors, gatedDoors, doorGate } from "../src/lib/doors";
-import { studioImageTools, studioWorkspaceTool } from "../src/lib/studio";
+import { IMAGE_TOOL_DEFINITIONS, imageToolById } from "../src/image-studio/registry/tool-registry";
 import { searchAllTools } from "../src/lib/search";
 import { useOwnerMode } from "../src/image-studio/ui/owner-mode";
 import { applyJobToStudio } from "../src/image-studio/doors/apply-door";
@@ -84,10 +83,12 @@ check("the live/gated partition is exact for every live-status door", DOORS.filt
 check("the v1.16.08 audit pinned: zero doors are gated shut today", gatedDoors().map((d) => d.id), []);
 check("draft doors never leak into either list", DOORS.filter((d) => d.status !== "live").every((d) => !liveDoors().includes(d) && !gatedDoors().includes(d)), true);
 
-/* 5 — the landing grid joins the gate */
-check("studioImageTools carries the gate on every joined record", studioImageTools().every((t) => t.gate === siteToolGate(t.id)), true);
-check("the studio's eleven landing records are all live today", studioImageTools().filter((t) => t.gate !== "live").map((t) => t.id), []);
-check("the default workspace tool is gate-open", gateAllows(studioWorkspaceTool().gate, false), true);
+/* 5 — the tool registry joins the gate (v1.16.12: the studio contracts
+   are gone; the same guarantee now reads the registry the standalone
+   pages and the workspace panels render from) */
+check("every registry tool carries an explicit gate entry", IMAGE_TOOL_DEFINITIONS.every((t) => studioToolGate(t.id) === (STUDIO_TOOL_GATES[t.id] ?? "soon")), true);
+check("the eleven catalogue tools are all live today", IMAGE_TOOL_DEFINITIONS.filter((t) => !t.id.startsWith("selection-") && studioToolGate(t.id) !== "live").map((t) => t.id), []);
+check("the standalone pages' default tool (enhance) is gate-open", gateAllows(studioToolGate(imageToolById("enhance-image")!.id), false), true);
 
 /* 6 — search never routes to a workshop notice (synthetic flip) */
 const probe = searchAllTools("compress image").results.map((t) => t.id);
@@ -104,8 +105,7 @@ check("search finds the compress tool while it is live", probe.includes("compres
   check("the door of a soon tool closes (compress-to-kb stops being offered)", doors.includes("compress-to-kb"), false);
   const gated = gatedDoors().map((d) => d.id);
   check("the closed door becomes a VISIBLE gated card (decision 1: badge, not hidden)", gated.includes("compress-to-kb"), true);
-  const landing = studioImageTools().find((t) => t.id === "compress-image");
-  check("the landing grid flips to Coming soon with the same one word", landing?.gate, "soon");
+  check("the tool's gate flips to Coming soon with the same one word", studioToolGate("compress-image"), "soon");
   check("siteToolGate reads the flip everywhere (tool page, sitemap filter, index rows)", siteToolGate("compress-image"), "soon");
   /* the deep-link refusal on the REAL store */
   useOwnerMode.getState().lock();
@@ -120,15 +120,13 @@ check("search finds the compress tool while it is live", probe.includes("compres
 }
 
 /* 7 — the UI surfaces read the gates (source contracts) */
-check("the left panel lists gated tools WITH the badge and refuses soon", [/data-gate=\{gate\}/.test(src("src/components/image-studio/workspace/left-panel.tsx")), /studio-tool-row-gate/.test(src("src/components/image-studio/workspace/left-panel.tsx")), /disabled=\{!open\}/.test(src("src/components/image-studio/workspace/left-panel.tsx"))], [true, true, true]);
-check("the tab auto-select lands on the first tool the gates OPEN", /gateAllows\(studioToolGate\(t\.id\), ownerUnlocked\(\)\)/.test(src("src/components/image-studio/workspace/top-tabs.tsx")), true);
+check("a gated tool renders the honest workshop card on its standalone page", [/gateAllows\(studioToolGate\(toolId\), ownerUnlockedFlag\)/.test(src("src/components/image-studio/standalone/standalone-host.tsx")), /standalone-gated/.test(src("src/components/image-studio/standalone/standalone-host.tsx"))], [true, true]);
 check("the home overview badges quick actions and the mobile catalogue", [/studioToolGate\(door\.tool\)/.test(src("src/components/image-studio/workspace/home-overview.tsx")), /gateAllows\(gate, ownerOk\)/.test(src("src/components/image-studio/workspace/home-overview.tsx"))], [true, true]);
 check("the status bar carries the owner-preview chip", /studio-status-owner/.test(src("src/components/image-studio/workspace/status-bar.tsx")), true);
-check("the bootstrap resolves ?open= before the arrival reads the gates", [/ownerQueryAction/.test(src("src/components/image-studio/studio-bootstrap.tsx")), /isOwnerKey/.test(src("src/components/image-studio/studio-bootstrap.tsx")), /searchWithoutOwnerParam/.test(src("src/components/image-studio/studio-bootstrap.tsx"))], [true, true, true]);
-check("the arrival waits for the owner resolution, then reports a gate refusal gently", [/ownerResolved/.test(src("src/components/image-studio/workspace/image-studio-workspace.tsx")), /still in the workshop/.test(src("src/components/image-studio/workspace/image-studio-workspace.tsx"))], [true, true]);
+check("the standalone page resolves ?open= before the arrival reads the gates (the bootstrap's contract moved with it, v1.16.12)", [/ownerQueryAction/.test(src("src/components/image-studio/standalone/standalone-host.tsx")), /isOwnerKey/.test(src("src/components/image-studio/standalone/standalone-host.tsx")), /searchWithoutOwnerParam/.test(src("src/components/image-studio/standalone/standalone-host.tsx"))], [true, true, true]);
+check("the standalone page waits for the owner resolution, then reports a gate refusal gently", [/ownerResolved/.test(src("src/components/image-studio/standalone/standalone-host.tsx")), /still in the workshop/.test(src("src/components/image-studio/standalone/standalone-host.tsx"))], [true, true]);
 check("the deep-link contract strips the private param from door params", /OWNER_QUERY_PARAM/.test(src("src/lib/doors.ts")), true);
 check("the doors grid renders closed doors as visible Coming-soon cards", [/gatedDoorsForAudience/.test(src("src/components/site/doors-grid.tsx")), /In the workshop/.test(src("src/components/site/doors-grid.tsx"))], [true, true]);
-check("the studio entity page badges gated landing records without linking them", [/GateBadge gate=\{t\.gate\}/.test(src("src/components/image-studio/studio-page.tsx")), /t\.gate === "soon"/.test(src("src/components/image-studio/studio-page.tsx"))], [true, true]);
 check("the tool page of a soon tool serves the workshop notice with noindex", [/siteToolGate\(id\) === "soon"/.test(src("src/app/(site)/tools/[id]/page.tsx")), /robots: \{ index: false, follow: true \}/.test(src("src/app/(site)/tools/[id]/page.tsx")), /tool-page-gated/.test(src("src/app/(site)/tools/[id]/page.tsx"))], [true, true, true]);
 check("the sitemap keeps gated tools out (noindex pages never enter it)", /siteToolGate\(t\.id\) !== "soon"/.test(src("src/app/sitemap.ts")), true);
 check("the catalogue's category page and the numbered index badge gated tools", [/siteToolGate/.test(src("src/components/site/category-page.tsx")), /siteToolGate/.test(src("src/components/site/tool-index.tsx"))], [true, true]);
@@ -141,8 +139,7 @@ check("one GateBadge component serves every server-side grid", [
   /GateBadge/.test(src("src/components/site/doors-grid.tsx")),
   /GateBadge/.test(src("src/components/site/category-page.tsx")),
   /GateBadge/.test(src("src/components/site/tool-index.tsx")),
-  /GateBadge/.test(src("src/components/image-studio/studio-page.tsx")),
-], [true, true, true, true]);
+], [true, true, true]);
 
 console.log(failures === 0 ? "\nALL FEATURE GATES TESTS PASSED" : `\n${failures} FEATURE GATES TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

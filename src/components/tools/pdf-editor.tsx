@@ -39,6 +39,7 @@ import {
   FilePlus2,
   FileDown,
   Maximize,
+  TextCursorInput,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -49,6 +50,7 @@ import { PdfDropZone, ResultsPanel, type OutputFile } from "./pdf-shared";
 import { loadPdfLib, pdfErrorMessage } from "./pdf-utils";
 import { loadPdfJs, PdfJsPasswordError, renderPdfPage, destroyPdfJsDoc } from "./pdf-render";
 import { disposeOcr, ocrPdfPage, type OcrLine, type OcrStatus } from "./ocr-engine";
+import { extractPageTextLines, textLineAtPoint, type PdfTextLine } from "./pdf-text-lines";
 import {
   DEFAULT_TEXT_SIZE,
   TEXT_LINE_FACTOR,
@@ -121,6 +123,7 @@ const INITIAL_DEFAULTS: StyleDefaults = {
 const TOOL_BUTTONS: { id: EditorTool; label: string; icon: LucideIcon }[] = [
   { id: "select", label: "Select", icon: MousePointer2 },
   { id: "text", label: "Text", icon: Type },
+  { id: "edit-text", label: "Edit existing text", icon: TextCursorInput },
   { id: "whiteout", label: "White-out", icon: Eraser },
   { id: "rect", label: "Rectangle", icon: Square },
   { id: "ellipse", label: "Ellipse", icon: Circle },
@@ -272,6 +275,9 @@ export function PdfEditor() {
   const [sigOpen, setSigOpen] = useState(false);
   const [ocrRun, setOcrRun] = useState<{ status: OcrStatus; done: number; total: number } | null>(null);
   const [ocrResults, setOcrResults] = useState<Record<number, OcrLine[]>>({});
+  /* v1.16.12 (Part D): the per-page text-layer lines, extracted once per page */
+  const [textLines, setTextLines] = useState<Record<number, PdfTextLine[]>>({});
+  const [textLinesBusy, setTextLinesBusy] = useState(false);
 
   /* export state */
   const [exporting, setExporting] = useState(false);
@@ -364,6 +370,7 @@ export function PdfEditor() {
       setEditingId(null);
       setTool("select");
       setOcrResults({});
+      setTextLines({});
       pastRef.current = [];
       futureRef.current = [];
       annosRef.current = [];
@@ -667,6 +674,88 @@ export function PdfEditor() {
     setPage(linePage);
   };
 
+  /* ---------------- "Edit existing text" (v1.16.12, Part D) -----------
+     cover-and-replace on the REAL text layer: click a line, the line is
+     covered with a white-out and an editable text annotation takes its
+     place, pre-filled with the original text at the same position and
+     approx. font size — the same move the OCR "Replace line" flow makes,
+     without needing OCR first. HONEST LIMIT: the original characters stay
+     in the file underneath the cover; only the flatten-to-images export
+     genuinely removes them, and the tool's hint says so. A page with no
+     text layer (a scan) is pointed at the existing OCR flow, never
+     auto-run. Perfect font matching is not promised: new text uses the
+     editor's default font. */
+  const ensureTextLines = async (pageIndex: number): Promise<PdfTextLine[]> => {
+    const cached = textLines[pageIndex];
+    if (cached) return cached;
+    const doc = pdfDocRef.current;
+    if (!doc) return [];
+    setTextLinesBusy(true);
+    try {
+      const lines = await extractPageTextLines(doc, pageIndex + 1);
+      setTextLines((prev) => ({ ...prev, [pageIndex]: lines }));
+      return lines;
+    } catch {
+      return [];
+    } finally {
+      setTextLinesBusy(false);
+    }
+  };
+
+  const editExistingText = async (p: { x: number; y: number }) => {
+    const lines = await ensureTextLines(page);
+    if (lines.length === 0) {
+      toast.info("No editable text found on this page", {
+        description:
+          "This page looks like a scan (no real text layer). Run OCR below and use Replace on a recognised line — that makes scanned text editable the same way.",
+      });
+      return;
+    }
+    const line = textLineAtPoint(lines, p);
+    if (!line) {
+      toast.message("No text line under the click", {
+        description: "Click directly on a line of existing text to make it editable.",
+      });
+      return;
+    }
+    const size = pageSizes[page];
+    if (!size) return;
+    pushHistory();
+    const sizePt = Math.max(6, line.h * size.h * 0.85);
+    const whiteout: Annotation = {
+      id: uid(),
+      page,
+      kind: "whiteout",
+      x: line.x,
+      y: line.y,
+      w: line.w,
+      h: line.h,
+      color: defaults.whiteoutColor,
+    };
+    const text: Annotation = {
+      id: uid(),
+      page,
+      kind: "text",
+      x: line.x,
+      y: line.y,
+      w: Math.min(0.96, line.w + 0.02),
+      h: line.h,
+      text: line.text,
+      font: defaults.font,
+      bold: defaults.bold,
+      italic: defaults.italic,
+      size: sizePt,
+      color: defaults.textColor,
+      rotation: 0,
+    };
+    const next = [...annosRef.current, whiteout, text];
+    annosRef.current = next;
+    setAnnosState(next);
+    setSelectedId(text.id);
+    setEditingId(text.id);
+    setTool("select");
+  };
+
   /* ---------------- creation & pointer handling ---------------- */
 
   const toNorm = (e: React.PointerEvent) => {
@@ -719,6 +808,10 @@ export function PdfEditor() {
     overlayRef.current?.setPointerCapture(e.pointerId);
     if (tool === "text") {
       placeText(p);
+      return;
+    }
+    if (tool === "edit-text") {
+      void editExistingText(p);
       return;
     }
     if (tool === "pen" || tool === "highlight") {
@@ -1259,6 +1352,18 @@ export function PdfEditor() {
             </button>
           ))}
         </div>
+        {tool === "edit-text" && (
+          <p className="rounded-lg border border-primary/30 bg-secondary px-3 py-2 text-[12px] leading-relaxed text-foreground" data-testid="edit-text-hint">
+            Click a line of existing text to make it editable — the line is covered and a
+            text box with the original words takes its place (use the White-out colour for
+            non-white pages). Clear the text box to delete the words; the cover stays.
+            <strong className="font-semibold"> Honest limit:</strong> the original characters
+            remain in the file underneath — for sensitive deletions, export with{" "}
+            <em>Flatten to images</em> so nothing recoverable stays. Scanned page? Run OCR
+            below and use Replace.
+            {textLinesBusy ? " Reading the text layer…" : ""}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
           <Button type="button" variant="outline" size="sm" onClick={undo} disabled={histLen.past === 0} aria-label="Undo">
             <Undo2 className="size-3.5" aria-hidden="true" />

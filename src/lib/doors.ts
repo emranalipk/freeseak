@@ -546,7 +546,27 @@ export const DOORS: DoorDef[] = [
     },
   },
   {
-    id: "pdf-cnic-front-back",
+    /* v1.16.12 (Part E1): the rising "jpg to pdf 300 kb" problem query,
+       answered with the real target-size search the tool now runs. The
+       ?target=300 param is read by the tool page itself (the door contract
+       for non-image doors carries plain query params). */
+      id: "jpg-to-pdf-under-300kb",
+      studio: "pdf",
+      tool: "images-to-pdf",
+      preset: null,
+      params: { target: "300" },
+      type: "card",
+      slug: null,
+      title: "JPG to PDF Under 300 KB — Portal-Ready, One File",
+      short: "Upload portals love a size cap: turn your photos or scans into one PDF and let the target-size search find the highest quality that fits under 300 KB.",
+      audience: "global",
+      language: ["en"],
+      status: "live",
+      source: { name: "The 300 KB figure is the researched cap behind the rising query (Google Trends worldwide, 20 Dec 2026, owner-approved); the tool treats it as a budget, not a promise", checked: "2026-12-22" },
+      related: ["pdf-compress-application", "compress-to-kb"],
+  },
+  {
+      id: "pdf-cnic-front-back",
     studio: "pdf",
     tool: "merge-pdf",
     preset: null,
@@ -1092,21 +1112,27 @@ export function doorsForGuide(slug: string): DoorDef[] {
 }
 
 /**
- * the deep link (§6). Image-studio doors ride the contract:
- * /image-tools?tool=…&preset=…&key=value. Every other door points at
- * the catalogue's own tool pages — their param contracts arrive as
- * those studios grow (the plan's D0 scoped the contract to the Image
- * Studio, exactly what shipped).
+ * the deep link (§6). v1.16.12: image doors point at the tool's OWN
+ * page — /tools/<id>?preset=…&key=value — where the shared arrival
+ * applies the preset through the same validated store paths as before.
+ * The old /image-tools?tool=… addresses keep working: the category
+ * page's client mapper forwards them here one hop, parameters intact.
+ * Every other door points at the catalogue's own tool pages.
  */
 export function doorHref(door: DoorDef): string {
   if (door.studio !== "image") {
-    return `/tools/${door.tool}`;
+    /* v1.16.12: non-image doors with params (the JPG-to-PDF target size)
+       ride them as plain query params the tool page reads itself */
+    const extra = new URLSearchParams();
+    for (const [k, v] of Object.entries(door.params ?? {})) extra.set(k, v);
+    const qs = extra.toString();
+    return qs ? `/tools/${door.tool}?${qs}` : `/tools/${door.tool}`;
   }
   const params = new URLSearchParams();
-  params.set("tool", door.tool);
   if (door.preset) params.set("preset", door.preset);
   for (const [k, v] of Object.entries(door.params ?? {})) params.set(k, v);
-  return `/image-tools?${params.toString()}`;
+  const qs = params.toString();
+  return qs ? `/tools/${door.tool}?${qs}` : `/tools/${door.tool}`;
 }
 
 /** the door's page URL — its landing page when it earned one, the deep

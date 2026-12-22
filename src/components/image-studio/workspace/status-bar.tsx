@@ -59,7 +59,7 @@ export function StatusBar() {
     <footer
       className="flex h-8 flex-none items-center gap-3 overflow-x-auto border-t border-border bg-card px-3 font-mono text-[10.5px] whitespace-nowrap text-muted-foreground [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden"
       data-testid="studio-status-bar"
-      aria-label="Studio status"
+      aria-label="Editor status"
     >
       <span data-testid="studio-status-dims">{plan ? `${plan.outputW} × ${plan.outputH} px` : "—"}</span>
       <span data-testid="studio-status-zoom">{zoomLabel}</span>

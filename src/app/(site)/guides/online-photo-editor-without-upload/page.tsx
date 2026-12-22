@@ -11,12 +11,12 @@ import {
 export const metadata: Metadata = {
   title: "Online Photo Editor Without Uploading — How It Works",
   description:
-    "How can a photo editor run without uploading your picture? Inside the browser-decode, canvas and re-encode pipeline that makes a private studio possible, and why it beats upload-based editors.",
+    "How can a photo editor run without uploading your picture? Inside the browser-decode, canvas and re-encode pipeline that makes fully private photo editing possible, and why it beats upload-based editors.",
   alternates: { canonical: "/guides/online-photo-editor-without-upload" },
   openGraph: {
     title: "Online Photo Editor Without Uploading — How It Works | FreeSeak",
     description:
-      "Inside the browser-decode, canvas and re-encode pipeline that makes a private photo studio possible — and why it beats upload-based editors.",
+      "Inside the browser-decode, canvas and re-encode pipeline that makes fully private photo editing possible — and why it beats upload-based editors.",
     url: "/guides/online-photo-editor-without-upload",
     type: "article",
     images: [
@@ -35,7 +35,7 @@ const articleJsonLd = {
   "@type": "Article",
   headline: "Online Photo Editor Without Uploading — How It Works",
   description:
-    "How can a photo editor run without uploading your picture? Inside the browser-decode, canvas and re-encode pipeline that makes a private studio possible.",
+    "How can a photo editor run without uploading your picture? Inside the browser-decode, canvas and re-encode pipeline that makes fully private photo editing possible.",
   author: { "@type": "Organization", name: OPERATOR_NAME },
   publisher: { "@type": "Organization", name: OPERATOR_NAME },
   datePublished: "2026-12-12",
@@ -52,9 +52,9 @@ export default function OnlinePhotoEditorGuidePage() {
       >
         <PageSection heading="The three steps that happen in your tab">
           <p>
-            Every in-browser editor — including the{" "}
+            Every in-browser editor — including every{" "}
             <Link href="/image-tools" className="text-[14px] font-bold text-primary underline-offset-2 hover:underline">
-              FreeSeak Image Studio
+              FreeSeak image tool
             </Link>
             {" "}— runs the same three-stage pipeline. First, <strong>decoding</strong>: the file you drop is read into
             the tab's memory and turned into raw pixels. Browsers can decode JPG, PNG, WebP, GIF, BMP and AVIF natively,
@@ -102,27 +102,27 @@ export default function OnlinePhotoEditorGuidePage() {
             and use the tool while it processes a file. An honest in-browser editor shows no outgoing requests when
             you drop the image or press Download (a first-page-load fetch of the app itself is normal). Then try the
             offline test: load the page, disconnect, and keep working. If the tool keeps functioning, the processing
-            is genuinely local. Both tests pass for every FreeSeak tool — they are not a marketing claim, they are the
-            architecture, and the{" "}
+            is genuinely local. Both tests pass for every FreeSeak tool — they are not a marketing claim, they are
+            the architecture, and{" "}
             <Link href="/image-tools" className="text-[14px] font-bold text-primary underline-offset-2 hover:underline">
-              Image Studio
+              each image tool
             </Link>
             {" "}is built so you can watch it happen.
           </p>
         </PageSection>
 
-        <PageSection heading="Try it in the Studio">
+        <PageSection heading="Try it now — no upload">
           <p>
-            The{" "}
+            Eleven{" "}
             <Link href="/image-tools" className="text-[14px] font-bold text-primary underline-offset-2 hover:underline">
-              Image Studio
+              image tools
             </Link>
-            {" "}gathers eleven tools around one document: enhance and auto-tune, a histogram-driven curves and levels
+            {" "}run right here, each on its own page: enhance and auto-tune, a histogram-driven curves and levels
             editor, brush retouching, metadata inspection with irreversible privacy redaction, crop and straighten,
             resize with social-platform presets, exact-target compression, format conversion, favicon packs, passport
-            photo sheets and folder batch runs. Every tool works on the same non-destructive layer stack, every layer
-            is undoable, and every download is produced on your device. No sign-up, no watermark, no upload — that is
-            the whole point.
+            photo sheets and folder batch runs. Every edit is a reversible layer on the same non-destructive engine,
+            every layer is undoable, and every download is produced on your device. No sign-up, no watermark, no
+            upload — that is the whole point.
           </p>
         </PageSection>
             <GuideDoors slug="online-photo-editor-without-upload" />

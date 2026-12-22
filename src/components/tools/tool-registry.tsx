@@ -77,4 +77,37 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "punjab-registry-estimator": tool(() =>
     import("./punjab-registry-estimator").then((m) => ({ default: m.PunjabRegistryEstimator })),
   ),
+  "compress-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.CompressImageStandalone })),
+  ),
+  "resize-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.ResizeImageStandalone })),
+  ),
+  "enhance-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.EnhanceImageStandalone })),
+  ),
+  "convert-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.ConvertImageStandalone })),
+  ),
+  "crop-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.CropImageStandalone })),
+  ),
+  "favicon-generator": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.FaviconGeneratorStandalone })),
+  ),
+  "tone-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.ToneImageStandalone })),
+  ),
+  "retouch-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.RetouchImageStandalone })),
+  ),
+  "privacy-guard": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.PrivacyGuardStandalone })),
+  ),
+  "passport-photo": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.PassportPhotoStandalone })),
+  ),
+  "batch-image": tool(() =>
+    import("./image-standalone").then((m) => ({ default: m.BatchImageStandalone })),
+  ),
 };

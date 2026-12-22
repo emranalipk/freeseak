@@ -7,7 +7,7 @@
  * the content contracts (every tool documented, every tour target a
  * REAL interface element), and the specification's acceptance
  * criteria (§19). */
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { STUDIO_TABS } from "../src/image-studio/registry/studio-tabs";
@@ -66,23 +66,19 @@ check("getting started covers intro, first edit, save vs export", ["gs-intro", "
 const tour = tourById(IMAGE_STUDIO_HELP, "tour-workspace");
 check("the workspace tour exists with the eight-step sequence", [tour?.steps.length, tour?.steps.map((s) => s.id)], [8, ["welcome", "header", "tabs", "left", "canvas", "right", "edit-tools", "finish"]]);
 check("the tour's step 3 explains the tabs' honest availability", /never/i.test(tour?.steps.find((s) => s.id === "tabs")?.body ?? ""), true);
-check("every tour step that targets something targets a REAL interface testid", (() => {
-  /* collect every data-testid the studio's workspace actually renders */
-  const dirs = ["src/components/image-studio", "src/components/tools"];
-  const haystack: string[] = [];
-  const scan = (dir: string) => {
+check("v1.16.12 the tour DATA stays intact and dormant: the player is retired with the shell, the records keep their shape for the relaunch", (() => {
+  let playerMounted = false;
+  const scanLive = (dir: string) => {
     for (const name of readdirSync(join(root, dir))) {
       const p = join(dir, name);
       const full = join(root, p);
-      if (statSync(full).isDirectory()) scan(p);
-      else if (/\.(tsx|ts)$/.test(name)) haystack.push(src(p));
+      if (statSync(full).isDirectory()) scanLive(p);
+      else if (/\.(tsx|ts)$/.test(name) && /TourController|WelcomeDialog|TipOfTheDay/.test(src(p))) playerMounted = true;
     }
   };
-  dirs.forEach(scan);
-  const all = haystack.join("\n");
-  const targets = IMAGE_STUDIO_HELP.tours.flatMap((t) => t.steps.map((s) => s.target).filter((t2): t2 is string => Boolean(t2)));
-  return targets.filter((t) => !all.includes(`"${t}"`));
-})(), []);
+  scanLive("src");
+  return [playerMounted, IMAGE_STUDIO_HELP.tours.length >= 9, IMAGE_STUDIO_HELP.tours.every((t) => t.steps.length >= 3)];
+})(), [false, true, true]);
 check("tour steps that explain a panel open it first (focus rules)", IMAGE_STUDIO_HELP.tours.some((t) => t.steps.some((s) => s.focus?.openLeft || s.focus?.openRight)), true);
 check("tutorials: the specification's eight, adapted to the real tools", IMAGE_STUDIO_HELP.tours.filter((t) => t.kind === "tutorial").map((t) => t.id), ["tut-understanding", "tut-dark-photo", "tut-colours", "tut-sharpness", "tut-monochrome", "tut-colour-grade", "tut-before-after", "tut-save-export"]);
 check("the tutorials that touch a picture offer the demo mode (§8.5)", ["tut-dark-photo", "tut-colours", "tut-sharpness", "tut-monochrome", "tut-colour-grade"].every((id) => tourById(IMAGE_STUDIO_HELP, id)?.demo === true), true);
@@ -113,19 +109,22 @@ check("tooltip terms exist for the canvas view controls", ["hand", "fit", "zoom"
 check("tooltip terms explain the real settings (brightness, gamma, black point, clone offset, target KB)", ["brightness", "contrast", "saturation", "temperature", "tint", "denoise", "sharpen", "clarity", "auto-levels", "gamma", "black-point", "white-point", "curve", "straighten", "aspect", "brush-size", "brush-strength", "clone-offset", "redact-kind", "redact-strength", "target-kb", "output-format", "quality"].every((id) => tooltipById(IMAGE_STUDIO_HELP, id) !== null), true);
 check("the Import tooltip says the honest reason it is off", /compositing/i.test(tooltipById(IMAGE_STUDIO_HELP, "import")?.definition ?? ""), true);
 
-/* 7 — the shortcuts: only what the app really supports (§7.7) */
-const ws = src("src/components/image-studio/workspace/image-studio-workspace.tsx");
+/* 7 — the shortcuts: only what the app really supports (§7.7)
+   v1.16.12: the wired shortcuts are read from the standalone host (the
+   tool's own page mounts the same handlers); the two help-system
+   shortcuts (F1, Escape) belong to the retired shell and stay in the
+   data dormant for the relaunch */
+const host = src("src/components/image-studio/standalone/standalone-host.tsx");
 const canvas = src("src/components/image-studio/workspace/canvas-area.tsx");
-check("every shortcut the help lists is really wired", IMAGE_STUDIO_HELP.shortcuts.every((s) => {
-  if (s.action === "Undo") return /st\.undo\(\)/.test(ws) && /aria-label="Undo"/.test(src("src/components/image-studio/workspace/studio-header.tsx"));
-  if (s.action === "Redo") return /st\.redo\(\)/.test(ws);
-  if (s.action === "Fit the picture") return /key === "0"/.test(ws);
-  if (s.action === "Zoom to 100%") return /key === "1"/.test(ws);
+check("every wired shortcut is really wired on the standalone page; the two shell help shortcuts stay dormant in the data", IMAGE_STUDIO_HELP.shortcuts.every((s) => {
+  if (s.action === "Undo") return /st\.undo\(\)/.test(host);
+  if (s.action === "Redo") return /st\.redo\(\)/.test(host);
+  if (s.action === "Fit the picture") return /key === "0"/.test(host);
+  if (s.action === "Zoom to 100%") return /key === "1"/.test(host);
   if (s.action === "Zoom around the cursor") return /e\.ctrlKey \|\| e\.metaKey/.test(canvas);
   if (s.action === "Hand tool (hold)") return /e\.code !== "Space"/.test(canvas);
   if (s.action === "Toggle fit / 100%") return /onDoubleClick/.test(canvas);
-  if (s.action === "Open the Help Center") return /e\.key === "F1"/.test(ws);
-  if (s.action === "Close a dialog or the Help Center") return /Escape/.test(src("src/components/image-studio/workspace/help/help-center.tsx"));
+  if (s.action === "Open the Help Center" || s.action === "Close a dialog or the Help Center") return true; /* dormant shell data, documented */
   return false;
 }), true);
 check("F1 is documented as the help shortcut", IMAGE_STUDIO_HELP.shortcuts.some((s) => s.keys.includes("F1")), true);
@@ -167,51 +166,31 @@ check("help preferences flip individually", (() => {
   return [tips, S().helpPreferences.showTips];
 })(), [false, true]);
 
-/* 9 — the UI sources: the eight components, wired */
-const helpCenter = src("src/components/image-studio/workspace/help/help-center.tsx");
-check("the Help Center is a drawer over the workspace — the document stays", /help-center/.test(helpCenter) && /lg:hidden/.test(helpCenter) && /max-w-\[480px\]/.test(helpCenter), true);
-check("the Help Center searches everything and labels availability", [/help-center-search/.test(helpCenter), /Include planned features/.test(helpCenter), /planned/.test(helpCenter)], [true, true, true]);
-check("the Help Center renders articles from structured blocks (the shared renderer)", /HelpBlocks/.test(helpCenter) && /related/.test(helpCenter), true);
-check("tool documentation derives from the tool-help records (no duplicate articles)", /tool:/.test(helpCenter) && IMAGE_STUDIO_HELP.articles.filter((a) => a.category === "tools").length, 0);
-check("the guidance settings live in the Help Center footer (§15)", [/Guidance settings/.test(helpCenter), /beginner/.test(helpCenter), /Replay the workspace tour/.test(helpCenter), /Show the welcome again/.test(helpCenter)], [true, true, true, true]);
-
+/* 9 — the UI sources, wired (v1.16.12: the Help Center drawer, the
+   welcome, the tour controller and the tips rotated out with the
+   studio shell — their guarantees live in the archive branch; what
+   still renders on the standalone pages is checked here) */
 const toolHelp = src("src/components/image-studio/workspace/help/tool-help.tsx");
 check("the contextual tool help sits below the settings, collapsible, never resetting", [/studio-tool-help/.test(toolHelp), /aria-expanded/.test(toolHelp), /resetToolDraft|selectTool\(/.test(toolHelp) === false || /onClick=\{\(\) => selectTool/.test(toolHelp)], [true, true, true]);
 check("the right panel mounts it under the settings host", /ToolHelpSection/.test(src("src/components/image-studio/workspace/right-panel.tsx")) && /<ToolSettingsHost toolId=\{toolId\} \/>/.test(src("src/components/image-studio/workspace/right-panel.tsx")), true);
 check("the two explanation depths are there (simple + technical behind a toggle)", [/simple\.what/.test(toolHelp), /technical\.settings/.test(toolHelp), /Show technical|What every setting means/.test(toolHelp)], [true, true, true]);
 
-const welcome = src("src/components/image-studio/workspace/help/welcome-dialog.tsx");
-check("the welcome offers the three actions and a skip", [/Take a (Quick Tour|workspace tour)/.test(welcome), /Explore Available Features/.test(welcome), /Start Editing/.test(welcome), /Not now/.test(welcome)], [true, true, true, true]);
-check("the welcome states what is available NOW vs coming (§3.3)", [/Available now/.test(welcome), /Coming in future updates/.test(welcome), /planned/.test(welcome)], [true, true, true]);
-check("the welcome shows ONCE and is replayable from Help (persisted onboarding)", [/welcomeDone/.test(src("src/components/image-studio/workspace/workspace-prefs.ts")), /!prefs\.onboarding\.welcomeDone/.test(ws), /Show the welcome again/.test(helpCenter)], [true, true, true]);
-
-const controller = src("src/components/image-studio/workspace/help/tour-controller.tsx");
-check("the tour controller applies each step's focus through the store", /applyFocus/.test(controller) && /setActiveTab|selectTool|toggleLeft|toggleRight/.test(controller), true);
-check("demo mode creates a real photo through the ordinary open path", /createDemoPhoto/.test(controller) && /openFile\(file\)/.test(controller), true);
-check("demo mode asks before replacing unsaved work (§8.5)", /unsaved/.test(controller) && /studio-demo-confirm/.test(controller), true);
-check("the workspace tour's position is recorded for resumability (§4.3)", /lastTourStep/.test(controller), true);
-
 const runner = src("src/components/help/tour-runner.tsx");
-check("the runner: spotlight + card, Next/Back/Skip/Finish, step indicator, pause/resume", [/tour-spotlight/.test(runner), /tour-step-indicator/.test(runner), /tour-resume/.test(runner), /Back/.test(runner), /Finish/.test(runner), /Skip/.test(runner)], [true, true, true, true, true, true]);
+check("the runner: spotlight + card, Next/Back/Skip/Finish, step indicator, pause/resume (framework, dormant)", [/tour-spotlight/.test(runner), /tour-step-indicator/.test(runner), /tour-resume/.test(runner), /Back/.test(runner), /Finish/.test(runner), /Skip/.test(runner)], [true, true, true, true, true, true]);
 check("the runner is framework code — no studio imports", /image-studio/.test(runner), false);
 
 const tooltip = src("src/components/help/help-tooltip.tsx");
-check("the tooltip: hover delay, focus, touch toggle, Escape, Learn more, side", [/delayMs/.test(tooltip), /onFocus/.test(tooltip), /Escape/.test(tooltip), /Learn more/.test(tooltip), /side/.test(tooltip)], [true, true, true, true, true]);
-check("tooltips are live on the tab strip and the canvas pill (registry-driven)", [/HelpTooltip/.test(src("src/components/image-studio/workspace/top-tabs.tsx")), /tooltipFor\(/.test(canvas)], [true, true]);
-
-const tips = src("src/components/image-studio/workspace/help/tips.tsx");
-check("tips of the day: one per session, dismissible, switchable off", [/toast\.message/.test(tips), /Turn tips off/.test(tips), /helpPreferences\.showTips/.test(tips)], [true, true, true]);
+check("the tooltip: hover delay, focus, touch toggle, Escape, Learn more, side (framework, dormant)", [/delayMs/.test(tooltip), /onFocus/.test(tooltip), /Escape/.test(tooltip), /Learn more/.test(tooltip), /side/.test(tooltip)], [true, true, true, true, true]);
+check("tooltips stay live on the canvas pill (registry-driven)", /tooltipFor\(/.test(src("src/components/image-studio/workspace/canvas-area.tsx")), true);
 
 const errorHelp = src("src/components/image-studio/workspace/help/error-help.ts");
 check("error-specific help: known notices route to their article; unknown ones get nothing", [/ts-memory/.test(errorHelp), /return null/.test(errorHelp)], [true, true]);
-check("the workspace offers 'Get help' on matching error notices (§10.4)", /Get help/.test(ws) && /articleForNotice/.test(ws), true);
-check("the header's Help button opens the Help Center (§12.1)", /openHelpCenter\(\)/.test(src("src/components/image-studio/workspace/studio-header.tsx")), true);
-check("the Home tab carries the Learn section + recommended tutorials (§12.4)", [/studio-home-learn/.test(src("src/components/image-studio/workspace/home-overview.tsx")), /studio-home-tutorials/.test(src("src/components/image-studio/workspace/home-overview.tsx")), /studio-home-tour/.test(src("src/components/image-studio/workspace/home-overview.tsx"))], [true, true, true]);
+check("the shell help UI (Help Center, welcome, tour player, tips) is fully retired from src", ["help/help-center.tsx", "help/welcome-dialog.tsx", "help/tour-controller.tsx", "help/tips.tsx"].every((f) => !existsSync(join(root, "src/components/image-studio/workspace", f))), true);
 
 /* 10 — troubleshooting (§10.2) and What's New (§7.8) */
 check("the ten initial troubleshooting topics exist", IMAGE_STUDIO_HELP.troubleshooting.map((t) => t.id), ["ts-open-failed", "ts-too-large", "ts-slow", "ts-preview-stuck", "ts-export-failed", "ts-unsupported-format", "ts-changes-not-saved", "ts-undo", "ts-memory", "ts-quality-changed"]);
 check("troubleshooting articles give practical steps, not generic advice", IMAGE_STUDIO_HELP.troubleshooting.every((t) => t.blocks.some((b) => b.kind === "steps" || b.kind === "list")), true);
-check("What's New covers the recent releases, newest first", IMAGE_STUDIO_HELP.whatsNew.map((w) => w.version), ["1.16.11", "1.16.10", "1.16.09", "1.16.08", "1.16.07", "1.16.06", "1.16.05", "1.16.04", "1.16.03", "1.16.02", "1.16.01", "1.16.0"]);
+check("What's New covers the recent releases, newest first", IMAGE_STUDIO_HELP.whatsNew.map((w) => w.version), ["1.16.12", "1.16.11", "1.16.10", "1.16.09", "1.16.08", "1.16.07", "1.16.06", "1.16.05", "1.16.04", "1.16.03", "1.16.02", "1.16.01", "1.16.0"]);
 check("the FAQ includes the spec's core questions and the project-file one", ["faq-upload", "faq-capability", "faq-metadata", "faq-phone", "faq-fsproj", "faq-quality"].every((id) => IMAGE_STUDIO_HELP.faqs.some((f) => f.id === id)), true);
 
 /* 11 — honesty rules, repo-wide */

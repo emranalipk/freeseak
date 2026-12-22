@@ -7,7 +7,7 @@
  * fit to each image, or A4 / Letter with a margin.
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -53,6 +53,11 @@ const FIXED_SIZES: Record<Exclude<PageSize, "auto">, { w: number; h: number }> =
 const AUTO_PT_PER_PX = 72 / 96;
 const AUTO_MAX_SIDE_PT = 1440;
 
+/** the target-size search's quality steps (highest quality that fits wins) */
+const TARGET_LADDER = [0.75, 0.6, 0.45, 0.35, 0.25, 0.18];
+
+const TARGET_CHIPS = [300, 500, 1024];
+
 const MARGINS = [
   { value: "0", label: "No margin" },
   { value: "18", label: "Small margin" },
@@ -73,9 +78,30 @@ export function ImagesToPdf() {
   const [items, setItems] = useState<ImageItem[]>([]);
   const [pageSize, setPageSize] = useState<PageSize>("auto");
   const [margin, setMargin] = useState("18");
+  /* v1.16.12 (Part E1): the target-size mode — 300/500 KB / 1 MB chips
+     answer the "jpg to pdf under 300 kb" problem queries honestly: the
+     search is real, the note says exactly what happened */
+  const [sizeMode, setSizeMode] = useState<"standard" | "target">("standard");
+  const [targetKB, setTargetKB] = useState(300);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<OutputFile[]>([]);
   const idRef = useRef(0);
+
+  /* v1.16.12 (Part E1): the doors' deep link — /tools/images-to-pdf?target=300
+     (the "JPG to PDF under 300 KB" door) opens the tool with the target
+     mode and budget already set */
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const sp = new URLSearchParams(window.location.search);
+      const raw = sp.get("target") ?? sp.get("kb");
+      const n = raw ? Number.parseInt(raw, 10) : NaN;
+      if (Number.isFinite(n) && n >= 50 && n <= 20480) {
+        setSizeMode("target");
+        setTargetKB(n);
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const updateItem = useCallback((id: number, patch: Partial<ImageItem>) => {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
@@ -143,117 +169,157 @@ export function ImagesToPdf() {
 
   const ready = items.filter((i) => i.status === "ready");
 
+  /* ---- the size mode (v1.16.12, Part E1): standard keeps JPG/PNG bytes
+     untouched (lossless, as always); target size re-encodes every image
+     as JPEG and searches quality steps downward until the PDF fits the
+     budget — the same honest search Compress PDF runs. If the budget is
+     genuinely impossible you get the closest possible file with a note,
+     never an error and never a faked number. */
   const run = async () => {
     if (ready.length === 0) return;
     setBusy(true);
     setResults([]);
     try {
       const { PDFDocument, rgb } = await loadPdfLib();
-      const out = await PDFDocument.create();
       const marginPt = parseInt(margin, 10);
-      let reoriented = 0;
-
+      const decoded: { item: ImageItem; img: HTMLImageElement }[] = [];
       for (const item of ready) {
         const { img } = await loadImageFile(item.file);
-        let jpgBytes: Uint8Array | null = null;
-        let pngBytes: Uint8Array | null = null;
+        decoded.push({ item, img });
+      }
 
-        if (item.file.type === "image/jpeg") {
-          const raw = new Uint8Array(await item.file.arrayBuffer());
-          if (readJpegOrientation(raw) > 1) {
-            /* EXIF-rotated phone photo: a PDF has no EXIF concept, so the
-               canvas re-encode bakes the rotation in — it comes out upright */
+      const buildOnce = async (
+        quality: number | null,
+      ): Promise<{ blob: Blob; reoriented: number }> => {
+        const out = await PDFDocument.create();
+        let reoriented = 0;
+        for (const { item, img } of decoded) {
+          let jpgBytes: Uint8Array | null = null;
+          let pngBytes: Uint8Array | null = null;
+          if (quality === null && item.file.type === "image/jpeg") {
+            const raw = new Uint8Array(await item.file.arrayBuffer());
+            if (readJpegOrientation(raw) > 1) {
+              /* EXIF-rotated phone photo: a PDF has no EXIF concept, so the
+                 canvas re-encode bakes the rotation in — it comes out upright */
+              const encoded = await encodeImage(img, {
+                width: item.width,
+                height: item.height,
+                fit: "stretch",
+                background: "#FFFFFF",
+                mime: "image/jpeg",
+                quality: 0.92,
+              });
+              jpgBytes = new Uint8Array(await encoded.blob.arrayBuffer());
+              reoriented += 1;
+            } else {
+              jpgBytes = raw;
+            }
+          } else if (quality === null && item.file.type === "image/png") {
+            pngBytes = new Uint8Array(await item.file.arrayBuffer());
+          } else {
+            /* WebP, GIF, AVIF … — the browser can decode them, pdf-lib can't.
+               In target mode this is also every image's re-encode path. */
             const encoded = await encodeImage(img, {
               width: item.width,
               height: item.height,
               fit: "stretch",
               background: "#FFFFFF",
               mime: "image/jpeg",
-              quality: 0.92,
+              quality: quality ?? 0.92,
             });
             jpgBytes = new Uint8Array(await encoded.blob.arrayBuffer());
-            reoriented += 1;
+          }
+
+          const embedded = jpgBytes
+            ? await out.embedJpg(jpgBytes)
+            : await out.embedPng(pngBytes as Uint8Array);
+
+          if (pageSize === "auto") {
+            /* one page per image at 96 DPI, capped at a 20 in longest side —
+               raw phone pixels-as-points would make 55-inch-wide pages that
+               printers and upload portals reject */
+            let w = embedded.width * AUTO_PT_PER_PX;
+            let h = embedded.height * AUTO_PT_PER_PX;
+            const longest = Math.max(w, h);
+            if (longest > AUTO_MAX_SIDE_PT) {
+              const s = AUTO_MAX_SIDE_PT / longest;
+              w *= s;
+              h *= s;
+            }
+            const page = out.addPage([
+              Math.max(1, Math.round(w)),
+              Math.max(1, Math.round(h)),
+            ]);
+            page.drawImage(embedded, {
+              x: 0,
+              y: 0,
+              width: Math.round(w),
+              height: Math.round(h),
+            });
           } else {
-            jpgBytes = raw;
+            const base = FIXED_SIZES[pageSize];
+            const landscape =
+              embedded.width > embedded.height && base.h > base.w;
+            const w = landscape ? base.h : base.w;
+            const h = landscape ? base.w : base.h;
+            const page = out.addPage([w, h]);
+            page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1, 1, 1) });
+            const scale = Math.min(
+              (w - marginPt * 2) / embedded.width,
+              (h - marginPt * 2) / embedded.height,
+            );
+            const drawW = embedded.width * scale;
+            const drawH = embedded.height * scale;
+            page.drawImage(embedded, {
+              x: (w - drawW) / 2,
+              y: (h - drawH) / 2,
+              width: drawW,
+              height: drawH,
+            });
           }
-        } else if (item.file.type === "image/png") {
-          pngBytes = new Uint8Array(await item.file.arrayBuffer());
-        } else {
-          /* WebP, GIF, AVIF … — the browser can decode them, pdf-lib can't */
-          const encoded = await encodeImage(img, {
-            width: item.width,
-            height: item.height,
-            fit: "stretch",
-            background: "#FFFFFF",
-            mime: "image/jpeg",
-            quality: 0.92,
-          });
-          jpgBytes = new Uint8Array(await encoded.blob.arrayBuffer());
         }
+        return { blob: await savePdf(out), reoriented };
+      };
 
-        const embedded = jpgBytes
-          ? await out.embedJpg(jpgBytes)
-          : await out.embedPng(pngBytes as Uint8Array);
-
-        if (pageSize === "auto") {
-          /* one page per image at 96 DPI, capped at a 20 in longest side —
-             raw phone pixels-as-points would make 55-inch-wide pages that
-             printers and upload portals reject */
-          let w = embedded.width * AUTO_PT_PER_PX;
-          let h = embedded.height * AUTO_PT_PER_PX;
-          const longest = Math.max(w, h);
-          if (longest > AUTO_MAX_SIDE_PT) {
-            const s = AUTO_MAX_SIDE_PT / longest;
-            w *= s;
-            h *= s;
+      const baseName = ready[0].file.name.replace(/\.[^.]+$/, "");
+      if (sizeMode === "target") {
+        const budget = targetKB * 1024;
+        let reoriented = 0;
+        let best: { q: number; blob: Blob } | null = null;
+        let hitQ: number | null = null;
+        for (const q of TARGET_LADDER) {
+          const attempt = await buildOnce(q);
+          if (attempt.reoriented > 0) reoriented = Math.max(reoriented, attempt.reoriented);
+          best = { q, blob: attempt.blob };
+          if (attempt.blob.size <= budget) {
+            hitQ = q;
+            break;
           }
-          const page = out.addPage([
-            Math.max(1, Math.round(w)),
-            Math.max(1, Math.round(h)),
-          ]);
-          page.drawImage(embedded, {
-            x: 0,
-            y: 0,
-            width: Math.round(w),
-            height: Math.round(h),
-          });
-        } else {
-          const base = FIXED_SIZES[pageSize];
-          /* portrait or landscape to match the image */
-          const landscape =
-            embedded.width > embedded.height && base.h > base.w;
-          const w = landscape ? base.h : base.w;
-          const h = landscape ? base.w : base.h;
-          const page = out.addPage([w, h]);
-          page.drawRectangle({ x: 0, y: 0, width: w, height: h, color: rgb(1, 1, 1) });
-          const scale = Math.min(
-            (w - marginPt * 2) / embedded.width,
-            (h - marginPt * 2) / embedded.height,
-          );
-          const drawW = embedded.width * scale;
-          const drawH = embedded.height * scale;
-          page.drawImage(embedded, {
-            x: (w - drawW) / 2,
-            y: (h - drawH) / 2,
-            width: drawW,
-            height: drawH,
-          });
         }
+        const hit = hitQ !== null && best;
+        setResults([
+          {
+            blob: best!.blob,
+            name: `${baseName}${ready.length > 1 ? "-images" : ""}.pdf`,
+            note: hit
+              ? `${ready.length} image${ready.length > 1 ? "s" : ""} · target ${targetKB} KB hit at JPG quality ${Math.round(best!.q * 100)}% · pages rebuilt as JPEG${reoriented > 0 ? ` · ${reoriented} phone photo${reoriented > 1 ? "s were" : " was"} re-oriented upright` : ""}`
+              : `Couldn't reach ${targetKB} KB — ${formatBytes(best!.blob.size)} is the closest possible with readable output (JPG quality ${Math.round(best!.q * 100)}%). Pages rebuilt as JPEG.`,
+          },
+        ]);
+      } else {
+        const standard = await buildOnce(null);
+        setResults([
+          {
+            blob: standard.blob,
+            name: `${baseName}${ready.length > 1 ? "-images" : ""}.pdf`,
+            note:
+              `${ready.length} image${ready.length > 1 ? "s" : ""} · JPG/PNG embedded without recompression` +
+              (standard.reoriented > 0
+                ? ` · ${standard.reoriented} phone photo${standard.reoriented > 1 ? "s were" : " was"} re-oriented upright`
+                : ""),
+          },
+        ]);
       }
-
-      const blob = await savePdf(out);
-      const base = ready[0].file.name.replace(/\.[^.]+$/, "");
-      setResults([
-        {
-          blob,
-          name: `${base}${ready.length > 1 ? `-images` : ""}.pdf`,
-          note:
-            `${ready.length} image${ready.length > 1 ? "s" : ""} · JPG/PNG embedded without recompression` +
-            (reoriented > 0
-              ? ` · ${reoriented} phone photo${reoriented > 1 ? "s were" : " was"} re-oriented upright`
-              : ""),
-        },
-      ]);
       toast.success("PDF created", {
         description: "Processed on your device — nothing was uploaded.",
       });
@@ -347,6 +413,47 @@ export function ImagesToPdf() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="itp-mode">Output size</Label>
+              <Select value={sizeMode} onValueChange={(v) => setSizeMode(v as "standard" | "target")}>
+                <SelectTrigger id="itp-mode" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="standard">Standard — lossless, full quality</SelectItem>
+                  <SelectItem value="target">Target size — hit a KB budget</SelectItem>
+                </SelectContent>
+              </Select>
+              {sizeMode === "target" && (
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {TARGET_CHIPS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setTargetKB(c)}
+                      aria-pressed={targetKB === c}
+                      className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition ${targetKB === c ? "border-primary bg-secondary text-foreground" : "border-border bg-card text-muted-foreground hover:border-primary/40"}`}
+                      data-testid={`itp-target-${c}`}
+                    >
+                      {c === 1024 ? "1 MB" : `${c} KB`}
+                    </button>
+                  ))}
+                  <label className="ml-1 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                    or
+                    <input
+                      type="number"
+                      min={50}
+                      max={20480}
+                      value={targetKB}
+                      onChange={(e) => setTargetKB(Math.max(50, Math.min(20480, Number(e.target.value) || 50)))}
+                      className="w-20 rounded-md border border-border bg-card px-2 py-1 text-[12px]"
+                      aria-label="Target size in KB"
+                    />
+                    KB
+                  </label>
+                </div>
+              )}
+            </div>
             <p className="text-[12px] leading-relaxed text-muted-foreground sm:col-span-2">
               Images are placed in the order listed — the arrows set which page
               each one becomes. JPG and PNG files are embedded as-is (no quality
@@ -354,7 +461,10 @@ export function ImagesToPdf() {
               Phone photos are rotated upright automatically. With “Fit each
               image”, pages are sized at 96 DPI and capped at a 20-inch longest
               side so printers and upload portals accept the file; with A4 /
-              Letter pages, the orientation follows each image.
+              Letter pages, the orientation follows each image. Target size
+              rebuilds every page as JPEG and searches quality steps until the
+              file fits your budget — the highest quality that fits wins, and
+              an impossible budget returns the closest size with a note.
             </p>
           </div>
 
