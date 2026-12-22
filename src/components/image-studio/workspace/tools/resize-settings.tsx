@@ -88,7 +88,35 @@ export function ResizeSettingsPanel() {
       )}
       {settings.mode === "preset" && (
         <>
-          <GroupHeading>Platform presets</GroupHeading>
+          {/* the Enlarge factors (Part 2C): quality resampling through the
+          shared engine — the same pipeline the Enhance tool uses */}
+      <div className="flex flex-col gap-1.5" data-testid="resize-enlarge">
+        <GroupHeading>Enlarge</GroupHeading>
+        <div className="flex flex-wrap gap-1.5">
+          {[150, 200, 300, 400].map((pct) => {
+            const active = settings.mode === "percentage" && settings.percent === pct;
+            return (
+              <button
+                key={pct}
+                type="button"
+                onClick={() => patch({ mode: "percentage", percent: pct })}
+                aria-pressed={active}
+                className={`h-8 rounded-[10px] border px-2.5 text-[12px] font-semibold transition ${
+                  active ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground/80 hover:border-primary/40"
+                }`}
+                data-testid={`resize-enlarge-${pct}`}
+              >
+                {pct / 100}×
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
+          Enlarges with the engine's Lanczos resampling and a matching sharpening pass — it cannot invent detail that was not in the photo.
+        </p>
+      </div>
+
+      <GroupHeading>Platform presets</GroupHeading>
           {activePreset && (
             <p className="text-[12px] leading-relaxed text-muted-foreground" role="status">
               Active: {activePreset.platform} — {activePreset.name} ({activePreset.w} × {activePreset.h}). {activePreset.note}
@@ -185,7 +213,7 @@ export function ResizeSettingsPanel() {
       <ApplyRow
         onApply={applyResizeDraft}
         onReset={() => setDrafts({ resize: undefined })}
-        applyLabel={committed ? "Update Resize layer" : "Add Resize layer"}
+        applyLabel="APPLY"
         note="Resize is the document's output-size step — it applies after all composition and appearance layers."
       />
     </div>

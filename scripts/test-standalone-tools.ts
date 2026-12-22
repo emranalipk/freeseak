@@ -67,7 +67,7 @@ for (const id of catalogueImageTools) {
 check("all eleven tool pages render at intake without throwing", renderErrors, []);
 check("every page renders the uniform tool frame", catalogueImageTools.filter((id) => !markup[id]?.includes(`data-tool="${id}"`)), []);
 check("every page renders the intake start card", catalogueImageTools.filter((id) => !markup[id]?.includes("standalone-start-state")), []);
-check("every page renders the pinned Download button", catalogueImageTools.filter((id) => !markup[id]?.includes("standalone-export")), []);
+check("every page renders the pinned Download button (the tool bar's mobile export; the panel copy mounts with the tool)", catalogueImageTools.filter((id) => !markup[id]?.includes("standalone-mobile-export")), []);
 /* branding is grepped from the BUILT output in the release report — SSR
    renders the dormant HomeOverview block, which no browser ever shows */
 

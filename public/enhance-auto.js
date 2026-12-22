@@ -1138,12 +1138,16 @@ var FreeSeakAuto = (function () {
     }
   }
 
-  /* film-like luma grain from a position hash: deterministic, no seed state */
-  function grainApply(data, w, h, g) {
+  /* film-like luma grain from a position hash: deterministic, no seed state.
+     `size` (v1.16.13b) blocks the hash cells so the specks grow — same seed,
+     same bytes, preview and export identical. */
+  function grainApply(data, w, h, g, size) {
     var amp = g / 100 * 20;
+    var step = Math.max(1, Math.round(size || 1));
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
-        var hs = Math.imul(x + 1, 374761393) + Math.imul(y + 1, 668265263);
+        var gx = Math.floor(x / step), gy = Math.floor(y / step);
+        var hs = Math.imul(gx + 1, 374761393) + Math.imul(gy + 1, 668265263);
         hs = Math.imul(hs ^ (hs >>> 13), 1274126177);
         var n = ((hs >>> 0) % 2001) / 1000 - 1;
         var i = (y * w + x) * 4;
@@ -1196,6 +1200,7 @@ var FreeSeakAuto = (function () {
     o.colorNoise = numc(adv.colorNoise, 0, 100, 0);
     o.vignetteMid = numc(adv.vignetteMid, 0, 100, 50);
     o.grain = numc(adv.grain, 0, 100, 0);
+    o.grainSize = numc(adv.grainSize, 1, 4, 1);
     o.splitHighlightsHue = numc(adv.splitHighlightsHue, 0, 360, 45);
     o.splitShadowsHue = numc(adv.splitShadowsHue, 0, 360, 215);
     o.splitBalance = numc(adv.splitBalance, -100, 100, 0);
@@ -1363,7 +1368,7 @@ var FreeSeakAuto = (function () {
     if (style === 'dramatic') vig -= 0.32 * lookAmt;
     if (style === 'mono') vig -= 0.15 * lookAmt;
     if (vig) vignetteApply(data, w, h, vig, adv ? adv.vignetteMid : 50);
-    if (grain > 0) grainApply(data, w, h, grain);
+    if (grain > 0) grainApply(data, w, h, grain, adv ? adv.grainSize : 1);
     return data;
   }
 

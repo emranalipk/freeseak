@@ -161,11 +161,9 @@ export function CompressSettingsPanel() {
           : `Original: ${originalKB} KB${plan.mime === "image/png" ? " · PNG is lossless — quality doesn't apply." : ""}`}
       </p>
 
-      <ApplyRow
-        onApply={() => updateExportSettings({})}
-        applyLabel="Save as export setting"
-        note="These settings drive the Export button in the header. Compression is a file operation — it never becomes a layer."
-      />
+      <p className="text-[12px] leading-relaxed text-muted-foreground">
+        These settings drive the Download button in the panel above.
+      </p>
     </div>
   );
 }

@@ -36,7 +36,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Download, Loader2, SlidersHorizontal, X } from "lucide-react";
+import { CircleHelp, Download, ImagePlus, Loader2, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ImageDropZone } from "@/components/tools/image-drop";
 import {
@@ -52,10 +52,13 @@ import { imageToolById } from "@/image-studio/registry/tool-registry";
 import { applyJobToStudio } from "@/image-studio/doors/apply-door";
 import { StudioCoreProvider } from "@/image-studio/core/bridge";
 import { recordDoorEvent } from "@/lib/door-events";
+import { useFileHandoff } from "@/lib/file-handoff";
 import { ToolErrorBoundary } from "@/components/image-studio/standalone/tool-error-boundary";
 import { gateAllows, isOwnerKey, ownerQueryAction, searchWithoutOwnerParam, studioToolGate } from "@/lib/feature-gates";
 import { useOwnerMode, readStoredOwnerFlag, writeStoredOwnerFlag, clearStoredOwnerFlag } from "@/image-studio/ui/owner-mode";
 import { useCapability } from "@/image-studio/ui/capability";
+import { useBatchSession } from "@/components/image-studio/workspace/tools/batch-session";
+import { BatchStage } from "@/components/image-studio/workspace/tools/batch-stage";
 
 export interface StandaloneHostProps {
   /** the image-tool registry id this page runs (e.g. "compress-image") */
@@ -81,6 +84,15 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
   const cancelExport = useStudioDoc((s) => s.cancelExport);
   const exporting = useStudioDoc((s) => s.exporting);
   const lastCommandError = useStudioDoc((s) => s.lastCommandError);
+  const unexported = useStudioDoc((s) => s.unexported);
+  /* the batch stage previews the queue's selected image (Part 1B) */
+  const batchCount = useBatchSession((s) => (toolId === "batch-image" ? s.entries.length : 0));
+  const draftsPending = useStudioDoc((s) => s.draftsPending);
+  const closeDocument = useStudioDoc((s) => s.closeDocument);
+  const historyDepth = useStudioDoc((s) => s.historyDepth);
+  const undo = useStudioDoc((s) => s.undo);
+  const redo = useStudioDoc((s) => s.redo);
+  const setCompare = useStudioDoc((s) => s.setCompare);
   const renderError = useStudioDoc((s) => s.renderError);
   const notice = useStudioDoc((s) => s.notice);
 
@@ -139,6 +151,19 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
     if (!ownerResolved) return;
     /* this page IS the tool: lock the selection on every mount */
     useStudioDoc.getState().selectTool(toolId);
+    /* the session rule (v1.16.13b): a photo belongs to the tool that
+       opened it. Arriving here with ANOTHER tool's image open starts
+       clean — unless an explicit hand-off targets this tool (the
+       homepage's drop router, or the panel's "open in" action), which
+       is the only carry-over path. */
+    const handoff = useFileHandoff.getState();
+    const handed = handoff.takeFor(toolId);
+    if (handed) {
+      void openFile(handed);
+    } else {
+      const st = useStudioDoc.getState();
+      if (st.document && st.openedByToolId !== toolId) st.closeDocument();
+    }
     /* the doors' deep-link contract, applied to THIS page's params:
        /tools/<id>?preset=…&key=value and the type-A ?kb=50 style */
     if (arrivalRan.current) return;
@@ -177,6 +202,7 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
      offset (which is the site header's height, wherever it wraps).
      Desktop only; mobile keeps a natural height with the canvas first. */
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const openNewRef = useRef<HTMLInputElement | null>(null);
   const [fitHeight, setFitHeight] = useState<number | null>(null);
   const [shortScreen, setShortScreen] = useState(false);
   useEffect(() => {
@@ -205,6 +231,16 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
       window.visualViewport?.removeEventListener("resize", measure);
     };
   }, []);
+
+  /* Before/After opens BY DEFAULT with every photo (Part 3.3) — except
+     the Converter, which has no picture preview; the compare control
+     itself turns it off again */
+  const docId = document?.id;
+  useEffect(() => {
+    if (!docId) return;
+    if (toolId !== "convert-image") setCompare(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docId]);
 
   /* leaving the page: stop what feeds the stage and free the preview's
      memory. The document itself stays — coming straight back resumes. */
@@ -315,6 +351,17 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
 
   const intakeError = status === "intake" && notice?.kind === "error" ? notice.text : null;
 
+  /* the image session actions (v1.16.13b): unsaved edits ask first */
+  const hasUnsaved = Boolean(document) && (unexported || draftsPending);
+  const requestCloseSession = () => {
+    if (hasUnsaved && !window.confirm("Close this image? The edits you haven't downloaded will be lost.")) return;
+    closeDocument();
+  };
+  const requestOpenNew = (file: File) => {
+    if (hasUnsaved && !window.confirm("Replace this image? The edits you haven't downloaded will be lost.")) return;
+    void openFile(file);
+  };
+
   return (
     <StudioCoreProvider>
       <ToolErrorBoundary toolName={tool.name}>
@@ -339,28 +386,78 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
           >
             <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-primary">{tool.panel}</span>
             <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-foreground">{tool.name}</span>
-            {exporting ? (
-              <button
-                type="button"
-                onClick={cancelExport}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-border bg-secondary px-3 text-[12.5px] font-semibold text-foreground/80 transition hover:border-primary/40"
-                data-testid="standalone-export-cancel"
-              >
-                <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                Cancel
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void exportDocument()}
-                disabled={!document}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-primary px-3.5 text-[12.5px] font-bold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
-                data-testid="standalone-export"
-              >
-                <Download className="size-3.5" aria-hidden />
-                Download
-              </button>
+            {/* the image session: close this image / open a new one — visible
+                whenever a photo is open (v1.16.13b) */}
+            {document && (
+              <>
+                <input
+                  ref={openNewRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) requestOpenNew(file);
+                    e.target.value = "";
+                  }}
+                  data-testid="standalone-open-new-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => openNewRef.current?.click()}
+                  aria-label="Open a new image"
+                  title="Open a new image"
+                  className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                  data-testid="standalone-open-new"
+                >
+                  <ImagePlus className="size-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={requestCloseSession}
+                  aria-label="Close this image"
+                  title="Close this image"
+                  className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                  data-testid="standalone-close-image"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </>
             )}
+            {/* history: the last adjustments step back and forward —
+                disabled honestly when there is nothing to reach */}
+            <button
+              type="button"
+              onClick={undo}
+              disabled={!document || (historyDepth.past === 0 && !draftsPending)}
+              aria-label="Undo the last adjustment"
+              title="Undo"
+              className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-35"
+              data-testid="standalone-undo"
+            >
+              <Undo2 className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={!document || (historyDepth.future === 0)}
+              aria-label="Redo the undone adjustment"
+              title="Redo"
+              className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-35"
+              data-testid="standalone-redo"
+            >
+              <Redo2 className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => window.document.querySelector('[data-testid="studio-tool-help"]')?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              aria-label="Help and explanation"
+              title="Help and explanation"
+              className="inline-flex size-9 items-center justify-center rounded-[11px] text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+              data-testid="standalone-help"
+            >
+              <CircleHelp className="size-4" aria-hidden />
+            </button>
           </div>
 
           <div className="relative flex min-h-0 flex-1 items-stretch" data-testid="standalone-stage-row">
@@ -371,8 +468,11 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
                 <CompareToggle dark />
               </div>
             )}
-            {/* the stage — intake card, loading state or the framed picture */}
-            {status === "intake" ? (
+            {/* the stage — the batch preview, the intake card, the loading
+                state, or the framed picture */}
+            {toolId === "batch-image" && batchCount > 0 ? (
+              <BatchStage />
+            ) : status === "intake" ? (
               <div className="relative min-w-0 flex-1" data-testid="standalone-intake">
                 <StandaloneStartCard name={tool.name} tagline={tool.description} onFiles={acceptFile} error={intakeError} />
               </div>

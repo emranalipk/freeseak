@@ -34,7 +34,10 @@ export type RetouchMode =
   | "sharpen"
   | "dodge"
   | "burn"
-  | "desaturate";
+  | "desaturate"
+  | "saturate"
+  | "pixelate"
+  | "redeye";
 
 export const RETOUCH_MODES: RetouchMode[] = [
   "heal",
@@ -45,6 +48,9 @@ export const RETOUCH_MODES: RetouchMode[] = [
   "dodge",
   "burn",
   "desaturate",
+  "saturate",
+  "pixelate",
+  "redeye",
 ];
 
 export interface RetouchPoint {
@@ -72,6 +78,8 @@ export interface RetouchStroke {
   opacity?: number;
   /** clone: 0 .. 100 — how far the source is matched to the target's tone (default 45) */
   match?: number;
+  /** pixelate: the block size in pixels (2 .. 64, default scales with the brush) */
+  block?: number;
 }
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -372,6 +380,73 @@ function applyOneStroke(data: Uint8ClampedArray, w: number, h: number, stroke: R
       fx[i * 3] = l;
       fx[i * 3 + 1] = l;
       fx[i * 3 + 2] = l;
+    }
+  } else if (mode === "saturate") {
+    /* the mirror of Desaturate: chroma scaled up around the pixel's luma */
+    const k = 1 + strength * 1.2;
+    fx = new Float64Array(n * 3);
+    for (let i = 0; i < n; i += 1) {
+      const r = orig[i * 3]!;
+      const g = orig[i * 3 + 1]!;
+      const b = orig[i * 3 + 2]!;
+      const l = r * 0.299 + g * 0.587 + b * 0.114;
+      fx[i * 3] = l + (r - l) * k;
+      fx[i * 3 + 1] = l + (g - l) * k;
+      fx[i * 3 + 2] = l + (b - l) * k;
+    }
+  } else if (mode === "pixelate") {
+    /* block-average inside the mask — baked into the export, so it is
+       privacy-safe; the block size follows the brush unless it is set */
+    const block = clampNum(stroke.block ?? Math.max(3, Math.round(radius * 0.5)), 2, 64);
+    fx = new Float64Array(n * 3);
+    for (let by = 0; by < rh; by += block) {
+      for (let bx = 0; bx < rw; bx += block) {
+        let sr = 0;
+        let sg = 0;
+        let sb = 0;
+        let cnt = 0;
+        for (let y = by; y < Math.min(by + block, rh); y += 1) {
+          for (let x = bx; x < Math.min(bx + block, rw); x += 1) {
+            sr += orig[(y * rw + x) * 3]!;
+            sg += orig[(y * rw + x) * 3 + 1]!;
+            sb += orig[(y * rw + x) * 3 + 2]!;
+            cnt += 1;
+          }
+        }
+        if (cnt === 0) continue;
+        const mr = sr / cnt;
+        const mg = sg / cnt;
+        const mb = sb / cnt;
+        for (let y = by; y < Math.min(by + block, rh); y += 1) {
+          for (let x = bx; x < Math.min(bx + block, rw); x += 1) {
+            const d = (y * rw + x) * 3;
+            fx[d] = mr;
+            fx[d + 1] = mg;
+            fx[d + 2] = mb;
+          }
+        }
+      }
+    }
+  } else if (mode === "redeye") {
+    /* the click fix: red-dominant pixels inside the brush lose their red
+       and darken; everything else keeps its own pixels */
+    fx = new Float64Array(n * 3);
+    for (let i = 0; i < n; i += 1) {
+      const r = orig[i * 3]!;
+      const g = orig[i * 3 + 1]!;
+      const b = orig[i * 3 + 2]!;
+      const reddish = r > 60 && r > (g + b) * 0.75;
+      if (reddish) {
+        const l = r * 0.299 + g * 0.587 + b * 0.114;
+        const dark = Math.min(l, (g + b) / 2) * 0.85;
+        fx[i * 3] = dark;
+        fx[i * 3 + 1] = Math.min(g, dark * 1.1);
+        fx[i * 3 + 2] = Math.min(b, dark * 1.1);
+      } else {
+        fx[i * 3] = r;
+        fx[i * 3 + 1] = g;
+        fx[i * 3 + 2] = b;
+      }
     }
   } else if (mode === "dodge" || mode === "burn") {
     /* one stroke at full strength moves the area by 1.5 stops */

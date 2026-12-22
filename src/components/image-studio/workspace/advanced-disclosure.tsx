@@ -16,9 +16,9 @@ import { useState, type ReactNode } from "react";
 import { useCapability } from "@/image-studio/ui/capability";
 import { ChevronDown } from "lucide-react";
 
-export function AdvancedDisclosure({ title, children }: { title: string; children: ReactNode }) {
+export function AdvancedDisclosure({ title, children, collapsedByDefault = false }: { title: string; children: ReactNode; collapsedByDefault?: boolean }) {
   const cap = useCapability();
-  const [open, setOpen] = useState(!cap.mobileShell);
+  const [open, setOpen] = useState(collapsedByDefault ? false : !cap.mobileShell);
 
   return (
     <div className="mt-1.5 rounded-[12px] border border-border bg-secondary/40">

@@ -282,6 +282,16 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.14",
+    date: "2026-12-22",
+    highlights: [
+      "Crop now cuts exactly the region you drew — off-centre, corners, any aspect; the old bug mirrored your selection.",
+      "Every image tool gained Undo/Redo in the top bar, Download pinned in the panel, and 'Open this image in…' to carry your work to another tool.",
+      "New: select rectangle/ellipse/lasso to scope effects, Retouch adds Heal, Brighten, Darken, Saturate, Pixelate and Red-eye, Enhance adds Shadows/Highlights, a white-balance picker, a colour mixer, split toning, vignette+grain and three looks, plus real 1.5-4× enlargement.",
+      "Batch shows a filmstrip of your images with live per-image previews; the Converter takes many files with fixed quality and ZIP download.",
+    ],
+  },
+  {
     version: "1.16.13",
     date: "2026-12-22",
     highlights: [

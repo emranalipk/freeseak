@@ -79,6 +79,42 @@ check("suffix: rotated when only transforms ran", cropSuffix(fullBox(200, 200), 
 check("suffix: edited as the fallback", cropSuffix(fullBox(200, 200), 200, 200, { rotation: 0, straightenDeg: 0, flipH: false, flipV: false }), "edited");
 check("suffix: a hairline crop still counts", cropSuffix({ x: 0, y: 0, w: 200 - 0.3, h: 200 }, 200, 200, { rotation: 0, straightenDeg: 0, flipH: false, flipV: false }), "edited");
 
+/* v1.16.13b — the crop placement contract: the renderer must cut exactly
+   the selection's own pixels. cropPlacement gives where the working image's
+   centre is drawn (in the tilted area's centre-origin frame); the window
+   the output canvas then shows is
+   [area/2 + centre − rect/2, …] — which must equal [rect.x, rect.x + w]. */
+const { cropPlacement } = await import("../src/image-studio/rendering/render-plan");
+/* the window the output canvas shows: image coords span
+   [area/2 − centre − w/2, area/2 − centre + w/2] (the image centre is
+   DRAWN at `centre` in the area's centre-origin frame) */
+const windowOf = (areaW: number, areaH: number, rect: { x: number; y: number; w: number; h: number }) => {
+  const { centreX, centreY } = cropPlacement(areaW, areaH, rect);
+  return {
+    x0: areaW / 2 - centreX - rect.w / 2,
+    y0: areaH / 2 - centreY - rect.h / 2,
+    x1: areaW / 2 - centreX + rect.w / 2,
+    y1: areaH / 2 - centreY + rect.h / 2,
+  };
+};
+check("placement: the window IS the selection (owner's example: top-right quadrant of 4000x3000)",
+  windowOf(4000, 3000, { x: 3000, y: 0, w: 1000, h: 1000 }),
+  { x0: 3000, y0: 0, x1: 4000, y1: 1000 });
+check("placement: top-left corner selection cuts the top-left pixels",
+  windowOf(4000, 3000, { x: 0, y: 0, w: 500, h: 400 }),
+  { x0: 0, y0: 0, x1: 500, y1: 400 });
+check("placement: bottom-right corner selection cuts the bottom-right pixels",
+  windowOf(4000, 3000, { x: 3500, y: 2500, w: 500, h: 500 }),
+  { x0: 3500, y0: 2500, x1: 4000, y1: 3000 });
+check("placement: a centred selection keeps the image centre at the canvas centre",
+  cropPlacement(2000, 1500, { x: 500, y: 375, w: 1000, h: 750 }), { centreX: 0, centreY: 0 });
+check("placement: off-centre Y (strip at the bottom) cuts that strip",
+  windowOf(2000, 1000, { x: 0, y: 800, w: 2000, h: 200 }),
+  { x0: 0, y0: 800, x1: 2000, y1: 1000 });
+check("placement: the old sign would have mirrored — guard the exact known regression",
+  cropPlacement(4000, 3000, { x: 3000, y: 0, w: 1000, h: 1000 }),
+  { centreX: -1500, centreY: 1000 });
+
 // engine purity: no React/Next in the crop engine (M4-A rule)
 const { readFileSync } = await import("node:fs");
 const engineSrc = readFileSync(new URL("../src/lib/crop-straighten.ts", import.meta.url), "utf8");

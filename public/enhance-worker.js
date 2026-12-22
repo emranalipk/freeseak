@@ -28,6 +28,87 @@ function cubicWeight(t) {
   return 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* Lanczos-3 (a = 3, windowed sinc) separable resampling — the enlarge  */
+/* engine's resampler: sharper than bicubic on straight edges without   */
+/* ringing halos at 2-4x                                                */
+/* ------------------------------------------------------------------ */
+
+function lanczosWeight(t) {
+  var at = t < 0 ? -t : t;
+  if (at < 1e-8) return 1;
+  if (at >= 3) return 0;
+  var px = Math.PI * at;
+  return (Math.sin(px) / px) * (Math.sin(px / 3) / (px / 3));
+}
+
+function resampleLanczos(src, sw, sh, dw, dh) {
+  var TAPS = 6;
+  var tmp = new Uint8ClampedArray(dw * sh * 4);
+  var xs = new Int32Array(dw * TAPS);
+  var xw = new Float32Array(dw * TAPS);
+  var sx = dw / sw;
+  var dx, k;
+  for (dx = 0; dx < dw; dx++) {
+    var fx = (dx + 0.5) / sx - 0.5;
+    var x0 = Math.floor(fx);
+    var t = fx - x0;
+    var sum = 0;
+    for (k = 0; k < TAPS; k++) {
+      var wgt = lanczosWeight(t + 2 - k);
+      xw[dx * TAPS + k] = wgt;
+      sum += wgt;
+      xs[dx * TAPS + k] = clampIdx(x0 - 2 + k, sw - 1);
+    }
+    if (sum !== 0) {
+      for (k = 0; k < TAPS; k++) xw[dx * TAPS + k] /= sum;
+    }
+    for (var sy = 0; sy < sh; sy++) {
+      var so = sy * sw * 4;
+      var to = sy * dw * 4;
+      var r = 0, g = 0, b = 0, a = 0;
+      for (k = 0; k < TAPS; k++) {
+        var w2 = xw[dx * TAPS + k];
+        var si = so + xs[dx * TAPS + k] * 4;
+        r += src[si] * w2; g += src[si + 1] * w2; b += src[si + 2] * w2; a += src[si + 3] * w2;
+      }
+      tmp[to + dx * 4] = r; tmp[to + dx * 4 + 1] = g; tmp[to + dx * 4 + 2] = b; tmp[to + dx * 4 + 3] = a;
+    }
+  }
+  var out = new Uint8ClampedArray(dw * dh * 4);
+  var ys = new Int32Array(dh * TAPS);
+  var yw = new Float32Array(dh * TAPS);
+  var sy2 = dh / sh;
+  for (var dy = 0; dy < dh; dy++) {
+    var fy = (dy + 0.5) / sy2 - 0.5;
+    var y0 = Math.floor(fy);
+    var ty = fy - y0;
+    var s2 = 0;
+    for (k = 0; k < TAPS; k++) {
+      var w3 = lanczosWeight(ty + 2 - k);
+      yw[dy * TAPS + k] = w3;
+      s2 += w3;
+      ys[dy * TAPS + k] = clampIdx(y0 - 2 + k, sh - 1);
+    }
+    if (s2 !== 0) {
+      for (k = 0; k < TAPS; k++) yw[dy * TAPS + k] /= s2;
+    }
+  }
+  for (dy = 0; dy < dh; dy++) {
+    for (dx = 0; dx < dw; dx++) {
+      r = 0; g = 0; b = 0; a = 0;
+      for (k = 0; k < TAPS; k++) {
+        var w4 = yw[dy * TAPS + k];
+        var si2 = (ys[dy * TAPS + k] * dw + dx) * 4;
+        r += tmp[si2] * w4; g += tmp[si2 + 1] * w4; b += tmp[si2 + 2] * w4; a += tmp[si2 + 3] * w4;
+      }
+      var o2 = (dy * dw + dx) * 4;
+      out[o2] = r; out[o2 + 1] = g; out[o2 + 2] = b; out[o2 + 3] = a;
+    }
+  }
+  return out;
+}
+
 function resampleBicubic(src, sw, sh, dw, dh) {
   // Horizontal pass: sw -> dw
   var tmp = new Uint8ClampedArray(dw * sh * 4);
@@ -241,8 +322,10 @@ function blur2x(data, w, h) {
   return t2;
 }
 
-function unsharpMask(data, w, h, amount) {
-  var blur = blur2x(data, w, h);
+function unsharpMask(data, w, h, amount, radius) {
+  var blur = data;
+  var passes = Math.max(1, Math.min(3, Math.round(radius || 1)));
+  for (var p2 = 0; p2 < passes; p2++) blur = blur2x(blur, w, h);
   var threshold = 2;
   for (var i = 0; i < data.length; i += 4) {
     for (var k = 0; k < 3; k++) {
@@ -531,13 +614,16 @@ function enhancePipeline(input, settings, report) {
       throw err;
     }
     report('upscale');
-    data = resampleBicubic(data, w, h, dw, dh);
+    data = resampleLanczos(data, w, h, dw, dh);
     w = dw;
     h = dh;
   }
   if (st.sharpen > 0) {
     report('sharpen');
-    data = unsharpMask(data, w, h, (st.sharpen / 100) * 1.6);
+    /* after an enlargement the unsharp radius follows the factor, so the
+       crispness reads the same on a 4x print as on the original */
+    var radius = st.scale > 1 ? Math.min(3, Math.max(1, Math.round(st.scale))) : 1;
+    data = unsharpMask(data, w, h, (st.sharpen / 100) * 1.6, radius);
   }
   if (job && job.analysis) data = FreeSeakAuto.finish(data, w, h, job, report);
   return {

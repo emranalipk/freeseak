@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Archive, Loader2, X } from "lucide-react";
+import { Archive, ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ImageDropZone } from "@/components/tools/image-drop";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,6 @@ import { applyRenamePattern } from "@/image-studio/engines/batch-engine";
 import { useCapability } from "@/image-studio/ui/capability";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import {
-  DEFAULT_BATCH_RECIPE,
   batchSummary,
   planBatchFile,
   validateRecipe,
@@ -30,11 +29,8 @@ import {
   type BatchFilePlan,
 } from "@/image-studio/engines/batch-engine";
 import { decodeFile, formatBytes, zipAndDownload } from "@/lib/image-pipeline";
+import { useBatchSession } from "@/components/image-studio/workspace/tools/batch-session";
 import { SelectField, GroupHeading, NumberField } from "../controls";
-
-interface QueueItem {
-  file: File;
-}
 
 /** draw a decoded source onto an output canvas honouring the plan's fit */
 function drawTarget(
@@ -66,18 +62,24 @@ function drawTarget(
 export function BatchSettingsPanel() {
   const core = useStudioCore();
   const selectedToolId = useStudioDoc((s) => s.selectedToolId);
-  const [files, setFiles] = useState<QueueItem[]>([]);
+  /* the queue and the recipe live in the batch session store — the stage
+     previews the selected image with THIS recipe applied (v1.16.13b) */
+  const entries = useBatchSession((s) => s.entries);
+  const selected = useBatchSession((s) => s.selected);
+  const selectEntry = useBatchSession((s) => s.select);
+  const removeEntry = useBatchSession((s) => s.removeAt);
+  const addSessionFiles = useBatchSession((s) => s.addFiles);
+  const clearSession = useBatchSession((s) => s.clearAll);
+  const setEntryStatus = useBatchSession((s) => s.setStatus);
+  const files = entries.map((e) => ({ file: e.file }));
   /* a door may have arrived with the sellers' job whose preset seeds
      this recipe: read it once at mount; the job's chip stays, the seed
      does not */
   const cap = useCapability();
   const lowMemory = cap.deviceMemoryGB != null && cap.deviceMemoryGB <= 4;
   const memoryGB = cap.deviceMemoryGB ?? "?";
-  const [recipe, setRecipe] = useState<BatchRecipe>(() => {
-    const job = useStudioDoc.getState().job;
-    const seed = job && job.toolId === "batch-image" ? (job.seed as { batchRecipe?: BatchRecipe } | null | undefined) : null;
-    return seed?.batchRecipe ?? DEFAULT_BATCH_RECIPE;
-  });
+  const recipe = useBatchSession((s) => s.recipe);
+  const setRecipe = useBatchSession((s) => s.setRecipe);
   useEffect(() => {
     useStudioDoc.getState().consumeJobSeed("batch-image");
   }, []);
@@ -100,8 +102,8 @@ export function BatchSettingsPanel() {
       toast.error("No images in that drop — JPG, PNG, WebP, GIF, BMP and HEIC work.");
       return;
     }
-    setFiles((current) => [...current, ...images.map((file) => ({ file }))]);
-  }, []);
+    addSessionFiles(images);
+  }, [addSessionFiles]);
 
   const recipeError = validateRecipe({ ...recipe });
   const isRunning = running;
@@ -133,6 +135,7 @@ export function BatchSettingsPanel() {
           break;
         }
         const item = files[i]!;
+        setEntryStatus(i, "processing");
         try {
           const decoded = await decodeFile(item.file);
           const plan = planBatchFile(item.file.name, item.file.type || "image/png", decoded.width, decoded.height, recipe);
@@ -208,6 +211,7 @@ export function BatchSettingsPanel() {
             job.note("Storage budget reached");
           } else {
             collected.push({ name: outName, blob });
+            setEntryStatus(i, "done", { result: { outName, bytes: blob.size } });
             rows.push({
               sourceName: item.file.name,
               outName,
@@ -222,6 +226,7 @@ export function BatchSettingsPanel() {
             });
           }
         } catch (err) {
+          setEntryStatus(i, "error");
           rows.push({
             sourceName: item.file.name,
             outName: item.file.name,
@@ -254,7 +259,7 @@ export function BatchSettingsPanel() {
   };
 
   const clearAll = () => {
-    setFiles([]);
+    clearSession();
     setResults([]);
     core.storage.clear();
   };
@@ -263,15 +268,66 @@ export function BatchSettingsPanel() {
 
   return (
     <div className="flex flex-col gap-2" data-testid="studio-panel-batch">
-      <GroupHeading>Files</GroupHeading>
+      <GroupHeading>Images ({files.length})</GroupHeading>
       {files.length === 0 ? (
         <ImageDropZone onFiles={addFiles} />
       ) : (
-        <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-[12px]">
-          <span className="font-semibold">{files.length} file{files.length === 1 ? "" : "s"} queued</span>
-          <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[12px]" onClick={clearAll}>
-            <X className="size-3" aria-hidden /> Clear
-          </Button>
+        <div className="flex flex-col gap-1.5">
+          {/* the filmstrip: every opened image, tap to preview it on the
+              stage (← / → work too); remove one with its ✕ */}
+          <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:thin]" data-testid="batch-filmstrip">
+            {entries.map((entry, i) => (
+              <div key={entry.url} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => selectEntry(i)}
+                  aria-label={`Preview ${entry.file.name}`}
+                  aria-current={i === selected}
+                  className={`block size-14 overflow-hidden rounded-[10px] border-2 transition ${
+                    i === selected ? "border-primary" : "border-transparent opacity-80 hover:opacity-100"
+                  }`}
+                  data-testid={`batch-thumb-${i}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={entry.url} alt="" className="size-full object-cover" />
+                  {entry.status !== "ready" && (
+                    <span
+                      className={`absolute bottom-0 right-0 rounded-tl-md px-1 text-[12px] font-bold uppercase leading-none ${
+                        entry.status === "done"
+                          ? "bg-emerald-500 text-white"
+                          : entry.status === "error"
+                            ? "bg-destructive text-white"
+                            : "bg-primary/90 text-white"
+                      }`}
+                    >
+                      {entry.status === "done" ? "✓" : entry.status === "error" ? "!" : "…"}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeEntry(i)}
+                  aria-label={`Remove ${entry.file.name}`}
+                  className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border border-border bg-card text-muted-foreground hover:text-destructive"
+                  data-testid={`batch-remove-${i}`}
+                >
+                  <X className="size-3" aria-hidden />
+                </button>
+              </div>
+            ))}
+            <label className="grid size-14 shrink-0 cursor-pointer place-items-center rounded-[10px] border border-dashed border-border text-muted-foreground hover:border-primary hover:text-primary" title="Add more images">
+              <ImagePlus className="size-4" aria-hidden />
+              <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} data-testid="batch-add-more" />
+            </label>
+          </div>
+          <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-[12px]">
+            <span className="font-semibold text-muted-foreground">
+              {selected + 1} / {files.length} on the stage — ← / → to switch
+            </span>
+            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[12px]" onClick={clearAll}>
+              <X className="size-3" aria-hidden /> Clear all
+            </Button>
+          </div>
         </div>
       )}
 

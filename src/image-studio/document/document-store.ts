@@ -63,6 +63,7 @@ import { PREVIEW_EDGE_LADDER, StudioRenderer, type RenderOutput } from "@/image-
 import { encodeRleMask } from "@/image-studio/engines/pixel-edit-engine";
 import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { fitCropRect, workingDimsBefore } from "@/image-studio/rendering/render-plan";
+import { PRESETS } from "@/lib/enhance-image";
 import { liveSource, studioAssets, type StudioAsset } from "@/image-studio/assets/asset-manager";
 import {
   estimateDocumentBytes,
@@ -114,14 +115,22 @@ import type { PrivacyKind, PrivacyRegion } from "@/lib/privacy-engine";
 
 /** the canvas interaction slice: what pointer drags DO right now */
 export interface CanvasInteraction {
-  mode: "none" | "retouch-brush" | "select" | "privacy-region";
-  retouchBrush: { mode: RetouchMode; sizePct: number; strength: number; cloneOffset: { x: number; y: number } };
+  mode: "none" | "retouch-brush" | "select" | "privacy-region" | "wb-pick";
+  /** v1.16.13b (Part 3.3): which selection tool the canvas drag draws —
+      rectangle, ellipse or freehand lasso (the wand stays retired) */
+  selectionKind: "rectangle" | "ellipse" | "lasso";
+  retouchBrush: { mode: RetouchMode; sizePct: number; strength: number; cloneOffset: { x: number; y: number }; block?: number };
+  /** v1.16.13b: the white-balance eyedropper's last sample, 0-255 RGB —
+      the panel shows the swatch; null until a point is picked */
+  wbSample: [number, number, number] | null;
   privacyBrush: { kind: PrivacyKind; strength: number };
 }
 
 export const DEFAULT_CANVAS_INTERACTION: CanvasInteraction = {
   mode: "none",
   retouchBrush: { mode: "blur", sizePct: 0.08, strength: 60, cloneOffset: { x: -0.12, y: 0 } },
+  wbSample: null,
+  selectionKind: "rectangle",
   privacyBrush: { kind: "blur", strength: 60 },
 };
 
@@ -261,6 +270,10 @@ export interface StudioStoreState extends DirtyState {
   /* ---- the Doors system (v1.16.03) ---- */
   /** the job a door opened the studio with (null = no job arrived) */
   job: StudioJob | null;
+  /** which tool's page opened the current image (v1.16.13b — the session
+      rule: a photo belongs to the tool that opened it; other tool pages
+      start clean unless the person explicitly carries it over) */
+  openedByToolId: string | null;
   /* ---- the progress system (v1.16.04, the master plan): the status
      bar's ring renders ONLY from this — a real number when a job has
      one, indeterminate when it does not, absent for instant work */
@@ -408,6 +421,11 @@ export interface StudioStoreActions {
   setCropDraftRect: (_rect: CropRect | null) => void;
   setSelection: (_rect: { x: number; y: number; w: number; h: number } | null) => void;
   setInteraction: (_patch: Partial<CanvasInteraction>) => void;
+  /** v1.16.13b: the white-balance eyedropper (the Enhance tool's picker) */
+  applyWhiteBalancePoint: (_rgb: [number, number, number]) => void;
+  /** v1.16.13b: the current image WITH its pending adjustments as a File —
+      the "open this image in another tool" hand-off (never downloads) */
+  renderEditedToBlob: () => Promise<{ file: File; bytes: number } | null>;
   setHandActive: (_active: boolean) => void;
   /**
    * run a document command TRANSACTIONALLY: the result is validated, and
@@ -903,6 +921,7 @@ export function endStudioSession(): void {
   useStudioDoc.setState({
     ...noDocument,
     ...idleUi,
+    openedByToolId: null,
     selectedLayerId: null,
     draftRedo: false,
     exporting: false,
@@ -1021,6 +1040,7 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
 
   return {
     ...noDocument,
+    openedByToolId: null,
     selectedToolId: "home",
     selectedLayerId: null,
     leftOpen: true,
@@ -1120,6 +1140,7 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
           status: "ready",
           document: doc,
           asset,
+          openedByToolId: get().selectedToolId,
           selectedLayerId: null,
           checkpointRevision: doc.revision,
           exportedRevision: null,
@@ -1133,6 +1154,10 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
           historyDepth: historyDepth(),
           historyLabels,
           ...idleUi,
+          /* an armed brush/region mode SURVIVES the photo swap — the panels
+             own this mode and disarm on unmount; the open must not silently
+             disarm what the person is holding (v1.16.13b) */
+          interaction: get().interaction,
           jobProgress: null,
         });
         /* a door arrived before the photo: its preset patches apply now,
@@ -1234,6 +1259,13 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
       set({
         ...noDocument,
         ...idleUi,
+        /* the closed image's pending adjustments go with it — a draft must
+           never resurrect for the next photo (v1.16.13b, the session rule) */
+        drafts: {},
+        cropDraftRect: null,
+        draftRev: s.draftRev + 1,
+        openedByToolId: null,
+        job: null,
         draftRedo: false,
         selectedLayerId: null,
         closePrompt: false,
@@ -1410,6 +1442,58 @@ export const useStudioDoc = create<StudioStore>((set, get) => {
     },
     setSelection: (rect) => set({ selection: rect }),
     setInteraction: (patch) => set((s) => ({ interaction: { ...s.interaction, ...patch } })),
+    /** v1.16.13b (the white-balance picker): turn a sampled grey/white
+        point into channel gains (green anchored, clamped to a sane range)
+        and patch the Enhance draft's temperature/tint. A sample that is
+        too dark or too colourful to trust is refused with an honest note. */
+    renderEditedToBlob: async () => {
+      const started = get();
+      const doc = started.document;
+      const asset = started.asset;
+      const source = asset ? liveSource(asset) : null;
+      if (!doc || !asset || !source) return null;
+      try {
+        const exported = documentWithDrafts(doc, started.drafts);
+        const result = await exportFile(exported, studioRenderer(), source, { download: false });
+        const ext = result.fileName.match(/\.[a-z0-9]+$/i)?.[0] ?? ".png";
+        const base = doc.name.replace(/\.[a-z0-9]+$/i, "") || "image";
+        return { file: new File([result.blob], `${base}${ext}`, { type: result.blob.type }), bytes: result.bytes };
+      } catch {
+        return null;
+      }
+    },
+    applyWhiteBalancePoint: (rgb) => {
+      const [r, g, b] = rgb;
+      const max = Math.max(r, g, b);
+      const sat = max === 0 ? 1 : (max - Math.min(r, g, b)) / max;
+      if (max < 40 || sat > 0.72) {
+        set({
+          interaction: { ...get().interaction, wbSample: rgb },
+          notice: {
+            kind: "error" as const,
+            text: "That spot is too dark or too colourful to read as a neutral — pick a brighter grey or white area (a wall, a shirt, a paper).",
+            seq: Date.now(),
+          },
+        });
+        return;
+      }
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const clampGain = (v: number) => Math.min(2, Math.max(0.5, lum / Math.max(1, v)));
+      const gR = clampGain(r), gG = clampGain(g), gB = clampGain(b);
+      const temperature = Math.round(Math.min(50, Math.max(-50, (gR - gB) * 60)));
+      const tint = Math.round(Math.min(50, Math.max(-50, ((gR + gB) / 2 - gG) * 60)));
+      /* no draft yet? seed one from the photo's enhance layer (or the
+         photo preset) so the picked white balance always lands */
+      const doc = get().document;
+      const existing = get().drafts.enhance ?? doc?.layers.find((l): l is Extract<(typeof doc.layers)[number], { type: "enhance" }> => l.type === "enhance")?.settings ?? null;
+      const base = existing ?? { ...PRESETS.photo };
+      set((s) => ({
+        interaction: { ...s.interaction, wbSample: rgb },
+        drafts: { ...s.drafts, enhance: { ...base, temperature, tint } },
+        draftRev: s.draftRev + 1,
+        notice: { kind: "info" as const, text: "White balance set from your picked point — adjust Temperature and Tint further if you like.", seq: Date.now() },
+      }));
+    },
     setHandActive: (active) => set({ handActive: active }),
 
     runCommand: (fn, label) => {

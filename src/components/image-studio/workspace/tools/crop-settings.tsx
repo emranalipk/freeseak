@@ -104,6 +104,12 @@ export function CropSettingsPanel() {
         <NumberField id="crop-w" label="Width" value={Math.round(rect.w)} min={1} onChange={(v) => patch({ w: v })} suffix="px" />
         <NumberField id="crop-h" label="Height" value={Math.round(rect.h)} min={1} onChange={(v) => patch({ h: v })} suffix="px" />
       </div>
+      {/* the selection's position in the picture — type it or drag the
+          selection anywhere, corners and edges included */}
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField id="crop-x" label="Position X" value={Math.round(rect.x)} min={0} onChange={(v) => patch({ x: v })} suffix="px" />
+        <NumberField id="crop-y" label="Position Y" value={Math.round(rect.y)} min={0} onChange={(v) => patch({ y: v })} suffix="px" />
+      </div>
 
       <GroupHeading>Orientation</GroupHeading>
       <div className="flex flex-wrap gap-1.5">

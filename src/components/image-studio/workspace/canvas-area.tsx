@@ -668,6 +668,11 @@ export function CanvasArea({
             Fit
           </PillButton>
           <span className="mx-1 h-5 w-px bg-white/15" aria-hidden />
+          {/* Part 3.3: Selection — rectangle, ellipse, freehand lasso.
+              The marching-ants outline and the dimmed outside render while
+              the shape is drawn; every effect then reads the same mask. */}
+          <SelectPill />
+          <span className="mx-1 h-5 w-px bg-white/15" aria-hidden />
           <CompareToggle dark />
           {/* the view options (§6.1): grid, rulers, guides, checkerboard, split,
               full screen — each carries its registry tooltip (HELP §5), opening
@@ -886,5 +891,93 @@ function StageRulers({
         </div>
       </div>
     </div>
+  );
+}
+
+
+/** Part 3.3 — the Selection pill: opens the three shapes and deselect. */
+function SelectPill() {
+  const interaction = useStudioDoc((s) => s.interaction);
+  const setInteraction = useStudioDoc((s) => s.setInteraction);
+  const setSelection = useStudioDoc((s) => s.setSelection);
+  const selectionActive = useSelectionStore((s) => Boolean(s.active));
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      useSelectionStore.getState().clear("Selection cleared");
+      setSelection(null);
+      setInteraction({ mode: "none" });
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setSelection, setInteraction]);
+
+  const KINDS: { kind: "rectangle" | "ellipse" | "lasso"; label: string }[] = [
+    { kind: "rectangle", label: "Rectangle" },
+    { kind: "ellipse", label: "Ellipse" },
+    { kind: "lasso", label: "Lasso" },
+  ];
+  const activeKind = interaction.mode === "select" ? interaction.selectionKind : null;
+
+  return (
+    <span className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex items-center gap-1 rounded-full px-2.5 py-[7px] text-[11.5px] font-semibold text-white transition hover:bg-white/10"
+        style={activeKind ? { background: "rgba(56,189,248,0.28)" } : undefined}
+        data-testid="stage-select"
+      >
+        <Scan className="size-3.5" aria-hidden />
+        Select
+      </button>
+      {open && (
+        <span
+          className="absolute bottom-[42px] left-1/2 z-20 flex -translate-x-1/2 flex-col gap-1 rounded-[12px] border border-border bg-card p-1.5 shadow-[0_14px_34px_rgba(2,6,16,0.55)]"
+          role="menu"
+          data-testid="stage-select-menu"
+        >
+          {KINDS.map((k) => (
+            <button
+              key={k.kind}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setInteraction({ mode: "select", selectionKind: k.kind });
+                setOpen(false);
+              }}
+              className={`flex h-8 min-w-[130px] items-center gap-2 rounded-[9px] px-2.5 text-left text-[12px] font-semibold transition ${
+                activeKind === k.kind ? "bg-primary/10 text-primary" : "text-foreground hover:bg-secondary"
+              }`}
+              data-testid={`stage-select-${k.kind}`}
+            >
+              {k.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              useSelectionStore.getState().clear("Selection cleared");
+              setSelection(null);
+              setInteraction({ mode: "none" });
+              setOpen(false);
+            }}
+            className="flex h-8 min-w-[130px] items-center gap-2 rounded-[9px] px-2.5 text-left text-[12px] font-semibold text-muted-foreground transition hover:bg-secondary"
+            data-testid="stage-select-deselect"
+          >
+            Deselect
+          </button>
+        </span>
+      )}
+      {selectionActive && <span className="sr-only">A selection is active — it scopes the effects</span>}
+    </span>
   );
 }

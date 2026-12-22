@@ -15,7 +15,8 @@
  * photo that was more memory than the pack itself needed.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { liveSource } from "@/image-studio/assets/asset-manager";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStudioDoc } from "@/image-studio/document/document-store";
@@ -137,6 +138,8 @@ export function FaviconSettingsPanel() {
 
   return (
     <div className="flex flex-col gap-2" data-testid="studio-panel-favicon">
+      <GroupHeading>Preview at true size</GroupHeading>
+      <TrueSizePreview />
       <GroupHeading>The pack</GroupHeading>
       <ul className="text-[12px] leading-relaxed text-muted-foreground">
         <li>{PNG_SIZES.filter((p) => p.kind !== "maskable").length} PNGs — 16 to 512 px, browser + touch + tile</li>
@@ -159,6 +162,118 @@ export function FaviconSettingsPanel() {
           Building the pack…
         </p>
       )}
+    </div>
+  );
+}
+
+
+/** Part 3.7 — the favicon at its REAL sizes: 16/32/48 px, a browser-tab
+    mockup, and one clearly-labelled enlarged view. Nothing is scaled up
+    pretending to be the real thing. */
+function TrueSizePreview() {
+  const document = useStudioDoc((s) => s.document);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const render = async () => {
+      const target = canvasRef.current;
+      if (!document || !target) return;
+      try {
+        const asset = useStudioDoc.getState().asset;
+        const source = liveSource(asset);
+        if (!source) return;
+        const ctx = target.getContext("2d");
+        if (!ctx) return;
+        ctx.imageSmoothingQuality = "high";
+        ctx.clearRect(0, 0, target.width, target.height);
+        ctx.drawImage(source, 0, 0, 64, 64);
+        if (!cancelled) setReady(true);
+      } catch {
+        /* the preview stays empty until the source is readable */
+      }
+    };
+    void render();
+    return () => {
+      cancelled = true;
+    };
+  }, [document]);
+
+  return (
+    <div className="rounded-[11px] border border-border bg-card px-3 py-2.5" data-testid="favicon-true-size">
+      <canvas ref={canvasRef} width={64} height={64} className="hidden" aria-hidden />
+      <div className="flex items-end gap-4">
+        {[16, 32, 48].map((size) => (
+          <span key={size} className="flex flex-col items-center gap-1">
+            <canvas
+              width={size}
+              height={size}
+              className="border border-border"
+              style={{ width: size, height: size, imageRendering: "auto" }}
+              data-testid={`favicon-preview-${size}`}
+              ref={(el) => {
+                if (!el || !ready) return;
+                const src = canvasRef.current;
+                if (!src) return;
+                const ctx = el.getContext("2d");
+                if (!ctx) return;
+                ctx.imageSmoothingQuality = "high";
+                ctx.clearRect(0, 0, size, size);
+                ctx.drawImage(src, 0, 0, size, size);
+              }}
+            />
+            <span className="font-mono text-[12px] text-muted-foreground">{size}×{size}</span>
+          </span>
+        ))}
+        {/* the browser-tab mockup: the 16px icon in context */}
+        <span className="flex flex-col items-center gap-1">
+          <span className="flex items-center gap-1.5 rounded-t-lg border border-b-0 border-border bg-secondary px-2 py-1">
+            <canvas
+              width={16}
+              height={16}
+              style={{ width: 16, height: 16 }}
+              data-testid="favicon-tab-mockup"
+              ref={(el) => {
+                if (!el || !ready) return;
+                const src = canvasRef.current;
+                if (!src) return;
+                const ctx = el.getContext("2d");
+                if (!ctx) return;
+                ctx.clearRect(0, 0, 16, 16);
+                ctx.drawImage(src, 0, 0, 16, 16);
+              }}
+            />
+            <span className="text-[12px] text-muted-foreground">Your page</span>
+            <span className="text-[12px] text-muted-foreground">×</span>
+          </span>
+          <span className="font-mono text-[12px] text-muted-foreground">in a tab</span>
+        </span>
+        {/* the enlarged view, labelled as enlarged */}
+        <span className="flex flex-col items-center gap-1">
+          <canvas
+            width={96}
+            height={96}
+            style={{ width: 96, height: 96 }}
+            className="border border-border"
+            data-testid="favicon-preview-enlarged"
+            ref={(el) => {
+              if (!el || !ready) return;
+              const src = canvasRef.current;
+              if (!src) return;
+              const ctx = el.getContext("2d");
+              if (!ctx) return;
+              ctx.imageSmoothingEnabled = false;
+              ctx.clearRect(0, 0, 96, 96);
+              ctx.drawImage(src, 0, 0, 96, 96);
+            }}
+          />
+          <span className="font-mono text-[12px] text-muted-foreground">enlarged 1.5×</span>
+        </span>
+      </div>
+      <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+        Tiny icons read best with simple, bold shapes — fine text disappears at 16 px.
+      </p>
     </div>
   );
 }

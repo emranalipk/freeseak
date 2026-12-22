@@ -209,7 +209,7 @@ export function PrivacySettingsPanel() {
         onApply={applyPrivacyDraft}
         onReset={clearPrivacyDraft}
         applyLabel="Apply redaction"
-        note="Apply bakes the regions into a reversible STUDIO layer — while the exported FILE carries only the altered pixels."
+        note="APPLY makes the redactions part of the picture — the saved file keeps only the altered pixels."
       />
     </div>
   );

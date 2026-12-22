@@ -37,6 +37,7 @@ import {
 } from "@/lib/auto-recipes";
 import { GradientSlider } from "@/components/ui/gradient-slider";
 import { AdvancedDisclosure } from "../advanced-disclosure";
+import { EnhanceAdvancedSection } from "./enhance-advanced";
 
 const NEUTRAL: EnhanceSettings = {
   scale: 1, denoise: 0, sharpen: 0, clarity: 0, brightness: 0, contrast: 0,
@@ -204,7 +205,7 @@ export function EnhanceSettingsPanel() {
     <div className="flex flex-col gap-3" data-testid="studio-panel-enhance">
       {/* the honest product line */}
       <p className="text-[12px] leading-relaxed text-muted-foreground">
-        Automatic adjustments, not AI — analysed on your device, applied as one reversible layer.
+        Automatic adjustments, not AI — analysed on your device, and Undo reaches everything you apply.
         Sharpening cannot restore detail that was never captured.
       </p>
 
@@ -349,6 +350,12 @@ export function EnhanceSettingsPanel() {
         </div>
       </AdvancedDisclosure>
 
+      {/* v1.16.13b (Part 2A): the advanced set on this surface — shadows &
+          highlights, the white-balance picker, the colour mixer, split
+          toning, vignette & grain, the looks, and the local brush. The
+          engine maths is the SAME worker both here and on export. */}
+      <EnhanceAdvancedSection settings={settings} patch={patch} />
+
       {/* actions */}
       <div className="flex gap-1.5">
         <button
@@ -357,7 +364,7 @@ export function EnhanceSettingsPanel() {
             applyEnhanceDraft();
             const label = !recipeId || recipeId === "auto-tune" ? "Auto Tune" : (recipeById(recipeId)?.label ?? "Enhance");
             useStudioDoc.setState({
-              notice: { kind: "info" as const, text: `${label} applied · Intensity ${intensity} — one reversible layer committed.`, seq: Date.now() },
+              notice: { kind: "info" as const, text: `${label} applied at Intensity ${intensity} — Undo reaches it.`, seq: Date.now() },
             });
           }}
           disabled={!draft}
@@ -379,7 +386,7 @@ export function EnhanceSettingsPanel() {
           className="h-9 rounded-[11px] border border-border px-3 text-[12.5px] font-semibold text-foreground/80 transition hover:border-primary/40 disabled:opacity-40"
           data-testid="studio-enhance-cancel"
         >
-          {hasLayer && !draft ? "Remove layer" : "Reset"}
+          {hasLayer && !draft ? "Remove adjustments" : "Reset"}
         </button>
       </div>
     </div>

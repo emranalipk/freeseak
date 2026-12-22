@@ -191,9 +191,9 @@ export async function exportDocument(
   doc: ImageDocument,
   renderer: StudioRenderer,
   source: HTMLImageElement,
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; /** v1.16.13b: a hand-off render skips the download */ download?: boolean } = {},
 ): Promise<ExportResult> {
-  const { signal } = options;
+  const { signal, download = true } = options;
   const plan = resolveExport(doc);
   const rendered = await renderer.render({ source, doc, mode: "export" }, { signal });
   let matte: HTMLCanvasElement | null = null;
@@ -209,7 +209,8 @@ export async function exportDocument(
       plan.targetKB == null ? null : plan.targetKB * 1024,
       signal,
     );
-    /* a cancel that arrived during the last encode must not download */
+    /* a cancel that arrived during the last encode must not download;
+       a hand-off render (download: false) never downloads at all */
     throwIfAborted(signal);
     const notes: string[] = [];
     for (const w of rendered.warnings) notes.push(w);
@@ -223,7 +224,7 @@ export async function exportDocument(
     notes.push("Re-encoding on your device bakes orientation into the pixels and strips EXIF — the export is exactly what the canvas shows.");
     const suffix = exportSuffix(doc, plan);
     const fileName = brandFilename(outputFilename(doc.name, suffix, plan.mime));
-    downloadBlob(blob, fileName);
+    if (download) downloadBlob(blob, fileName);
     return { blob, fileName, bytes: blob.size, hitTarget, notes };
   } finally {
     renderer.releaseMatte(matte);

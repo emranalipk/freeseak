@@ -211,7 +211,7 @@ export function SelectionSettingsPanel({ toolId }: { toolId?: string }) {
       ) : null}
 
       {/* v1.16.07 - the SELECTION ACTIONS: Delete / Fill colour / Fill gradient.
-          Each commits as ONE reversible pixelEdit layer the engine bakes - the
+          APPLY makes the change part of the picture — Undo reaches it. The
           same reversibility every studio edit has. Delete makes the contents
           transparent (a JPEG export flattens that to white; PNG keeps it). */}
       <GroupHeading>Selection actions</GroupHeading>

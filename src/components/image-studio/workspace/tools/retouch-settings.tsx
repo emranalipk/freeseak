@@ -20,9 +20,16 @@ import type { RetouchMode } from "@/lib/retouch-engine";
 import { ApplyRow, GroupHeading, SliderRow } from "../controls";
 
 const BRUSHES: { mode: RetouchMode; label: string; hint: string }[] = [
+  { mode: "heal", label: "Heal", hint: "Best for small spots, dust, pimples, small objects — the area is filled from around it." },
   { mode: "blur", label: "Blur", hint: "Soften a stranger, a background, a shiny patch." },
   { mode: "sharpen", label: "Sharpen", hint: "Crisp up detail the camera missed." },
+  { mode: "smooth", label: "Skin soften", hint: "Gentle smoothing that keeps the skin's own texture." },
+  { mode: "dodge", label: "Brighten", hint: "Lighten a shadowed patch." },
+  { mode: "burn", label: "Darken", hint: "Deepen a too-bright patch." },
+  { mode: "saturate", label: "Saturate", hint: "Boost the colour in a washed-out area." },
   { mode: "desaturate", label: "Desaturate", hint: "Calm a loud colour patch to grey." },
+  { mode: "pixelate", label: "Pixelate", hint: "Turn a patch into blocks — baked into the saved file." },
+  { mode: "redeye", label: "Red-eye", hint: "Tap the eye's centre; the red is replaced." },
   { mode: "clone", label: "Clone", hint: "Copy a clean area over a flaw." },
 ];
 
@@ -45,6 +52,7 @@ export function RetouchSettingsPanel() {
 
   const brush = interaction.retouchBrush;
   const patchBrush = (p: Partial<typeof brush>) => setInteraction({ retouchBrush: { ...brush, ...p } });
+  const brushBlock = (interaction.retouchBrush as { block?: number }).block ?? 12;
 
   return (
     <div className="flex flex-col gap-2" data-testid="studio-panel-retouch">
@@ -78,6 +86,23 @@ export function RetouchSettingsPanel() {
           </p>
         </>
       )}
+      {brush.mode === "pixelate" && (
+        <SliderRow
+          id="retouch-block"
+          label="Block size"
+          value={brushBlock}
+          min={2}
+          max={64}
+          unit="px"
+          defaultValue={12}
+          onChange={(v) => patchBrush({ block: v })}
+        />
+      )}
+      {brush.mode === "redeye" && (
+        <p className="text-[12px] leading-relaxed text-muted-foreground">
+          Tap once in the middle of the red part of the eye. A small brush works best — make it smaller with Size above.
+        </p>
+      )}
 
       <GroupHeading>Scope</GroupHeading>
       {selection ? (
@@ -106,8 +131,8 @@ export function RetouchSettingsPanel() {
       <ApplyRow
         onApply={applyRetouchDraft}
         onReset={clearRetouchDraft}
-        applyLabel="Apply strokes"
-        note="Strokes replay through the real engine in the preview — Apply commits them as one reversible Retouch layer."
+        applyLabel="Apply"
+        note="What you painted becomes part of the picture — Undo reaches it."
       />
     </div>
   );

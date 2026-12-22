@@ -45,6 +45,7 @@
  */
 
 import { EnhanceClient, type Scale } from "@/lib/enhance-image";
+import { cropPlacement } from "@/image-studio/rendering/render-plan";
 import { drawTransformed, inscribedRect, type TransformParams } from "@/lib/crop-straighten";
 import { applyTone } from "@/lib/tone-engine";
 import { applyRetouchStrokes } from "@/lib/retouch-engine";
@@ -441,13 +442,14 @@ function cropStage(frame: Frame, input: HTMLCanvasElement | null, inScale: numbe
   ctx.imageSmoothingQuality = "high";
   ctx.translate(out.width / 2, out.height / 2);
   if (layer.straightenDeg !== 0) ctx.rotate(theta);
-  /* in the rotated frame: the working image's centre sits at the
-     selection's centre offset from the tilted area's centre */
-  const centreX = layer.rect.x + cw / 2 - areaW / 2;
-  const centreY = layer.rect.y + ch / 2 - areaH / 2;
+  /* in the rotated frame: the working image's centre sits MINUS the
+     selection centre's offset from the tilted area's centre, so the
+     canvas's window is exactly the selection's own pixels (v1.16.13b —
+     cropPlacement; the old sign mirrored the region about the centre) */
+  const placement = cropPlacement(areaW, areaH, { x: layer.rect.x, y: layer.rect.y, w: cw, h: ch });
   const drawW = op.inW * outScale;
   const drawH = op.inH * outScale;
-  ctx.drawImage(input ?? frame.req.source, centreX * outScale - drawW / 2, centreY * outScale - drawH / 2, drawW, drawH);
+  ctx.drawImage(input ?? frame.req.source, placement.centreX * outScale - drawW / 2, placement.centreY * outScale - drawH / 2, drawW, drawH);
   return out;
 }
 

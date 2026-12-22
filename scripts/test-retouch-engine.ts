@@ -341,5 +341,74 @@ check("stamps advance a quarter radius apart", centers.every((c, i) => i === 0 |
   check("an unknown brush mode touches nothing", applyRetouchStrokes(makeImage(), W, H, [{ mode: "x" as never, size: 0.2, strength: 100, points: [{ x: 0.5, y: 0.5 }] }]), 0);
 }
 
+/* v1.16.13b (Part 2B) — the new brush modes: saturate, pixelate, redeye */
+
+/* saturate: chroma (max-min) grows inside the brush, untouched outside.
+   A coloured patch at the centre — a grey would have no spread to raise. */
+{
+  const img = makeImage();
+  const o = (32 * W + 32) * 4;
+  img[o] = 150; img[o + 1] = 90; img[o + 2] = 80;
+  const stroke: RetouchStroke = { mode: "saturate", size: 0.3, strength: 100, points: [{ x: 0.5, y: 0.5 }] };
+  const chromaAt = (data: Uint8ClampedArray, x: number, y: number) => {
+    const o = (y * W + x) * 4;
+    const r = data[o]!, g = data[o + 1]!, b = data[o + 2]!;
+    return Math.max(r, g, b) - Math.min(r, g, b);
+  };
+  const before = chromaAt(img, 32, 32);
+  const beforeLuma = (img[(32 * W + 32) * 4]! + img[(32 * W + 32) * 4 + 1]! + img[(32 * W + 32) * 4 + 2]!) / 3;
+  applyRetouchStrokes(img, W, H, [stroke]);
+  const after = chromaAt(img, 32, 32);
+  const afterLuma = (img[(32 * W + 32) * 4]! + img[(32 * W + 32) * 4 + 1]! + img[(32 * W + 32) * 4 + 2]!) / 3;
+  check("saturate raises the colour spread inside the brush", after > before, true);
+  check("saturate is a colour-only change (luma stays)", Math.abs(afterLuma - beforeLuma) < 14, true);
+}
+
+/* pixelate: a block becomes one flat colour; neighbours outside keep theirs.
+   A gradient patch at the centre gives the variance something to flatten. */
+{
+  const img = makeImage();
+  for (let y = 24; y < 40; y += 1) {
+    for (let x = 24; x < 40; x += 1) {
+      const o = (y * W + x) * 4;
+      const v = (x - 24) * 16;
+      img[o] = v; img[o + 1] = 255 - v; img[o + 2] = (v + y) % 256;
+    }
+  }
+  const stroke: RetouchStroke = { mode: "pixelate", size: 0.35, strength: 100, points: [{ x: 0.5, y: 0.5 }], block: 8 };
+  /* block-average makes neighbouring pixels INSIDE a block identical —
+     count exactly-equal adjacent pairs along the stroke's centre row */
+  const equalPairs = (data: Uint8ClampedArray) => {
+    let n = 0;
+    for (let x = 26; x < 38; x += 1) {
+      const a = (32 * W + x) * 4;
+      const b = (32 * W + x + 1) * 4;
+      if (data[a] === data[b] && data[a + 1] === data[b + 1] && data[a + 2] === data[b + 2]) n += 1;
+    }
+    return n;
+  };
+  const beforePairs = equalPairs(img);
+  applyRetouchStrokes(img, W, H, [stroke]);
+  const afterPairs = equalPairs(img);
+  check("pixelate makes neighbours inside a block identical", afterPairs >= 4 && afterPairs > beforePairs, true);
+  const corner = [img[(2 * W + 2) * 4]!, img[(2 * W + 2) * 4 + 1]!, img[(2 * W + 2) * 4 + 2]!];
+  const cornerOrig = [makeImage()[(2 * W + 2) * 4]!, makeImage()[(2 * W + 2) * 4 + 1]!, makeImage()[(2 * W + 2) * 4 + 2]!];
+  check("pixelate stays inside the brush", JSON.stringify(corner) === JSON.stringify(cornerOrig), true);
+}
+
+/* redeye: a red pixel loses its red and darkens; a blue pixel nearby keeps its own */
+{
+  const img = makeImage();
+  const o = (32 * W + 32) * 4;
+  img[o] = 210; img[o + 1] = 25; img[o + 2] = 25;
+  const blue = (20 * W + 20) * 4;
+  img[blue] = 30; img[blue + 1] = 30; img[blue + 2] = 200;
+  const stroke: RetouchStroke = { mode: "redeye", size: 0.12, strength: 100, points: [{ x: 0.5, y: 0.5 }] };
+  applyRetouchStrokes(img, W, H, [stroke]);
+  check("redeye darkens the red pixel", img[o]! < 120, true);
+  check("redeye removes the red dominance", img[o]! < img[o + 1]! + 40, true);
+  check("redeye leaves the blue pixel alone", img[blue + 2]! === 200 && img[blue]! === 30, true);
+}
+
 console.log(failures === 0 ? "\nALL RETOUCH ENGINE TESTS PASSED" : `\n${failures} RETOUCH TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

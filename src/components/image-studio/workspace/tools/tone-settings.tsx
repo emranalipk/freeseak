@@ -159,7 +159,7 @@ export function ToneSettingsPanel() {
         onApply={applyToneDraft}
         onReset={() => (hasLayer ? setDrafts({ tone: { ...NEUTRAL } }) : clearDrafts())}
         applyLabel={hasLayer ? "Update Tone layer" : "Add Tone layer"}
-        note="Preview updates live — Apply commits it as one reversible step. Switch modes before Apply to combine a levels pass with a curve."
+        note="The picture updates as you adjust — APPLY makes it part of the image. Undo reaches everything."
       />
     </div>
   );

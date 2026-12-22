@@ -12,7 +12,7 @@
 
 import { decodeFile, drawImageData, scaleImageData, type OutputMime } from './image-pipeline';
 
-export type Scale = 1 | 2 | 4;
+export type Scale = 1 | 1.5 | 2 | 3 | 4;
 
 /* ------------------------------------------------------------------ */
 /* v1.16.0 Image Studio: the smart auto stage and the advanced set     */
@@ -74,6 +74,8 @@ export interface AdvancedEnhance {
   vignette: number;
   vignetteMid: number;
   grain: number;
+  /** v1.16.13b: grain speck size in pixels (1 = fine film grain) */
+  grainSize: number;
   splitHighlightsHue: number;
   splitHighlightsSat: number;
   splitShadowsHue: number;
@@ -90,7 +92,7 @@ export const ADVANCED_DEFAULTS: AdvancedEnhance = {
   exposure: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0,
   temperature: 0, tint: 0, vibrance: 0, saturation: 0, hue: 0, dehaze: 0,
   texture: 0, clarity: 0, sharpenAmount: 0, sharpenRadius: 1, colorNoise: 0,
-  vignette: 0, vignetteMid: 50, grain: 0,
+  vignette: 0, vignetteMid: 50, grain: 0, grainSize: 1,
   splitHighlightsHue: 45, splitHighlightsSat: 0, splitShadowsHue: 215, splitShadowsSat: 0, splitBalance: 0,
   colorMix: {}, monoAmount: 0, monoMix: {}, monoTintHue: 40, monoTintSat: 0,
 };
@@ -104,7 +106,7 @@ export const ADVANCED_RANGES: Record<AdvancedRangeKey, readonly [number, number]
   vibrance: [-100, 100], saturation: [-100, 100], hue: [-150, 150],
   dehaze: [-100, 100], texture: [-100, 100], clarity: [-100, 100],
   sharpenAmount: [0, 100], sharpenRadius: [0.3, 3], colorNoise: [0, 100],
-  vignette: [-100, 100], vignetteMid: [0, 100], grain: [0, 100],
+  vignette: [-100, 100], vignetteMid: [0, 100], grain: [0, 100], grainSize: [1, 4],
   splitHighlightsHue: [0, 360], splitHighlightsSat: [0, 100],
   splitShadowsHue: [0, 360], splitShadowsSat: [0, 100], splitBalance: [-100, 100],
   monoAmount: [0, 100], monoTintHue: [0, 360], monoTintSat: [0, 100],

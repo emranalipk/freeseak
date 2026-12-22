@@ -28,7 +28,7 @@ export function CompareToggle({ dark = false }: { dark?: boolean }) {
         }`}
         data-testid="studio-compare-toggle"
       >
-        Before
+        Compare
       </button>
     );
   }

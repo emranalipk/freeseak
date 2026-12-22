@@ -17,8 +17,9 @@
  * component carries its actions — the shell never duplicates them).
  */
 
-import { RotateCcw, X } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { useStudioDoc } from "@/image-studio/document/document-store";
+import { OpenInOtherTool } from "./open-in-other-tool";
 import { imageToolById } from "@/image-studio/registry/tool-registry";
 import { ToolSettingsHost } from "./tool-settings-host";
 import { HomeOverview } from "./home-overview";
@@ -51,55 +52,57 @@ function ToolSettingsPanel({
   description: string;
   eyebrow: string;
 }) {
-  const toggleRight = useStudioDoc((s) => s.toggleRight);
-  const resetToolDraft = useStudioDoc((s) => s.resetToolDraft);
-  const draftsPending = useStudioDoc((s) => s.draftsPending);
+  const document = useStudioDoc((s) => s.document);
+  const exporting = useStudioDoc((s) => s.exporting);
+  const cancelExport = useStudioDoc((s) => s.cancelExport);
+  const exportDocument = useStudioDoc((s) => s.exportDocument);
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="studio-settings-panel-root">
-      {/* A. the tool header: name, short description, Reset, Close */}
+      {/* A. the tool header: name + description (v1.16.13b: the corner
+          Reset/Close went away — Undo/Redo and the image session live in
+          the tool bar above, Download is pinned right below this header) */}
       <div className="flex-none border-b border-border px-4 pb-2.5 pt-3.5" data-testid="studio-tool-header">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="font-mono text-[12px] uppercase tracking-[0.22em] text-primary">{eyebrow}</p>
-            <h3 className="mt-1 font-serif text-[21px] font-semibold leading-[1.1] tracking-[-0.01em] text-foreground">
-              {name}
-            </h3>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={resetToolDraft}
-              disabled={!draftsPending}
-              title="Discard this tool's uncommitted adjustments (the document itself is untouched)"
-              aria-label="Reset this tool's adjustments"
-              data-testid="studio-tool-reset"
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary px-2 py-1.5 text-[12px] font-semibold text-foreground/80 transition hover:border-primary/40 hover:text-foreground disabled:opacity-40"
-            >
-              <RotateCcw className="size-3" aria-hidden />
-              Reset
-            </button>
-            <button
-              type="button"
-              onClick={toggleRight}
-              title="Collapse the settings panel"
-              aria-label="Collapse the settings panel"
-              data-testid="studio-tool-close"
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-secondary px-2 py-1.5 text-[12px] font-semibold text-foreground/80 transition hover:border-primary/40 hover:text-foreground"
-            >
-              <X className="size-3" aria-hidden />
-              Close
-            </button>
-          </div>
-        </div>
+        <p className="font-mono text-[12px] uppercase tracking-[0.22em] text-primary">{eyebrow}</p>
+        <h3 className="mt-1 font-serif text-[21px] font-semibold leading-[1.1] tracking-[-0.01em] text-foreground">
+          {name}
+        </h3>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted-foreground">{description}</p>
+        {/* the pinned Download: visible without scrolling the panel */}
+        <button
+          type="button"
+          onClick={() => void exportDocument()}
+          disabled={!document || exporting}
+          className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[11px] bg-primary text-[12.5px] font-bold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+          data-testid="panel-download"
+        >
+          {exporting ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden /> Working…
+            </>
+          ) : (
+            <>
+              <Download className="size-4" aria-hidden /> Download
+            </>
+          )}
+        </button>
+        {exporting && (
+          <button
+            type="button"
+            onClick={cancelExport}
+            className="mt-1 inline-flex h-8 w-full items-center justify-center rounded-[10px] border border-border text-[12px] font-semibold text-foreground/80 transition hover:border-primary/40"
+            data-testid="panel-download-cancel"
+          >
+            Cancel
+          </button>
+        )}
       </div>
 
-      {/* B/C. the tool's own controls (its Apply/Reset row lives inside),
-          then the contextual Help & explanation section below them —
-          opening help never resets the tool or its settings (§6.4) */}
+      {/* B/C. the tool's own controls, then the carry-over options and the
+          contextual Help & explanation — opening help never resets anything */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3">
         <ToolSettingsHost toolId={toolId} />
+        {document && <div className="mt-3"><OpenInOtherTool currentToolId={toolId} /></div>}
         <ToolHelpSection toolId={toolId} />
       </div>
     </div>

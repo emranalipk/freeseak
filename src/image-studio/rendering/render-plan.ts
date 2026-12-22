@@ -225,3 +225,22 @@ export function clampRect(rect: CropRect, w: number, h: number, min = 16): CropR
     h: ch,
   };
 }
+
+/**
+ * where the working image's centre must be DRAWN, in the tilted area's
+ * coordinate frame whose origin is the area's centre (v1.16.13b — the crop
+ * fix). The renderer crops exactly the selection's own pixels: it must land
+ * the SELECTION's centre on the output canvas's centre, so the image centre
+ * is drawn at MINUS the selection centre's offset from the area's centre.
+ * The previous sign placed the image centre AT the selection centre, which
+ * mirrored the cropped region about the image centre (off-centre selections
+ * cut the wrong side — the owner's "it centres instead of cropping" report).
+ * Proof at 0°: drawing the image at −s puts the canvas's window at
+ * [rect.x, rect.x + rect.w] in image pixels — the selection itself.
+ */
+export function cropPlacement(areaW: number, areaH: number, rect: CropRect): { centreX: number; centreY: number } {
+  return {
+    centreX: areaW / 2 - (rect.x + rect.w / 2),
+    centreY: areaH / 2 - (rect.y + rect.h / 2),
+  };
+}

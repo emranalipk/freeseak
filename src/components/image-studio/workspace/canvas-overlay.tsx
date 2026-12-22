@@ -21,6 +21,8 @@ import { useCallback, useRef, useState } from "react";
 import { SquareDashed } from "lucide-react";
 import { useStudioDoc } from "@/image-studio/document/document-store";
 import type { RetouchStroke } from "@/lib/retouch-engine";
+import { useSelectionStore } from "@/image-studio/selection/selection-store";
+import { ellipseMask, lassoMask, rectangleMask, type GenerationOutcome } from "@/image-studio/selection/engine";
 
 type NormRect = { x: number; y: number; w: number; h: number };
 
@@ -37,6 +39,7 @@ export function InteractionOverlay({
   const selection = useStudioDoc((s) => s.selection);
   const appendRetouchStroke = useStudioDoc((s) => s.appendRetouchStroke);
   const addPrivacyRegion = useStudioDoc((s) => s.addPrivacyRegion);
+  const applyWhiteBalancePoint = useStudioDoc((s) => s.applyWhiteBalancePoint);
   const setSelection = useStudioDoc((s) => s.setSelection);
 
   /* the picture this layer sits on is read from the stage's own ref —
@@ -49,6 +52,8 @@ export function InteractionOverlay({
   const rectRef = useRef<{ anchor: { x: number; y: number } } | null>(null);
   const [liveStroke, setLiveStroke] = useState<{ points: { x: number; y: number }[]; sizePct: number } | null>(null);
   const [liveRect, setLiveRect] = useState<NormRect | null>(null);
+  /* the freehand lasso collects its own points while the drag runs */
+  const [liveLasso, setLiveLasso] = useState<{ x: number; y: number }[] | null>(null);
 
   /* a tool draws only while its mode is on and the Hand is not */
   const armed = interaction.mode !== "none" && !handActive;
@@ -75,16 +80,53 @@ export function InteractionOverlay({
       if (box) setStage({ w: box.width, h: box.height });
       strokeRef.current = { points: [p] };
       setLiveStroke({ points: [p], sizePct: interaction.retouchBrush.sizePct });
-    } else if (interaction.mode === "privacy-region" || interaction.mode === "select") {
+    } else if (interaction.mode === "privacy-region") {
       rectRef.current = { anchor: p };
       setLiveRect({ x: p.x, y: p.y, w: 0, h: 0 });
+    } else if (interaction.mode === "select") {
+      if (interaction.selectionKind === "lasso") {
+        strokeRef.current = { points: [p] };
+        setLiveLasso([p]);
+      } else {
+        rectRef.current = { anchor: p };
+        setLiveRect({ x: p.x, y: p.y, w: 0, h: 0 });
+      }
+    } else if (interaction.mode === "wb-pick") {
+      /* the white-balance eyedropper: one tap samples the picture through
+         a 5x5 average and disarms itself (v1.16.13b) */
+      const canvas = canvasRef.current;
+      if (canvas) {
+        try {
+          const px = Math.round(p.x * canvas.width);
+          const py = Math.round(p.y * canvas.height);
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (ctx) {
+            const data = ctx.getImageData(Math.max(0, px - 2), Math.max(0, py - 2), 5, 5).data;
+            let r = 0, g = 0, b = 0, n = 0;
+            for (let i = 0; i < data.length; i += 4) {
+              if (data[i + 3]! < 128) continue;
+              r += data[i]!; g += data[i + 1]!; b += data[i + 2]!; n += 1;
+            }
+            if (n > 0) applyWhiteBalancePoint([Math.round(r / n), Math.round(g / n), Math.round(b / n)]);
+          }
+        } catch {
+          /* a tainted canvas would be a cross-origin bug — never crashes the tool */
+        }
+        setInteraction({ mode: "none" });
+      }
     }
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
     const p = toNorm(e);
     if (!p) return;
-    if (strokeRef.current) {
+    if (strokeRef.current && interaction.mode === "select" && interaction.selectionKind === "lasso") {
+      const last = strokeRef.current.points[strokeRef.current.points.length - 1]!;
+      if (Math.hypot(p.x - last.x, p.y - last.y) > 0.004) {
+        strokeRef.current.points.push(p);
+        setLiveLasso([...strokeRef.current.points]);
+      }
+    } else if (strokeRef.current) {
       const last = strokeRef.current.points[strokeRef.current.points.length - 1]!;
       if (Math.hypot(p.x - last.x, p.y - last.y) > 0.004) {
         strokeRef.current.points.push(p);
@@ -102,16 +144,25 @@ export function InteractionOverlay({
   };
 
   const onPointerUp = () => {
-    if (strokeRef.current) {
-      const points = strokeRef.current.points;
+    const mode = interaction.mode;
+    const activeStroke = strokeRef.current;
+    if (activeStroke && mode === "select" && interaction.selectionKind === "lasso") {
+      strokeRef.current = null;
+      setLiveLasso(null);
+      if (activeStroke.points.length >= 3) commitSelectionShape("lasso", null, activeStroke.points);
+      return;
+    }
+    if (activeStroke) {
+      const points = activeStroke.points;
       strokeRef.current = null;
       setLiveStroke(null);
-      if (points.length >= 1 && interaction.mode === "retouch-brush") {
+      if (points.length >= 1 && mode === "retouch-brush") {
         const brush = interaction.retouchBrush;
         const stroke: RetouchStroke = {
           mode: brush.mode,
           size: brush.sizePct,
           strength: brush.strength,
+          ...(brush.block != null ? { block: brush.block } : {}),
           points,
           ...(brush.mode === "clone" ? { cloneOffset: brush.cloneOffset } : {}),
           ...(selection ? { clip: selection } : {}),
@@ -125,7 +176,11 @@ export function InteractionOverlay({
       rectRef.current = null;
       setLiveRect(null);
       if (!rect || rect.w < 0.01 || rect.h < 0.01) return;
-      if (interaction.mode === "privacy-region") {
+      if (mode === "select") {
+        commitSelectionShape(interaction.selectionKind ?? "rectangle", rect, null);
+        return;
+      }
+      if (mode === "privacy-region") {
         addPrivacyRegion({
           kind: interaction.privacyBrush.kind,
           x: rect.x,
@@ -142,7 +197,41 @@ export function InteractionOverlay({
     }
   };
 
-  const showOverlay = armed || Boolean(selection);
+  /* Part 3.3: the shared selection engine builds the mask; the marching
+     ants render from the selection store, and every effect reads the same
+     mask — rectangle, ellipse and lasso alike */
+  const commitSelectionShape = (
+    kind: "rectangle" | "ellipse" | "lasso",
+    rect: NormRect | null,
+    points: { x: number; y: number }[] | null,
+  ) => {
+    const canvas = canvasRef.current;
+    const w = canvas?.width ?? 0;
+    const h = canvas?.height ?? 0;
+    if (!w || !h) return;
+    let outcome: GenerationOutcome | null = null;
+    if (kind === "rectangle" && rect) {
+      outcome = rectangleMask(w, h, { x: rect.x * w, y: rect.y * h, w: rect.w * w, h: rect.h * h });
+      /* the rectangle stays the retouch clip too (the marquee scope) */
+      setSelection(rect);
+    } else if (kind === "ellipse" && rect) {
+      outcome = ellipseMask(w, h, { x: rect.x * w, y: rect.y * h, w: rect.w * w, h: rect.h * h });
+      setSelection(null);
+    } else if (kind === "lasso" && points) {
+      outcome = lassoMask(
+        w,
+        h,
+        points.map((pt) => ({ x: pt.x * w, y: pt.y * h })),
+        useSelectionStore.getState().lassoSmoothing,
+      );
+      setSelection(null);
+    }
+    if (outcome && outcome.ok) {
+      useSelectionStore.getState().commit(outcome, kind, undefined, "That selection could not be created — try a different shape.");
+    }
+  };
+
+  const showOverlay = armed || Boolean(useSelectionStore((s) => Boolean(s.active)));
 
   return (
     <>
@@ -188,8 +277,33 @@ export function InteractionOverlay({
               />
             </svg>
           )}
+          {/* the in-flight ellipse */}
+          {liveRect && interaction.mode === "select" && interaction.selectionKind === "ellipse" && (
+            <div
+              className="pointer-events-none absolute rounded-[50%] border-2 border-sky-400 bg-sky-400/20"
+              style={{
+                left: `${liveRect.x * 100}%`,
+                top: `${liveRect.y * 100}%`,
+                width: `${liveRect.w * 100}%`,
+                height: `${liveRect.h * 100}%`,
+              }}
+              aria-hidden="true"
+            />
+          )}
+          {/* the in-flight lasso: the freehand line so far */}
+          {liveLasso && liveLasso.length > 1 && (
+            <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              <polyline
+                points={liveLasso.map((pt) => `${pt.x * 100},${pt.y * 100}`).join(" ")}
+                fill="rgba(56,189,248,0.16)"
+                stroke="rgb(56,189,248)"
+                strokeWidth="2"
+                strokeDasharray="6 4"
+              />
+            </svg>
+          )}
           {/* the in-flight rectangle */}
-          {liveRect && (
+          {liveRect && interaction.mode !== "select" && (
             <div
               className="pointer-events-none absolute border-2 border-sky-400 bg-sky-400/20"
               style={{

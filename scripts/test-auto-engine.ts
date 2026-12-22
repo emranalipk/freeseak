@@ -354,5 +354,21 @@ const list = (v: number[]) => JSON.stringify(v.map(r1));
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);
+/* v1.16.13b (Part 2A/2C) — grain size + the Lanczos enlarge */
+{
+  const img = synth();
+  const g1a = enhance(img, null, { grain: 40, grainSize: 1 });
+  const g1b = enhance(img, null, { grain: 40, grainSize: 1 });
+  const g3a = enhance(img, null, { grain: 40, grainSize: 3 });
+  const g3b = enhance(img, null, { grain: 40, grainSize: 3 });
+  test("grain is deterministic at a size (same seed, same bytes)", sameBytes(g1a.data, g1b.data) && sameBytes(g3a.data, g3b.data), () => true);
+  test("grain size changes the speck pattern (same amount, different bytes)", !sameBytes(g1a.data, g3a.data), () => true);
+  test("the enlarge at 2x doubles the dimensions", (() => { const up = enhance(img, null, null, { scale: 2, sharpen: 30 }); return [up.width, up.height]; })(), (v: number[]) => JSON.stringify(v) === JSON.stringify([W * 2, H * 2]), (v) => JSON.stringify(v));
+  test("the enlarge at 1.5x rounds to exact target dims", (() => { const up = enhance(img, null, null, { scale: 1.5, sharpen: 0 }); return [up.width, up.height]; })(), (v: number[]) => JSON.stringify(v) === JSON.stringify([Math.round(W * 1.5), Math.round(H * 1.5)]), (v) => JSON.stringify(v));
+  const up1 = enhance(img, null, null, { scale: 2, sharpen: 40 });
+  const up2 = enhance(img, null, null, { scale: 2, sharpen: 40 });
+  test("the enlarge is deterministic (preview = export)", sameBytes(up1.data, up2.data), () => true);
+}
+
 console.log(failures === 0 ? "ALL AUTO ENGINE TESTS PASSED" : "AUTO ENGINE TESTS FAILED");
 process.exit(failures === 0 ? 0 : 1);
