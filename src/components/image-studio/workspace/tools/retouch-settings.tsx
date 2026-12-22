@@ -131,7 +131,7 @@ export function RetouchSettingsPanel() {
       <ApplyRow
         onApply={applyRetouchDraft}
         onReset={clearRetouchDraft}
-        applyLabel="Apply"
+        applyLabel="APPLY"
         note="What you painted becomes part of the picture — Undo reaches it."
       />
     </div>

@@ -282,6 +282,15 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.15",
+    date: "2026-12-23",
+    highlights: [
+      "Fixed: adjustments in every tool were invisible — the preview showed the untouched picture (the default view had switched to a full original bypass). Sliders, presets and Auto Tune now move pixels, verified with pixel diffs.",
+      "Fixed: the Selection tool no longer crashes tools, and it truly scopes effects — only the selected area changes (rectangle, ellipse, lasso, marching ants, Esc to deselect).",
+      "New: Compress shows the real compressed result and its size live as you move the sliders; Resize shows the result at its true size next to the original.",
+    ],
+  },
+  {
     version: "1.16.14",
     date: "2026-12-22",
     highlights: [

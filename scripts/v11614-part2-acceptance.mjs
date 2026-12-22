@@ -46,11 +46,6 @@ async function openTool(tool, fixture) {
     await page.waitForTimeout(1200);
   }
 }
-async function disclosure(title) {
-  const btn = page.locator('[data-testid="standalone-settings"] button:visible').filter({ hasText: title }).first();
-  await btn.waitFor({ state: "visible", timeout: 20000 });
-  return btn;
-}
 async function ensureOpen(title, probeId) {
   /* the disclosures start open on desktop — only click when closed */
   const shown = probeId ? await page.locator(`#${probeId}`).first().isVisible().catch(() => false) : false;
@@ -130,7 +125,7 @@ record("enhance: zero console errors through the whole flow", consoleErrors.leng
 clean();
 await openTool("enhance-image", join(BASE, "test-small.jpg"));
 
-const info = await page.locator('[data-testid="enh-enlarge-info"]').innerText().catch(() => "");
+const _infoUnused = await page.locator('[data-testid="enh-enlarge-info"]').innerText().catch(() => "");
 await domClick('[data-testid="enh-scale-2"]', "Enlarge");
 await domClick('[data-testid="enh-scale-2"]');
 await page.waitForTimeout(400);

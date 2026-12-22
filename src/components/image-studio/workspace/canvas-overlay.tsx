@@ -205,9 +205,12 @@ export function InteractionOverlay({
     rect: NormRect | null,
     points: { x: number; y: number }[] | null,
   ) => {
-    const canvas = canvasRef.current;
-    const w = canvas?.width ?? 0;
-    const h = canvas?.height ?? 0;
+    /* the mask lives in DOCUMENT pixels — the render engine blends the
+       mask only when it matches the source frame exactly (a canvas-sized
+       mask would be silently dropped on a fitted preview) */
+    const doc = useStudioDoc.getState().document;
+    const w = doc?.asset.width ?? 0;
+    const h = doc?.asset.height ?? 0;
     if (!w || !h) return;
     let outcome: GenerationOutcome | null = null;
     if (kind === "rectangle" && rect) {
@@ -231,7 +234,11 @@ export function InteractionOverlay({
     }
   };
 
-  const showOverlay = armed || Boolean(useSelectionStore((s) => Boolean(s.active)));
+  /* the selection store is subscribed UNCONDITIONALLY — a hook behind a
+     short-circuit would change the render's hook order when the mode
+     arms and crash the tool (the audit's selection crash) */
+  const selectionLive = useSelectionStore((s) => Boolean(s.active));
+  const showOverlay = armed || selectionLive;
 
   return (
     <>

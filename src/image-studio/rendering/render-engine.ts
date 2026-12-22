@@ -403,12 +403,16 @@ function maskValuesFor(frame: Frame, w: number, h: number, offsetY: number, slic
   return out;
 }
 
-/** out = pre × (1 − m) + post × m — the plan's §3.3 blend, per channel */
+/** out = pre × (1 − m) + post × m — the plan's §3.3 blend, per channel.
+    v1.16.15 fix: the m === 0 shortcut SKIPPED the assignment and left the
+    EDITED pixels outside the selection (the comment said "discarded" but
+    the code kept post) — every selection-scoped effect leaked outside its
+    mask. The formula alone is correct: at m 0 it restores pre, at m 1 it
+    keeps post, and the feather in between blends. */
 function blendByMask(post: Uint8ClampedArray, pre: Uint8ClampedArray, mask: Uint8ClampedArray | null): void {
   if (!mask) return;
   for (let i = 0; i < post.length; i += 4) {
     const m = mask[i + 3]! / 255;
-    if (m === 0) continue; /* outside: the edited value is discarded */
     if (m === 1) continue; /* fully inside: keep the edited value */
     post[i] = pre[i]! * (1 - m) + post[i]! * m;
     post[i + 1] = pre[i + 1]! * (1 - m) + post[i + 1]! * m;
@@ -567,6 +571,8 @@ export class StudioRenderer {
         : null;
     const selCacheKey = sel ? `:sel${sel.mask.revision}` : "";
 
+
+
     /* cache hit: nothing to compute, nothing to own. A cache rendered at
        a reduced edge during a low-memory moment is not a hit once the
        full edge is affordable again — it is re-rendered sharper */
@@ -636,7 +642,27 @@ export class StudioRenderer {
           }
           current = inPlaceStage(frame, current, layer.type, layer);
         } else if (layer.type === "enhance") {
+          /* the selection scopes the enhancement as well: the worker's
+             output blends against the untouched pixels through the
+             feathered mask — out = original x (1 - M) + enhanced x M.
+             The untouched side is re-drawn HERE (the worker drew straight
+             from the source when no earlier stage ran), at the output's
+             own size so a scale 1 blend is exact. */
           const out = await this.enhance(frame, current, scale, op, layer, need, (c) => (activeClient = c));
+
+          if (frame.sel?.mask) {
+            const untouched = allocate(frame, out.width, out.height, "intermediate");
+            const uctx = context(frame, untouched);
+            uctx.drawImage(current ?? req.source, 0, 0, untouched.width, untouched.height);
+            const preData = uctx.getImageData(0, 0, untouched.width, untouched.height);
+            const octx = out.getContext("2d", { willReadFrequently: true });
+            if (octx) {
+              const post = octx.getImageData(0, 0, out.width, out.height);
+              blendByMask(post.data, preData.data, maskValuesFor(frame, out.width, out.height, 0, 0));
+              octx.putImageData(post, 0, 0);
+            }
+            releaseCanvas(frame, untouched);
+          }
           replace(out, outScaleOf(out, op, scale));
         } else if (layer.type === "resize") {
           const outScale = Math.max(edgeScale(Math.max(op.outW, op.outH), frame.edge), need);

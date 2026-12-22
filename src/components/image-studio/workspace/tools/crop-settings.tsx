@@ -150,7 +150,7 @@ export function CropSettingsPanel() {
           setDrafts({ cropStraighten: 0 });
           setCropDraftRect(null);
         }}
-        applyLabel={cropLayer ? "Update Crop layer" : "Add Crop layer"}
+        applyLabel="APPLY"
         note={`Selection: ${Math.round(rect.w)} × ${Math.round(rect.h)} px of ${space.w} × ${space.h} (document space — the download is full resolution).`}
       />
     </div>

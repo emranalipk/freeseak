@@ -45,6 +45,7 @@ import {
   useStudioDoc,
 } from "@/image-studio/document/document-store";
 import { CanvasArea } from "@/components/image-studio/workspace/canvas-area";
+import { useSelectionStore } from "@/image-studio/selection/selection-store";
 import { RightPanel } from "@/components/image-studio/workspace/right-panel";
 import { StatusBar } from "@/components/image-studio/workspace/status-bar";
 import { CompareToggle } from "@/components/image-studio/workspace/compare-toggle";
@@ -59,6 +60,8 @@ import { useOwnerMode, readStoredOwnerFlag, writeStoredOwnerFlag, clearStoredOwn
 import { useCapability } from "@/image-studio/ui/capability";
 import { useBatchSession } from "@/components/image-studio/workspace/tools/batch-session";
 import { BatchStage } from "@/components/image-studio/workspace/tools/batch-stage";
+import { CompressLive } from "@/components/image-studio/workspace/tools/compress-live";
+import { ResizeLive } from "@/components/image-studio/workspace/tools/resize-live";
 
 export interface StandaloneHostProps {
   /** the image-tool registry id this page runs (e.g. "compress-image") */
@@ -92,7 +95,6 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
   const historyDepth = useStudioDoc((s) => s.historyDepth);
   const undo = useStudioDoc((s) => s.undo);
   const redo = useStudioDoc((s) => s.redo);
-  const setCompare = useStudioDoc((s) => s.setCompare);
   const renderError = useStudioDoc((s) => s.renderError);
   const notice = useStudioDoc((s) => s.notice);
 
@@ -193,9 +195,13 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
     }
   }, [ownerResolved, toolId, tool?.name]);
 
+  /* the selection's revision is part of the loop: a committed selection
+     re-scopes every effect, so the preview must re-render (the cache is
+     already dropped by the store's subscription — this fires the render) */
+  const selectionRevision = useSelectionStore((s) => s.revision);
   useEffect(() => {
     void renderPreviewInto(canvasRef.current, { maxEdge: zoomEdge });
-  }, [renderPreviewInto, document, drafts, compare, zoomEdge]);
+  }, [renderPreviewInto, document, drafts, compare, zoomEdge, selectionRevision]);
 
   /* ---- FIT TO SCREEN: measure the real viewport, never a fixed size ----
      the frame's height = viewport height − the frame's own document
@@ -232,13 +238,18 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
     };
   }, []);
 
-  /* Before/After opens BY DEFAULT with every photo (Part 3.3) — except
-     the Converter, which has no picture preview; the compare control
-     itself turns it off again */
+  /* Before/After opens BY DEFAULT with every photo (Part 3.3) — the
+     ORIGINAL|CURRENT split view with its draggable divider, except on
+     the Converter (no picture preview). The "Compare original" toggle
+     stays a manual bypass; defaulting THAT on would blank the preview
+     (the audit's finding: the render request strips every layer when
+     compare is on, so sliders looked like they did nothing). */
   const docId = document?.id;
   useEffect(() => {
     if (!docId) return;
-    if (toolId !== "convert-image") setCompare(true);
+    if (toolId !== "convert-image" && !useStudioDoc.getState().viewOptions.splitView) {
+      useStudioDoc.getState().setViewOption("splitView", true);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId]);
 
@@ -472,6 +483,12 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
                 state, or the framed picture */}
             {toolId === "batch-image" && batchCount > 0 ? (
               <BatchStage />
+            ) : toolId === "compress-image" && document ? (
+              /* the live compressed result + the size line (v1.16.15) */
+              <CompressLive />
+            ) : toolId === "resize-image" && document ? (
+              /* the true-size Before/After (v1.16.15) */
+              <ResizeLive />
             ) : status === "intake" ? (
               <div className="relative min-w-0 flex-1" data-testid="standalone-intake">
                 <StandaloneStartCard name={tool.name} tagline={tool.description} onFiles={acceptFile} error={intakeError} />

@@ -158,7 +158,7 @@ export function ToneSettingsPanel() {
       <ApplyRow
         onApply={applyToneDraft}
         onReset={() => (hasLayer ? setDrafts({ tone: { ...NEUTRAL } }) : clearDrafts())}
-        applyLabel={hasLayer ? "Update Tone layer" : "Add Tone layer"}
+        applyLabel="APPLY"
         note="The picture updates as you adjust — APPLY makes it part of the image. Undo reaches everything."
       />
     </div>

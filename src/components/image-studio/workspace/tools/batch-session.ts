@@ -33,7 +33,7 @@ interface BatchSessionState {
   select: (_index: number) => void;
   step: (_delta: 1 | -1) => void;
   setStatus: (_index: number, _status: BatchEntryStatus, _patch?: Partial<Pick<BatchEntry, "result" | "note">>) => void;
-  setRecipe: (_recipe: BatchRecipe | ((prev: BatchRecipe) => BatchRecipe)) => void;
+  setRecipe: (_recipe: BatchRecipe | ((_prev: BatchRecipe) => BatchRecipe)) => void;
 }
 
 export const useBatchSession = create<BatchSessionState>((set, get) => ({
@@ -68,6 +68,6 @@ export const useBatchSession = create<BatchSessionState>((set, get) => ({
     set((s) => ({
       entries: s.entries.map((entry, i) => (i === index ? { ...entry, status, ...patch } : entry)),
     })),
-  setRecipe: (recipe) =>
-    set(typeof recipe === "function" ? { recipe: recipe(get().recipe) } : { recipe }),
+  setRecipe: (next) =>
+    set(typeof next === "function" ? { recipe: next(get().recipe) } : { recipe: next }),
 }));

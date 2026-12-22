@@ -23,7 +23,7 @@ import { startDocumentRender } from "@/image-studio/document/live-render";
 import { exportFailureMessage, resolveExport } from "@/image-studio/export/export-manager";
 import { PREVIEW_EDGE } from "@/image-studio/rendering/render-engine";
 import { encodeCanvas } from "@/lib/image-pipeline";
-import { ApplyRow, GroupHeading, NumberField, SelectField, SliderRow } from "../controls";
+import { GroupHeading, NumberField, SelectField, SliderRow } from "../controls";
 
 export function CompressSettingsPanel() {
   const document = useStudioDoc((s) => s.document)!;

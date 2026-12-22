@@ -208,7 +208,7 @@ export function PrivacySettingsPanel() {
       <ApplyRow
         onApply={applyPrivacyDraft}
         onReset={clearPrivacyDraft}
-        applyLabel="Apply redaction"
+        applyLabel="APPLY"
         note="APPLY makes the redactions part of the picture — the saved file keeps only the altered pixels."
       />
     </div>

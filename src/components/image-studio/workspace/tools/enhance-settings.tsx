@@ -371,7 +371,7 @@ export function EnhanceSettingsPanel() {
           className="h-9 flex-1 rounded-[11px] bg-primary text-[12.5px] font-bold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
           data-testid="studio-enhance-apply"
         >
-          Apply
+          APPLY
         </button>
         <button
           type="button"
