@@ -1,29 +1,41 @@
 "use client";
 
 /**
- * FreeSeak — the single-tool image stage (v1.16.12, "every image tool
- * real on its own page").
+ * FreeSeak — the single-tool image stage (v1.16.12b).
  *
  * One shared host that runs ONE image tool standalone on /tools/<id>:
  * upload/drop → preview canvas → the tool's own settings panel →
  * export. It reuses the central engine unchanged — the document store,
  * the render engine's preview loop, the tool settings panels and the
- * export manager are the very same modules the workspace uses; this
+ * export manager are the very same modules the workspace used; this
  * host only replaces the workspace SHELL: no tool switcher, no layers
  * panel, no project files, no tours — and no studio branding anywhere.
+ *
+ * UNIFORM UI (owner requirement): every tool gets the SAME frame —
+ * tool bar with Download pinned, dark stage with the same start card,
+ * canvas centre, right settings panel, status bar, mobile Adjust ·
+ * Download bar. Only the panel contents differ per tool.
+ *
+ * FIT TO SCREEN (owner requirement): on desktop the whole tool
+ * occupies the visible viewport below the site header — the frame's
+ * height is measured from the real viewport (window.innerHeight minus
+ * the frame's own document offset, via ResizeObserver + resize
+ * listener; never a hard-coded resolution). The settings panel
+ * scrolls INTERNALLY (thin scrollbar) while the tool bar, Download
+ * and status bar stay pinned; the canvas scales to the remaining
+ * space. The SEO reading content sits BELOW the frame, reached by
+ * scrolling like any page. On mobile the frame is natural height —
+ * canvas first, settings in the bottom sheet, Download at the thumb.
  *
  * Deep links keep working: the doors' query contract
  * (?preset=<id>&<key>=<value>, and the type-A ?kb=50 style) is applied
  * through the ordinary store paths on arrival, exactly as it arrived
- * before — only now it lands on the tool's own page.
- *
- * The feature gates keep their meaning: a tool the gates hold back
- * renders an honest "in the workshop" card here, and the owner's
- * private preview (?open=<key>) unlocks it the same way it unlocked
- * the workspace.
+ * before — only now it lands on the tool's own page. The feature gates
+ * keep their meaning, and the owner's private preview (?open=<key>)
+ * unlocks a gated tool the same way it unlocked the workspace.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Loader2, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { ImageDropZone } from "@/components/tools/image-drop";
@@ -38,7 +50,9 @@ import { StatusBar } from "@/components/image-studio/workspace/status-bar";
 import { CompareToggle } from "@/components/image-studio/workspace/compare-toggle";
 import { imageToolById } from "@/image-studio/registry/tool-registry";
 import { applyJobToStudio } from "@/image-studio/doors/apply-door";
+import { StudioCoreProvider } from "@/image-studio/core/bridge";
 import { recordDoorEvent } from "@/lib/door-events";
+import { ToolErrorBoundary } from "@/components/image-studio/standalone/tool-error-boundary";
 import { gateAllows, isOwnerKey, ownerQueryAction, searchWithoutOwnerParam, studioToolGate } from "@/lib/feature-gates";
 import { useOwnerMode, readStoredOwnerFlag, writeStoredOwnerFlag, clearStoredOwnerFlag } from "@/image-studio/ui/owner-mode";
 import { useCapability } from "@/image-studio/ui/capability";
@@ -61,7 +75,6 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
   const setRightSheetExpanded = useStudioDoc((s) => s.setRightSheetExpanded);
   const toggleRight = useStudioDoc((s) => s.toggleRight);
   const drafts = useStudioDoc((s) => s.drafts);
-  const selectedToolId = useStudioDoc((s) => s.selectedToolId);
   const openFile = useStudioDoc((s) => s.openFile);
   const cancelOpen = useStudioDoc((s) => s.cancelOpen);
   const exportDocument = useStudioDoc((s) => s.exportDocument);
@@ -72,7 +85,7 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
   const notice = useStudioDoc((s) => s.notice);
 
   /* the preview render loop — the store's own job machinery, exactly
-     as the workspace runs it (preview = export, never a separate path) */
+     as the workspace ran it (preview = export, never a separate path) */
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const renderPreviewInto = useStudioDoc((s) => s.renderPreviewInto);
   const zoomEdge = previewEdgeForZoom(zoom);
@@ -84,6 +97,13 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
   const cap = useCapability();
   const mobile = cap.mobileShell;
   const arrivalRan = useRef(false);
+
+  /* the tool lock happens at FIRST RENDER, not in an effect: the settings
+     panel must show THIS tool from the very first paint — and the SSR pass
+     must render it too — never a flash of the workspace default */
+  useState(() => {
+    useStudioDoc.getState().selectTool(toolId);
+  });
 
   useEffect(() => {
     /* the owner's private preview (?open=<key> + stored flag), resolved
@@ -152,10 +172,45 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
     void renderPreviewInto(canvasRef.current, { maxEdge: zoomEdge });
   }, [renderPreviewInto, document, drafts, compare, zoomEdge]);
 
-  /* ---- the door funnel (the measurement that already existed) --------
-     a deep-link arrival counts as a landing, a job's export as a
-     download — the same events the workspace recorded, now from the
-     tool's own page. No NEW events: the same stages, the same rules. */
+  /* ---- FIT TO SCREEN: measure the real viewport, never a fixed size ----
+     the frame's height = viewport height − the frame's own document
+     offset (which is the site header's height, wherever it wraps).
+     Desktop only; mobile keeps a natural height with the canvas first. */
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [fitHeight, setFitHeight] = useState<number | null>(null);
+  const [shortScreen, setShortScreen] = useState(false);
+  useEffect(() => {
+    const measure = () => {
+      const el = rootRef.current;
+      if (!el || typeof window === "undefined") return;
+      const wide = window.innerWidth >= 1024;
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      setShortScreen(vh < 760);
+      if (!wide) {
+        setFitHeight(null);
+        return;
+      }
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setFitHeight(Math.max(420, Math.round(vh - top)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (rootRef.current) ro.observe(rootRef.current);
+    ro.observe(window.document.body);
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  /* leaving the page: stop what feeds the stage and free the preview's
+     memory. The document itself stays — coming straight back resumes. */
+  useEffect(() => () => suspendStudioSession(), []);
+
+  /* ---- the door funnel (the measurement that already existed) -------- */
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     if (sp.get("tool") || sp.get("preset") || sp.get("kb")) {
@@ -169,10 +224,6 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
     });
     return unsub;
   }, []);
-
-  /* leaving the page: stop what feeds the stage and free the preview's
-     memory. The document itself stays — coming straight back resumes. */
-  useEffect(() => () => suspendStudioSession(), []);
 
   /* the store's notices reach the person as toasts (no help-system
      action here — the standalone page keeps the explanation in its
@@ -265,168 +316,186 @@ export function StandaloneImageToolHost({ toolId }: StandaloneHostProps) {
   const intakeError = status === "intake" && notice?.kind === "error" ? notice.text : null;
 
   return (
-    <section
-      className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
-      aria-label={`${tool.name} tool`}
-      data-testid="standalone-tool"
-      data-tool={toolId}
-    >
-      {/* the tool bar: name + privacy truth on the left, download on the right */}
-      <div className="flex flex-none items-center gap-2 border-b border-border px-3 py-2 sm:px-4" data-testid="standalone-toolbar">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-primary">{tool.panel}</span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-foreground">{tool.name}</span>
-        {exporting ? (
-          <button
-            type="button"
-            onClick={cancelExport}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-border bg-secondary px-3 text-[12.5px] font-semibold text-foreground/80 transition hover:border-primary/40"
-            data-testid="standalone-export-cancel"
+    <StudioCoreProvider>
+      <ToolErrorBoundary toolName={tool.name}>
+        <section
+          ref={rootRef}
+          className={`flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm ${
+            fitHeight === null ? "min-h-[440px]" : ""
+          }`}
+          style={fitHeight !== null ? { height: `${fitHeight}px` } : undefined}
+          aria-label={`${tool.name} tool`}
+          data-testid="standalone-tool"
+          data-tool={toolId}
+          data-short={shortScreen ? "true" : undefined}
+        >
+          {/* the tool bar: name + privacy truth on the left, Download pinned
+              on the right — visible no matter how far the panel scrolls */}
+          <div
+            className={`flex flex-none items-center gap-2 border-b border-border px-3 sm:px-4 ${
+              shortScreen ? "py-1.5" : "py-2"
+            }`}
+            data-testid="standalone-toolbar"
           >
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
-            Cancel
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void exportDocument()}
-            disabled={!document}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-primary px-3.5 text-[12.5px] font-bold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
-            data-testid="standalone-export"
-          >
-            <Download className="size-3.5" aria-hidden />
-            Download
-          </button>
-        )}
-      </div>
-
-      <div className="relative flex min-h-[440px] flex-1 items-stretch" data-testid="standalone-stage-row">
-        {/* the Before/After compare (the studio look's stage control):
-            a toggle, never a hold; renders only while a photo is open */}
-        {document && asset && (
-          <div className="absolute left-4 top-4 z-20 flex gap-1.5" data-testid="standalone-stage-controls">
-            <CompareToggle dark />
-          </div>
-        )}
-        {/* the stage — intake card, loading state or the framed picture */}
-        {status === "intake" ? (
-          <div className="relative min-w-0 flex-1" data-testid="standalone-intake">
-            <StandaloneStartCard name={tool.name} tagline={tool.description} onFiles={acceptFile} error={intakeError} />
-          </div>
-        ) : status === "loading" || !document || !asset ? (
-          <div className="grid min-w-0 flex-1 place-items-center" style={{ background: "#0E1626" }} data-testid="standalone-loading">
-            <div className="text-center">
-              <Loader2 className="mx-auto size-6 animate-spin text-primary" aria-hidden />
-              <p className="mt-2 text-[13px] font-semibold text-slate-300">Reading your photo…</p>
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-primary">{tool.panel}</span>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-foreground">{tool.name}</span>
+            {exporting ? (
               <button
                 type="button"
-                onClick={cancelOpen}
-                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-white/20 px-3 text-[13px] font-semibold text-slate-200 transition hover:bg-white/10"
-                data-testid="standalone-loading-cancel"
+                onClick={cancelExport}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-border bg-secondary px-3 text-[12.5px] font-semibold text-foreground/80 transition hover:border-primary/40"
+                data-testid="standalone-export-cancel"
               >
-                <X className="size-3.5" aria-hidden />
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
                 Cancel
               </button>
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void exportDocument()}
+                disabled={!document}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-primary px-3.5 text-[12.5px] font-bold text-primary-foreground transition hover:opacity-90 disabled:opacity-40"
+                data-testid="standalone-export"
+              >
+                <Download className="size-3.5" aria-hidden />
+                Download
+              </button>
+            )}
           </div>
-        ) : (
-          <CanvasArea canvasRef={canvasRef} renderError={renderError} showLeftToggle={false} />
-        )}
 
-        {/* the settings panel: desktop column / phone bottom sheet — the
-            tool's own panel component, unchanged */}
-        {rightOpen && (
-          <>
-            <aside
-              aria-label="Tool settings"
-              className={`absolute inset-x-0 bottom-0 z-30 overflow-y-auto rounded-t-[20px] border-t border-border bg-card shadow-[0_-18px_50px_rgba(2,6,16,0.5)] studio-sheet-in lg:static lg:inset-auto lg:max-h-none lg:w-[340px] lg:shrink-0 lg:overflow-hidden lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none ${
-                rightSheetExpanded
-                  ? "max-h-[76%] lg:h-full"
-                  : "flex h-[68px] max-h-[68px] flex-col overflow-hidden lg:h-full lg:max-h-none"
-              }`}
-              data-testid="standalone-settings"
-              data-sheet={rightSheetExpanded ? "expanded" : "peek"}
-            >
-              <button
-                type="button"
-                onClick={() => setRightSheetExpanded(!rightSheetExpanded)}
-                aria-expanded={rightSheetExpanded}
-                aria-label={rightSheetExpanded ? "Collapse the settings sheet" : "Expand the settings sheet"}
-                className="flex w-full flex-none items-center gap-2 px-4 pb-1.5 pt-2 text-left lg:hidden"
-                data-testid="standalone-sheet-peek"
-              >
-                <div className="mx-auto h-1 w-10 rounded-full bg-border" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">{tool.name}</span>
-                <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {rightSheetExpanded ? "collapse" : "adjust"}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleRight}
-                aria-label="Collapse the settings panel"
-                className="absolute right-2 top-2 z-10 hidden size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:grid"
-              >
-                ×
-              </button>
-              {(rightSheetExpanded || !mobile) && (
-                <div className="studio-panel-container flex min-h-0 flex-1 flex-col">
-                  <RightPanel />
+          <div className="relative flex min-h-0 flex-1 items-stretch" data-testid="standalone-stage-row">
+            {/* the Before/After compare (the studio look's stage control):
+                a toggle, never a hold; renders only while a photo is open */}
+            {document && asset && (
+              <div className="absolute left-4 top-4 z-20 flex gap-1.5" data-testid="standalone-stage-controls">
+                <CompareToggle dark />
+              </div>
+            )}
+            {/* the stage — intake card, loading state or the framed picture */}
+            {status === "intake" ? (
+              <div className="relative min-w-0 flex-1" data-testid="standalone-intake">
+                <StandaloneStartCard name={tool.name} tagline={tool.description} onFiles={acceptFile} error={intakeError} />
+              </div>
+            ) : status === "loading" || !document || !asset ? (
+              <div className="grid min-w-0 flex-1 place-items-center" style={{ background: "#0E1626" }} data-testid="standalone-loading">
+                <div className="text-center">
+                  <Loader2 className="mx-auto size-6 animate-spin text-primary" aria-hidden />
+                  <p className="mt-2 text-[13px] font-semibold text-slate-300">Reading your photo…</p>
+                  <button
+                    type="button"
+                    onClick={cancelOpen}
+                    className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-white/20 px-3 text-[13px] font-semibold text-slate-200 transition hover:bg-white/10"
+                    data-testid="standalone-loading-cancel"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                    Cancel
+                  </button>
                 </div>
-              )}
-            </aside>
-          </>
-        )}
-      </div>
+              </div>
+            ) : (
+              <CanvasArea canvasRef={canvasRef} renderError={renderError} showLeftToggle={false} />
+            )}
 
-      <StatusBar />
+            {/* the settings panel: desktop column (clamped 300–360px, thin
+                internal scrollbar) / phone bottom sheet — the tool's own
+                panel component, unchanged */}
+            {rightOpen && (
+              <aside
+                aria-label="Tool settings"
+                className={`absolute inset-x-0 bottom-0 z-30 overflow-hidden rounded-t-[20px] border-t border-border bg-card shadow-[0_-18px_50px_rgba(2,6,16,0.5)] studio-sheet-in lg:static lg:inset-auto lg:w-[clamp(300px,24vw,360px)] lg:shrink-0 lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none ${
+                  rightSheetExpanded
+                    ? "flex max-h-[76%] flex-col lg:max-h-none lg:h-full"
+                    : "flex h-[68px] flex-col lg:h-full lg:max-h-none"
+                }`}
+                data-testid="standalone-settings"
+                data-sheet={rightSheetExpanded ? "expanded" : "peek"}
+              >
+                <button
+                  type="button"
+                  onClick={() => setRightSheetExpanded(!rightSheetExpanded)}
+                  aria-expanded={rightSheetExpanded}
+                  aria-label={rightSheetExpanded ? "Collapse the settings sheet" : "Expand the settings sheet"}
+                  className="flex w-full flex-none items-center gap-2 px-4 pb-1.5 pt-2 text-left lg:hidden"
+                  data-testid="standalone-sheet-peek"
+                >
+                  <div className="mx-auto h-1 w-10 rounded-full bg-border" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">{tool.name}</span>
+                  <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {rightSheetExpanded ? "collapse" : "adjust"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleRight}
+                  aria-label="Collapse the settings panel"
+                  className="absolute right-2 top-2 z-10 hidden size-8 place-items-center rounded-lg text-muted-foreground hover:text-foreground lg:grid"
+                >
+                  ×
+                </button>
+                {(rightSheetExpanded || !mobile) && (
+                  /* the panel's own scroll area: the tool bar above and the
+                     status bar below stay pinned; the panel's header and
+                     controls scroll together inside this thin-scrollbar
+                     region (the owner's fit rule: the PANEL scrolls, the
+                     page does not) */
+                  <div className="studio-panel-container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]">
+                    <RightPanel />
+                  </div>
+                )}
+              </aside>
+            )}
+          </div>
 
-      {/* the phone bar: Adjust opens the settings sheet, Download is the
-          primary action at the thumb's reach (no tool switcher here) */}
-      <div className="flex flex-none items-stretch gap-1.5 border-t border-border bg-card px-2.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden" data-testid="standalone-mobile-bar">
-        <button
-          type="button"
-          onClick={() => {
-            if (!rightOpen) toggleRight();
-            setRightSheetExpanded(true);
-          }}
-          aria-pressed={rightOpen}
-          className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] border border-border bg-secondary px-2 text-[11px] font-semibold text-foreground/80"
-          data-testid="standalone-mobile-adjust"
-        >
-          <SlidersHorizontal className="size-4" aria-hidden />
-          Adjust
-        </button>
-        {exporting ? (
-          <button
-            type="button"
-            onClick={cancelExport}
-            className="flex min-h-[44px] flex-[1.4] flex-col items-center justify-center gap-0.5 rounded-[12px] border border-border bg-secondary px-2 text-[11px] font-semibold text-foreground/80"
-            data-testid="standalone-mobile-export"
-          >
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-            Cancel
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void exportDocument()}
-            disabled={!document}
-            aria-label="Download the result"
-            className="flex min-h-[44px] flex-[1.4] flex-col items-center justify-center gap-0.5 rounded-[12px] bg-primary px-3 text-[11px] font-bold text-primary-foreground disabled:opacity-50"
-            data-testid="standalone-mobile-export"
-          >
-            <Download className="size-4" aria-hidden />
-            Download
-          </button>
-        )}
-      </div>
+          <StatusBar />
 
-      {/* a forgotten photo leaves honestly — same rule as always */}
-      <p aria-live="polite" className="sr-only" data-testid="standalone-live-region">
-        {lastCommandError ?? notice?.text ?? ""}
-      </p>
-      {selectedToolId !== toolId && <span className="hidden" data-testid="standalone-tool-mismatch" aria-hidden />}
-    </section>
+          {/* the phone bar: Adjust opens the settings sheet, Download is the
+              primary action at the thumb's reach (no tool switcher here) */}
+          <div className="flex flex-none items-stretch gap-1.5 border-t border-border bg-card px-2.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden" data-testid="standalone-mobile-bar">
+            <button
+              type="button"
+              onClick={() => {
+                if (!rightOpen) toggleRight();
+                setRightSheetExpanded(true);
+              }}
+              aria-pressed={rightOpen}
+              className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[12px] border border-border bg-secondary px-2 text-[11px] font-semibold text-foreground/80"
+              data-testid="standalone-mobile-adjust"
+            >
+              <SlidersHorizontal className="size-4" aria-hidden />
+              Adjust
+            </button>
+            {exporting ? (
+              <button
+                type="button"
+                onClick={cancelExport}
+                className="flex min-h-[44px] flex-[1.4] flex-col items-center justify-center gap-0.5 rounded-[12px] border border-border bg-secondary px-2 text-[11px] font-semibold text-foreground/80"
+                data-testid="standalone-mobile-export"
+              >
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+                Cancel
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void exportDocument()}
+                disabled={!document}
+                aria-label="Download the result"
+                className="flex min-h-[44px] flex-[1.4] flex-col items-center justify-center gap-0.5 rounded-[12px] bg-primary px-3 text-[11px] font-bold text-primary-foreground disabled:opacity-50"
+                data-testid="standalone-mobile-export"
+              >
+                <Download className="size-4" aria-hidden />
+                Download
+              </button>
+            )}
+          </div>
+
+          {/* a forgotten photo leaves honestly — same rule as always */}
+          <p aria-live="polite" className="sr-only" data-testid="standalone-live-region">
+            {lastCommandError ?? notice?.text ?? ""}
+          </p>
+        </section>
+      </ToolErrorBoundary>
+    </StudioCoreProvider>
   );
 }
 

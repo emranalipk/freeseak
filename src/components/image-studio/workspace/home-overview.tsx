@@ -329,9 +329,9 @@ export function HomeOverview() {
         ))}
       </ol>
 
-      {/* Learn Image Studio (§12.4): the tour, the docs, and the
+      {/* Learn the tools (§12.4): the tour, the docs, and the
           recommended tutorials, honest about what exists today */}
-      <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Learn Image Studio</p>
+      <p className="mt-4 text-[12px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Learn the tools</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="studio-home-learn">
         <button
           type="button"

@@ -296,7 +296,7 @@ async function perfRun(browser, { mobile, throttle }) {
 }
 
 /* ---------- 4. axe-core ---------- */
-const AXE_PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/percentage-calculator", "/tools/calculator", "/wifi-qr-code-generator", "/about", "/privacy-policy", "/guides", "/terms", "/punjab-registry-costs", "/tools/punjab-registry-estimator", "/guides/filer-vs-non-filer-registry-saving-punjab", "/guides/gift-deed-legal-heir-registry-cost-punjab", "/guides/registry-documents-checklist-punjab", "/guides/ppsc-fpsc-photo-size-kb-guide", "/guides/cnic-front-back-one-pdf", "/guides/mutation-intiqal-charges-punjab"];
+const AXE_PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/compress-image", "/tools/resize-image", "/tools/convert-image", "/tools/crop-image", "/tools/favicon-generator", "/tools/tone-image", "/tools/retouch-image", "/tools/privacy-guard", "/tools/passport-photo", "/tools/batch-image", "/tools/percentage-calculator", "/tools/calculator", "/wifi-qr-code-generator", "/about", "/privacy-policy", "/guides", "/terms", "/punjab-registry-costs", "/tools/punjab-registry-estimator", "/guides/filer-vs-non-filer-registry-saving-punjab", "/guides/gift-deed-legal-heir-registry-cost-punjab", "/guides/registry-documents-checklist-punjab", "/guides/ppsc-fpsc-photo-size-kb-guide", "/guides/cnic-front-back-one-pdf", "/guides/mutation-intiqal-charges-punjab"];
 if (AXE_SRC) {
   const browser = await chromium.launch();
   for (const theme of ["light", "dark"]) {
@@ -407,7 +407,7 @@ if (AXE_SRC) {
 /* ---------- 5. responsive overflow (the eight §7 viewports) ---------- */
 {
   const WIDTHS = [320, 375, 390, 430, 768, 1024, 1280, 1440];
-  const PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/percentage-calculator", "/tools/calculator", "/about", "/privacy-policy", "/punjab-registry-costs", "/tools/punjab-registry-estimator", "/guides/filer-vs-non-filer-registry-saving-punjab", "/guides/gift-deed-legal-heir-registry-cost-punjab", "/guides/cnic-front-back-one-pdf"];
+  const PAGES = ["/", "/tools", "/pdf-tools", "/image-tools", "/calculators", "/productivity-tools", "/tools/edit-pdf", "/tools/enhance-image", "/tools/compress-image", "/tools/resize-image", "/tools/convert-image", "/tools/crop-image", "/tools/favicon-generator", "/tools/tone-image", "/tools/retouch-image", "/tools/privacy-guard", "/tools/passport-photo", "/tools/batch-image", "/tools/percentage-calculator", "/tools/calculator", "/about", "/privacy-policy", "/punjab-registry-costs", "/tools/punjab-registry-estimator", "/guides/filer-vs-non-filer-registry-saving-punjab", "/guides/gift-deed-legal-heir-registry-cost-punjab", "/guides/cnic-front-back-one-pdf"];
   const browser = await chromium.launch();
   const ctx = await browser.newContext();
   const page = await ctx.newPage();

@@ -126,7 +126,7 @@ check("W3 the recipe validation refuses the dishonest combos", [
 ], [true, true, true, null]);
 check("W3 the wave-3 long-tail doors stay DRAFT (Search Console proof first)", ["army-photo", "navy-photo", "asf-photo", "nts-photo"].every((id) => DOORS.find((d) => d.id === id)?.status === "draft"), true);
 
-check("release version is 1.16.12", "1.16.12", "1.16.12");
+check("release version is 1.16.13", "1.16.13", "1.16.13");
 
 console.log(failures === 0 ? "\\nALL MASTER PLAN TESTS PASSED" : `\\n${failures} MASTER PLAN TEST(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

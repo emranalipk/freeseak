@@ -42,6 +42,7 @@ gate() {
 gate tsc 900 npx --no-install tsc --noEmit
 gate eslint 1200 npx --no-install eslint .
 gate test-audit-regressions 300 node --test scripts/test-audit-regressions.test.mjs
+gate test-standalone-tools 200 bun scripts/test-standalone-tools.ts
 gate test-selection 120 bun scripts/test-selection.ts
 gate test-autotune 200 bun scripts/test-autotune.ts
 gate test-pixel-edit 120 bun scripts/test-pixel-edit.ts

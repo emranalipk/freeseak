@@ -2,6 +2,7 @@ import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { CommandPalette } from "@/components/site/command-palette";
 import { ServiceWorkerRegistrar } from "@/components/site/service-worker-registrar";
+import { OwnerModeBootstrap } from "@/components/site/owner-bootstrap";
 import Script from "next/script";
 import { CF_ANALYTICS_TOKEN, GOOGLE_TAG_ID } from "@/lib/site";
 
@@ -26,6 +27,7 @@ export default function SiteLayout({
       <SiteFooter />
       <CommandPalette />
       <ServiceWorkerRegistrar />
+      <OwnerModeBootstrap />
 
       {/* v1.16.04 (the master plan, W1): trackers live HERE, in the site
           group layout — one mount for the whole site (v1.16.12: every

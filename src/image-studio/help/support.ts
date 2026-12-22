@@ -282,6 +282,15 @@ export const IMAGE_STUDIO_TROUBLESHOOTING: TroubleshootingArticle[] = [
 
 export const IMAGE_STUDIO_WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.16.13",
+    date: "2026-12-22",
+    highlights: [
+      "Fixed: the ten image tools that crashed on open (compress, resize, convert, crop, favicon, curves, retouch, privacy, passport, batch) now load properly — the cause was panels assuming the old workspace's open-a-photo-first rule.",
+      "Every image tool now shares the same fit-to-screen interface: the whole tool fits the first screen on desktop, the settings panel scrolls inside itself, Download stays pinned, and every tool page puts the tool first with the reading content below.",
+      "If a tool ever hits an error again it shows a calm retry card instead of a bare crash screen — and your photo still never uploads.",
+    ],
+  },
+  {
     version: "1.16.12",
     date: "2026-12-22",
     highlights: [

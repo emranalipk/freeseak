@@ -111,16 +111,15 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
 
   const full = FULL_BLEED.has(tool.id);
 
-  return (
-    <div
-      className={`w-full px-4 py-6 sm:px-6 sm:py-8 ${
-        full ? "" : "mx-auto max-w-[1160px]"
-      }`}
-    >
-      {/* v0.9.1: on full-bleed pages the chrome (breadcrumb, header,
-          how-to, FAQ) keeps a readable 880px measure; only the tool
-          itself spans the screen */}
-      <div className={full ? "mx-auto w-full max-w-[880px]" : undefined}>
+    /* v1.16.12b (owner): TOOL FIRST — image tools render their fit-to-screen
+     frame as the FIRST screen, flush under the site header (the host
+     measures the real viewport itself). ALL reading content — breadcrumb,
+     header card, about, guide, links, how-to, FAQ, related — keeps its
+     existing place in the DOM, below the frame, for readers and Google. */
+  const imageTool = tool.category === "image";
+
+  const pageChrome = (
+<div className={full ? "mx-auto w-full max-w-[880px]" : undefined}>
       {/* breadcrumb */}
       <nav aria-label="Breadcrumb">
         <ol className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted-foreground">
@@ -178,13 +177,12 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
         </div>
       </header>
       </div>
+  );
 
-      {/* the tool itself — every catalogue id renders its real tool now */}
-      <section className="mt-4">
-        {ToolComponent ? <ToolComponent /> : null}
-      </section>
+  const pageReading = (
+    <div className={full ? "mx-auto w-full max-w-[880px]" : undefined}>
+      {imageTool && pageChrome}
 
-      <div className={full ? "mx-auto w-full max-w-[880px]" : undefined}>
       {/* about — v0.9.3: the full intro moved below the tool. People
           land here to DO something; the reading material follows the
           doing (same text, same indexability for Google) */}
@@ -327,7 +325,35 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
           Built by {OPERATOR_NAME} — {OPERATOR_EXPERIENCE}
         </p>
       </div>
-      </div>
+          </div>
+  );
+
+  return (
+    <div
+      className={
+        imageTool
+          ? "w-full"
+          : `w-full px-4 py-6 sm:px-6 sm:py-8 ${full ? "" : "mx-auto max-w-[1160px]"}`
+      }
+    >
+      {!imageTool && pageChrome}
+
+      {/* the tool itself — every catalogue id renders its real tool now.
+          Image tools: the frame IS the first screen; reading follows. */}
+      <section
+        className={imageTool ? "" : "mt-4"}
+        data-testid={imageTool ? "standalone-frame" : undefined}
+      >
+        {ToolComponent ? <ToolComponent /> : null}
+      </section>
+
+      {imageTool ? (
+        <div className="mx-auto w-full max-w-[880px] px-4 pb-10 pt-6 sm:px-6">
+          {pageReading}
+        </div>
+      ) : (
+        pageReading
+      )}
 
       {[webAppJsonLd, breadcrumbJsonLd].map((ld, i) =>
         ld ? (
